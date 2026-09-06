@@ -153,7 +153,12 @@ def upload_avatar(
             status.HTTP_400_BAD_REQUEST, "头像仅支持 jpg / png / webp 格式"
         )
 
-    user.avatar_url = _save_avatar_file(user.id, data, ext)
+    user.avatar_data = data
+    user.avatar_mime = _MIME_BY_EXT.get(ext, "image/png")
+    try:
+        user.avatar_url = _save_avatar_file(user.id, data, ext)
+    except OSError:
+        pass
     db.commit()
 
     profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
@@ -192,7 +197,13 @@ def upload_avatar_base64(
             status.HTTP_400_BAD_REQUEST, "头像仅支持 jpg / png / webp 格式"
         )
 
-    user.avatar_url = _save_avatar_file(user.id, data, ext)
+    # 主存数据库（容器磁盘不可持久化，重启/扩缩容就没了）；本地文件仅作兼容保留
+    user.avatar_data = data
+    user.avatar_mime = _MIME_BY_EXT.get(ext, "image/png")
+    try:
+        user.avatar_url = _save_avatar_file(user.id, data, ext)
+    except OSError:  # 只读文件系统等情况不影响主流程
+        pass
     db.commit()
 
     profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
@@ -205,9 +216,18 @@ def upload_avatar_base64(
     summary="取当前头像的 data URI（同样走 callContainer，无需域名白名单）",
 )
 def get_avatar_data(user: User = Depends(get_current_user)):
+    # 优先取库存的二进制（持久化，不随容器重建丢失）
+    if user.avatar_data:
+        mime = user.avatar_mime or "image/png"
+        b64 = base64.b64encode(user.avatar_data).decode("ascii")
+        return AvatarDataOut(
+            avatar_url=user.avatar_url or "", data_uri=f"data:{mime};base64,{b64}"
+        )
+
+    # 兼容旧数据：文件还在就用文件
     path = _avatar_local_path(user.avatar_url)
-    # 容器不保证持久化：文件被回收时返回空串，前端回退到首字占位图
     if not path or not os.path.isfile(path):
+        # 都没有则返回空串，前端回退到首字占位图
         return AvatarDataOut(avatar_url=user.avatar_url or "", data_uri="")
     ext = os.path.splitext(path)[1].lower()
     mime = _MIME_BY_EXT.get(ext, "image/png")

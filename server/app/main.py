@@ -1,5 +1,6 @@
 # 允许直接 python app/main.py 运行(把项目根加入 sys.path,解决 from app.xxx import)
 # 也兼容 uvicorn app.main:app 模块方式启动(不影响)
+import logging
 import os
 import sys
 
@@ -14,11 +15,47 @@ from fastapi.staticfiles import StaticFiles
 from app.api.v1.router import api_router
 from app.core.config import settings
 
+logger = logging.getLogger("uvicorn.error")
+
+
+def _ensure_avatar_columns(engine) -> None:
+    """老库 users 表补 avatar_data / avatar_mime 两列（create_all 不会给已有表加列）。"""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("users")}
+    binary_type = "MEDIUMBLOB" if engine.dialect.name == "mysql" else "BLOB"
+    stmts = []
+    if "avatar_data" not in cols:
+        stmts.append(f"ALTER TABLE users ADD COLUMN avatar_data {binary_type} NULL")
+    if "avatar_mime" not in cols:
+        stmts.append("ALTER TABLE users ADD COLUMN avatar_mime VARCHAR(32) NOT NULL DEFAULT ''")
+    if not stmts:
+        return
+    with engine.begin() as conn:
+        for s in stmts:
+            conn.execute(text(s))
+    logger.info(f"已补充头像字段：{len(stmts)} 列")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 配置了订阅消息模板 ID 才启动打卡提醒定时任务
-    if settings.WX_TEMPLATE_ID:
+    # 启动时增量建表（幂等，只补缺的表，不动已有数据），如 remind_logs
+    import app.models  # noqa: F401 确保全部模型已注册
+    from app.core.database import Base, engine
+
+    Base.metadata.create_all(bind=engine)
+    try:
+        _ensure_avatar_columns(engine)
+    except Exception as e:  # 迁移失败不能阻断启动，最多头像存不下来
+        logger.warning(f"头像字段迁移失败：{e}")
+
+    # 配置了订阅消息模板 ID 才启动打卡提醒定时任务（容器内 APScheduler）；
+    # 注意：微信云托管没有平台级定时任务，容器需保持最小实例 ≥1，否则调度器不运行。
+    # 配了 CRON_TOKEN 说明触发来源已外部化（如云函数定时触发器），不再起进程内调度。
+    if settings.WX_TEMPLATE_ID and not settings.CRON_TOKEN:
         from app.services.scheduler import start_scheduler
 
         start_scheduler()
@@ -62,6 +99,11 @@ def create_app() -> FastAPI:
             "app": settings.APP_NAME,
             "mock_login": settings.WX_MOCK_LOGIN,
             "remind_configured": bool(settings.WX_TEMPLATE_ID),
+            "remind_mode": (
+                "disabled" if not settings.WX_TEMPLATE_ID
+                else "cron" if settings.CRON_TOKEN
+                else "in-process"
+            ),
         }
 
     return app

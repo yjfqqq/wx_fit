@@ -34,7 +34,7 @@ services:
       WX_SECRET: ${WX_SECRET}
       WX_MOCK_LOGIN: "false"
       WX_TEMPLATE_ID: ${WX_TEMPLATE_ID:-}
-      WX_REMIND_HOUR: ${WX_REMIND_HOUR:-21}
+      WX_REMIND_HOUR: ${WX_REMIND_HOUR:-22}
     depends_on:
       mysql:
         condition: service_healthy

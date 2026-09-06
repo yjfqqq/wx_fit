@@ -110,7 +110,10 @@ const nicknameDraft = ref("");
 const nicknameSaving = ref(false);
 // 头像就地编辑保存中的标志
 const avatarSaving = ref(false);
-const remind = ref({ enabled: false, remind_time: "21:00", template_id: "" });
+const remind = ref({ enabled: false, remind_time: "22:00", template_id: "" });
+// 防抖：requestSubscribeMessage 弹窗期间/接口往返期间忽略重复点击
+// （连点会报 requestSubscribeMessage:fail last call has not ended）
+const remindBusy = ref(false);
 // 头像加载失败时置 true，退回首字占位图，避免留一片空白
 const avatarBroken = ref(false);
 
@@ -358,8 +361,16 @@ function logout() {
 // 注意 requestSubscribeMessage 必须在用户点击回调里同步调用（不能先 await），
 // 所以模板 ID 在页面加载时就预取好了
 function onRemind() {
+  if (remindBusy.value) return;
   if (!remind.value.template_id) {
-    uni.showToast({ title: "提醒功能暂未配置模板", icon: "none" });
+    // template_configured=false = 服务端确实没配模板；否则多半是配置还没加载完
+    uni.showToast({
+      title:
+        remind.value.template_configured === false
+          ? "提醒功能暂未配置模板"
+          : "提醒配置加载中，请稍后再试",
+      icon: "none",
+    });
     return;
   }
   if (remind.value.enabled) {
@@ -368,19 +379,27 @@ function onRemind() {
       content: `不再发送每天 ${remind.value.remind_time} 的打卡提醒？`,
       success: async (r) => {
         if (r.confirm) {
-          remind.value = await subscribeApi.toggle(false);
-          uni.showToast({ title: "已关闭", icon: "none" });
+          remindBusy.value = true;
+          try {
+            // toggle 接口不返回 template_id，保留本地已预取的值，否则下次点击会误判"未配置模板"
+            remind.value = { ...remind.value, ...(await subscribeApi.toggle(false)) };
+            uni.showToast({ title: "已关闭", icon: "none" });
+          } finally {
+            remindBusy.value = false;
+          }
         }
       },
     });
     return;
   }
+  remindBusy.value = true;
   uni.requestSubscribeMessage({
     tmplIds: [remind.value.template_id],
     success: async (res) => {
       // 拒绝授权：既不存 grant 也不开开关，否则开关开着却永远 no_grant 收不到
       if (res[remind.value.template_id] !== "accept") {
         uni.showToast({ title: "未授权将无法收到提醒", icon: "none" });
+        remindBusy.value = false;
         return;
       }
       try {
@@ -388,8 +407,12 @@ function onRemind() {
       } catch (e) {
         console.error(e);
       }
-      remind.value = await subscribeApi.toggle(true);
-      uni.showToast({ title: "已开启", icon: "success" });
+      try {
+        remind.value = { ...remind.value, ...(await subscribeApi.toggle(true)) };
+        uni.showToast({ title: "已开启", icon: "success" });
+      } finally {
+        remindBusy.value = false;
+      }
     },
     fail: (err) => {
       // 订阅授权失败的 errMsg 是定位关键（主开关关闭 / 模板 ID 无效 / 非点击触发等）
@@ -399,6 +422,7 @@ function onRemind() {
         content: (err && err.errMsg) || "未知错误",
         showCancel: false,
       });
+      remindBusy.value = false;
     },
   });
 }

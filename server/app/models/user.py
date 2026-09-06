@@ -1,6 +1,7 @@
 from datetime import date
 
-from sqlalchemy import BigInteger, Date, ForeignKey, Numeric, SmallInteger, String
+from sqlalchemy import BigInteger, Date, ForeignKey, LargeBinary, Numeric, SmallInteger, String
+from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -14,6 +15,12 @@ class User(Base, TimestampMixin):
     openid: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     nickname: Mapped[str] = mapped_column(String(64), default="", server_default="")
     avatar_url: Mapped[str] = mapped_column(String(512), default="", server_default="")
+    # 头像二进制（云托管容器不持久化磁盘，必须存库才能长期保留）
+    # MySQL 用 MEDIUMBLOB（≤16MB），SQLite 用 BLOB
+    avatar_data: Mapped[bytes | None] = mapped_column(
+        LargeBinary().with_variant(MEDIUMBLOB, "mysql"), nullable=True
+    )
+    avatar_mime: Mapped[str] = mapped_column(String(32), default="", server_default="")
     # 1 正常 / 0 禁用
     status: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
 

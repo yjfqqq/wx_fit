@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, SmallInteger, String
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, SmallInteger, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -36,3 +36,23 @@ class SubscribeGrant(Base, TimestampMixin):
     openid: Mapped[str] = mapped_column(String(64), index=True)
     # NULL = 未使用；发送成功后记录时间
     used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class RemindLog(Base, TimestampMixin):
+    """每日提醒发送去重记录：每用户每天最多一条。
+
+    容器常驻 APScheduler 触发时，若扩到多实例，每个实例的调度器都会同时跑，
+    靠本表的 (user_id, send_date) 唯一约束保证只发一条，谁先插入成功谁发。
+    """
+
+    __tablename__ = "remind_logs"
+
+    id: Mapped[int] = mapped_column(pk_type(), primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE")
+    )
+    send_date: Mapped[datetime.date] = mapped_column(Date)
+    # ok=已发送 / no_grant=无授权 / failed=发送失败（失败不写此表，下轮可重试）
+    status: Mapped[str] = mapped_column(String(16), default="ok")
+
+    __table_args__ = (UniqueConstraint("user_id", "send_date", name="uk_remind_user_date"),)

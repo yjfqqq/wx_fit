@@ -39,7 +39,12 @@ class Settings(BaseSettings):
     # 每日打卡提醒（订阅消息）：WX_TEMPLATE_ID 填入小程序后台申领的模板 ID 后启用，
     # 每天 WX_REMIND_HOUR 点给「已开启提醒且当天没记体重」的用户推送
     WX_TEMPLATE_ID: str = ""
-    WX_REMIND_HOUR: int = 21
+    WX_REMIND_HOUR: int = 22
+    # 可选：POST /api/v1/subscribe/remind-cron 的令牌（请求头 X-Cron-Token）。
+    # 微信云托管没有平台级定时任务，提醒由容器内 APScheduler 触发（需最小实例 ≥1）；
+    # 该接口留作外部手动/兜底触发入口（如云开发云函数定时触发器）。留空 = 禁用该入口。
+    # 配了它之后：容器内 APScheduler 会关闭（默认认为触发来源已外部化）。
+    CRON_TOKEN: str = ""
     # 订阅消息模板字段映射（按用户当前模板）：
     #   thing1 = 上次记录重量   thing 类型，值形如 "40.8Kg"
     #   date2  = 上次记录时间   date 类型，值形如 "YYYY-MM-DD HH:mm"

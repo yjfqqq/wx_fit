@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.models.notify import RemindSetting, SubscribeGrant
+from app.models.notify import RemindLog, RemindSetting, SubscribeGrant
 from app.models.record import WeightRecord
 from app.services.wx_message import send_remind
 
@@ -22,7 +23,8 @@ def send_pending_reminds(
 
     - 定时任务在 WX_REMIND_HOUR 点调用；force=True 手动触发时忽略小时检查
     - user_id 传入时只处理该用户（联调用）
-    - 发送失败保留授权，下次再试（常见失败 43101 = 用户拒收）
+    - 每用户每天最多发一条：先用 remind_logs 表占位（唯一约束），多实例同时触发也只发一条
+    - 发送失败释放占位，下次可重试；常见失败 43101 = 用户拒收
     """
     if not settings.WX_TEMPLATE_ID:
         return {"skipped": "WX_TEMPLATE_ID 未配置，提醒功能未启用"}
@@ -32,7 +34,7 @@ def send_pending_reminds(
         return {"skipped": f"当前 {now.hour} 点 ≠ 设定 {settings.WX_REMIND_HOUR} 点"}
 
     today = now.date()
-    sent = already_recorded = no_grant = failed = 0
+    sent = already_recorded = no_grant = failed = dedup_skipped = 0
 
     with SessionLocal() as db:
         q = select(RemindSetting).where(RemindSetting.enabled == 1)
@@ -49,6 +51,16 @@ def send_pending_reminds(
             )
             if has_weight:
                 already_recorded += 1
+                continue
+
+            # 当日占位：插入成功才有"发送权"，多实例并发时只有一个能插进去
+            log = RemindLog(user_id=row.user_id, send_date=today, status="sending")
+            db.add(log)
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                dedup_skipped += 1
                 continue
 
             # 取最近一次体重记录（用于模板的「上次记录重量 / 上次记录时间」字段）
@@ -71,6 +83,8 @@ def send_pending_reminds(
             )
             if grant is None:
                 no_grant += 1
+                db.delete(log)  # 释放占位，之后授权了还能再发
+                db.commit()
                 continue
 
             ok, msg = send_remind(
@@ -80,10 +94,13 @@ def send_pending_reminds(
             )
             if ok:
                 grant.used_at = now
+                log.status = "ok"
                 db.commit()
                 sent += 1
             else:
                 failed += 1
+                db.delete(log)  # 失败释放占位，下轮可重试
+                db.commit()
 
     return {
         "checked": len(rows),
@@ -91,4 +108,5 @@ def send_pending_reminds(
         "already_recorded": already_recorded,
         "no_grant": no_grant,
         "failed": failed,
+        "dedup_skipped": dedup_skipped,
     }

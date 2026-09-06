@@ -1,5 +1,5 @@
 from app.models.food import CustomFood, ExerciseItem, FoodItem
-from app.models.notify import RemindSetting, SubscribeGrant
+from app.models.notify import RemindLog, RemindSetting, SubscribeGrant
 from app.models.record import (
     DailySummary,
     ExerciseRecord,
@@ -23,4 +23,5 @@ __all__ = [
     "ExerciseItem",
     "RemindSetting",
     "SubscribeGrant",
+    "RemindLog",
 ]

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -48,6 +48,21 @@ def grant(user: User = Depends(get_current_user), db: Session = Depends(get_db))
     db.add(SubscribeGrant(user_id=user.id, openid=user.openid))
     db.commit()
     return {"granted": True, **_status(db, user)}
+
+
+@router.post("/remind-cron", summary="[CRON] 云托管定时任务触发每日提醒")
+@router.get("/remind-cron", summary="[CRON] 云托管定时任务触发每日提醒（GET 兜底）")
+def remind_cron(request: Request, force: bool = False):
+    """供云托管「定时任务」调用，不受实例缩容影响（平台会先拉起实例再请求）。
+
+    - 请求头需带 X-Cron-Token，值等于环境变量 CRON_TOKEN
+    - force=true 时忽略小时检查（用于控制台手动验证），默认按 WX_REMIND_HOUR 校验
+    """
+    if not settings.CRON_TOKEN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "CRON_TOKEN 未配置，已禁用该入口")
+    if request.headers.get("X-Cron-Token") != settings.CRON_TOKEN:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "token 无效")
+    return send_pending_reminds(force=force)
 
 
 class ToggleIn(BaseModel):

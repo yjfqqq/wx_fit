@@ -101,7 +101,10 @@ npm run dev:mp-weixin
 - TabBar 图标素材（4 枚 Lucide 线性图标，81×81 PNG 灰/绿两态，路径 `miniapp/src/static/tabbar/`；生成脚本 `miniapp/scripts/gen_tabbar_icons.py`，从 Iconify 取 SVG 后由 sharp 栅格化成 PNG，改色或换图标直接重跑脚本）
 - 每日体重打卡提醒（微信订阅消息）：「我的」页开启 → 每天定时推送给当天还没记体重的用户。
   需在小程序后台申领模板，把模板 ID 填到 `server/.env` 的 `WX_TEMPLATE_ID` 后重启后端生效；
-  定时任务在 `WX_REMIND_HOUR`（默认 21 点）触发，模板字段映射见 `app/services/wx_message.py`
+  定时任务在 `WX_REMIND_HOUR`（默认 22 点）由容器内 APScheduler 触发，模板字段映射见 `app/services/wx_message.py`。
+  注意：微信云托管没有平台级定时任务，容器需保持最小实例 ≥1；多实例重复发送由
+  `remind_logs` 表（user_id+send_date 唯一）去重，每用户每天最多一条。
+  另有 `POST /subscribe/remind-cron`（配 `CRON_TOKEN` 后启用）留作外部触发入口（如云函数定时触发器）
 - 微信运动步数同步：首页「今日步数」卡片，进页静默同步（首次点卡片授权 scope.werun）。
   前端 wx.login + wx.getWeRunData → 后端 jscode2session 换 session_key 解密（AES-128-CBC，
   依赖 cryptography）→ 按天入库 `step_records`；接口 `POST /records/steps/sync`、`GET /records/steps`。
