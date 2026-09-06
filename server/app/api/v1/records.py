@@ -1,6 +1,6 @@
 """三类记录的增删改查。所有写操作都会触发当日汇总重算。"""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -9,18 +9,27 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.food import ExerciseItem, FoodItem
-from app.models.record import ExerciseRecord, MealRecord, WeightRecord
+from app.models.record import (
+    ExerciseRecord,
+    MealRecord,
+    StepRecord,
+    WeightRecord,
+)
 from app.models.user import User, UserProfile
 from app.schemas.record import (
     ExerciseIn,
     ExerciseOut,
     MealIn,
     MealOut,
+    StepsSyncIn,
+    StepOut,
     WeightIn,
     WeightOut,
 )
 from app.services.calc import estimate_exercise_calories
 from app.services.summary import recalc_daily_summary
+from app.services.wechat import WeChatLoginError, code2session_ex
+from app.services.werun import _TZ_CN, decrypt_werun
 
 router = APIRouter(prefix="/records", tags=["记录"])
 
@@ -174,6 +183,65 @@ def delete_meal(
     recalc_daily_summary(db, user.id, day)
     db.commit()
     return {"ok": True}
+
+
+# ------------------------------ 步数 ------------------------------
+
+
+@router.post(
+    "/steps/sync",
+    response_model=list[StepOut],
+    summary="同步微信运动步数（wx.getWeRunData，最近 31 天）",
+)
+async def sync_steps(
+    body: StepsSyncIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """用前端传来的 code 换 session_key 解密步数，按天入库（重复同步覆盖）。"""
+    try:
+        _, session_key = await code2session_ex(body.code)
+        step_list = decrypt_werun(session_key, body.encrypted_data, body.iv)
+    except WeChatLoginError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+
+    out: list[StepRecord] = []
+    for item in step_list:
+        ts = item.get("timestamp")
+        steps = item.get("step")
+        if ts is None or steps is None:
+            continue
+        day = datetime.fromtimestamp(int(ts), tz=_TZ_CN).date()
+        rec = db.scalar(
+            select(StepRecord).where(
+                StepRecord.user_id == user.id, StepRecord.record_date == day
+            )
+        )
+        if rec is None:
+            rec = StepRecord(user_id=user.id, record_date=day)
+            db.add(rec)
+        rec.steps = int(steps)
+        out.append(rec)
+
+    db.commit()
+    for rec in out:
+        db.refresh(rec)
+    return [StepOut.model_validate(r) for r in sorted(out, key=lambda r: r.record_date)]
+
+
+@router.get("/steps", response_model=list[StepOut], summary="最近 N 天步数")
+def list_steps(
+    days: int = Query(default=7, ge=1, le=31),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    start = date.today() - timedelta(days=days - 1)
+    rows = db.scalars(
+        select(StepRecord)
+        .where(StepRecord.user_id == user.id, StepRecord.record_date >= start)
+        .order_by(StepRecord.record_date)
+    ).all()
+    return [StepOut.model_validate(r) for r in rows]
 
 
 # ------------------------------ 运动 ------------------------------

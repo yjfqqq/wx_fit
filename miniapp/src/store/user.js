@@ -10,8 +10,8 @@ export const useUserStore = defineStore("user", {
     token: "",
     profile: null,
     goal: null,
-    // 头像的本地临时路径（downloadFile 下载后），避免 <image> 直接加载 http 网络图失败
-    avatarLocal: "",
+    // 头像走后端经 callContainer 返回的 data URI（无需域名白名单）
+    avatarDataUri: "",
   }),
   getters: {
     isLogin: (s) => !!s.token,
@@ -22,12 +22,8 @@ export const useUserStore = defineStore("user", {
       if (u.startsWith("http")) return u;
       return staticRoot + u;
     },
-    // 展示用头像地址：优先本地临时路径，兜底回网络 URL
-    avatarSrc: (s) => s.avatarLocal || (() => {
-      const u = s.profile?.avatar_url;
-      if (!u) return "";
-      return u.startsWith("http") ? u : staticRoot + u;
-    })(),
+    // 展示用头像：优先 data URI，兜底网络 URL（本地调试直连时可用）
+    avatarSrc: (s) => s.avatarDataUri || s.avatarFullUrl,
   },
   actions: {
     restore() {
@@ -58,44 +54,27 @@ export const useUserStore = defineStore("user", {
       this.goal = await authApi.setGoal(data);
     },
     /**
-     * 用 downloadFile 把头像网络图下载为本地临时路径，
-     * 供 <image> 直接引用；加载失败静默保留网络地址兜底。
+     * 经 callContainer 取头像的 data URI。
+     * 头像存在容器磁盘上，云托管扩缩容/重启后可能被回收，
+     * 那时后端返回空 data_uri，前端静默回退到首字占位图。
      */
-    async loadAvatarLocal() {
-      const net = this.avatarFullUrl;
-      if (!net || net.startsWith("wxfile://")) return;
-      // 短缓存：同一网络地址只下载一次，避免每次进入都重新下载
-      if (this._lastAvatarNet === net) return;
+    async loadAvatarData() {
       try {
-        const r = await new Promise((resolve, reject) => {
-          uni.downloadFile({
-            url: net,
-            header: {
-              Authorization: getToken() ? `Bearer ${getToken()}` : "",
-            },
-            success: resolve,
-            fail: reject,
-          });
-        });
-        if (r.statusCode >= 200 && r.statusCode < 300 && r.tempFilePath) {
-          this.avatarLocal = r.tempFilePath;
-          this._lastAvatarNet = net;
-        }
+        const r = await authApi.getAvatar();
+        this.avatarDataUri = (r && r.data_uri) || "";
       } catch (e) {
-        /* 下载失败不阻塞页面，头像走网络地址兜底 */
+        this.avatarDataUri = "";
       }
     },
     resetAvatarLocal() {
-      this.avatarLocal = "";
-      this._lastAvatarNet = "";
+      this.avatarDataUri = "";
     },
     logout() {
       clearToken();
       this.token = "";
       this.profile = null;
       this.goal = null;
-      this.avatarLocal = "";
-      this._lastAvatarNet = "";
+      this.avatarDataUri = "";
     },
   },
 });

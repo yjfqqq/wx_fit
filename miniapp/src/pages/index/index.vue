@@ -105,6 +105,27 @@
       </view>
     </view>
 
+    <!-- ============ 今日步数（微信运动，点击同步） ============ -->
+    <view class="card hit" @click="onStepsTap">
+      <view class="card-head">
+        <view class="head-l">
+          <view class="head-dot c-blue" />
+          <text class="card-title">今日步数</text>
+        </view>
+        <text class="pill g" v-if="stepsAvg7 !== null">7 天日均 {{ stepsAvg7 }}</text>
+      </view>
+      <view class="w-line">
+        <view class="w-big">
+          <text class="big num">{{ steps !== null ? steps : "--" }}</text>
+          <text class="big-unit"> 步</text>
+        </view>
+        <text class="steps-sync" v-if="stepsSyncing">同步中…</text>
+      </view>
+      <view class="nogoal" v-if="steps === null && !stepsSyncing">
+        <text class="nogoal-txt">{{ stepsTip }}</text>
+      </view>
+    </view>
+
     <!-- ============ 今日任务 ============ -->
     <view class="card">
       <view class="card-head">
@@ -157,10 +178,11 @@
 <script setup>
 import { ref, computed } from "vue";
 import { onShow } from "@dcloudio/uni-app";
-import { statsApi } from "@/api";
+import { recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays, weekdayCN } from "@/utils/date";
 import { applyTheme } from "@/utils/theme";
+import { syncWeRunSteps } from "@/utils/werun";
 
 const user = useUserStore();
 const summary = ref(null);
@@ -313,8 +335,68 @@ async function load() {
 
 onShow(() => {
   load();
+  loadSteps();
+  // 已授权微信运动则静默同步；未授权不弹窗打扰，卡片上点击时再申请
+  if (typeof wx !== "undefined" && wx.getSetting) {
+    wx.getSetting({
+      success: (s) => {
+        if (s.authSetting && s.authSetting["scope.werun"]) syncSteps(true);
+        else stepsDenied.value = true;
+      },
+    });
+  }
   applyTheme();
 });
+
+// ---------------- 今日步数（微信运动） ----------------
+const steps = ref(null); // 今日步数，null = 还没有数据
+const stepsAvg7 = ref(null);
+const stepsSyncing = ref(false);
+const stepsDenied = ref(false);
+
+const stepsTip = computed(() =>
+  stepsDenied.value ? "未授权微信运动，点这里去开启" : "点击同步微信运动步数"
+);
+
+async function loadSteps() {
+  try {
+    const list = await recordApi.listSteps(7);
+    const d = today();
+    const cur = (list || []).find((x) => x.record_date === d);
+    steps.value = cur ? cur.steps : null;
+    stepsAvg7.value =
+      list && list.length
+        ? Math.round(list.reduce((a, b) => a + Number(b.steps), 0) / list.length)
+        : null;
+  } catch (e) {
+    /* 静默，卡片显示 -- */
+  }
+}
+
+/** silent=true：仅已授权时静默同步，不打扰用户 */
+async function syncSteps(silent) {
+  if (stepsSyncing.value) return;
+  stepsSyncing.value = true;
+  try {
+    await syncWeRunSteps(!silent);
+    stepsDenied.value = false;
+    await loadSteps();
+    if (!silent) uni.showToast({ title: "已同步", icon: "success" });
+  } catch (e) {
+    if (/未授权/.test(e.message || "")) {
+      stepsDenied.value = true;
+      if (!silent) uni.showToast({ title: "需要微信运动授权", icon: "none" });
+    } else if (!silent) {
+      uni.showToast({ title: e.message || "同步失败", icon: "none" });
+    }
+  } finally {
+    stepsSyncing.value = false;
+  }
+}
+
+function onStepsTap() {
+  syncSteps(false);
+}
 </script>
 
 <style scoped lang="scss">
@@ -606,6 +688,13 @@ onShow(() => {
     border-radius: var(--r-pill);
     box-shadow: var(--shadow-btn);
   }
+}
+
+/* ============ 今日步数 ============ */
+.steps-sync {
+  font-size: 22rpx;
+  color: var(--ink-3);
+  flex-shrink: 0;
 }
 
 /* ============ 今日任务 ============ */

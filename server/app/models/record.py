@@ -67,6 +67,18 @@ class ExerciseRecord(Base, TimestampMixin):
     note: Mapped[str] = mapped_column(String(255), default="", server_default="")
 
 
+class StepRecord(Base, TimestampMixin):
+    """微信运动步数（wx.getWeRunData 同步）。每天一条，重复同步视为覆盖。"""
+
+    __tablename__ = "step_records"
+    __table_args__ = (UniqueConstraint("user_id", "record_date", name="uk_step_user_date"),)
+
+    id: Mapped[int] = mapped_column(pk_type(), primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    record_date: Mapped[date] = mapped_column(Date, nullable=False)
+    steps: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
 class DailySummary(Base, TimestampMixin):
     """每日汇总。所有记录写操作都要触发重算，首页与趋势页直接读这里"""
 

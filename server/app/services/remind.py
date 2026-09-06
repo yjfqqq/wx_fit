@@ -51,6 +51,16 @@ def send_pending_reminds(
                 already_recorded += 1
                 continue
 
+            # 取最近一次体重记录（用于模板的「上次记录重量 / 上次记录时间」字段）
+            last = db.execute(
+                select(WeightRecord.weight_kg, WeightRecord.record_date)
+                .where(WeightRecord.user_id == row.user_id)
+                .order_by(WeightRecord.record_date.desc(), WeightRecord.id.desc())
+                .limit(1)
+            ).first()
+            last_weight_kg = float(last[0]) if last else None
+            last_record_date = last[1] if last else None
+
             grant = db.scalar(
                 select(SubscribeGrant)
                 .where(
@@ -63,7 +73,11 @@ def send_pending_reminds(
                 no_grant += 1
                 continue
 
-            ok, msg = send_remind(grant.openid)
+            ok, msg = send_remind(
+                grant.openid,
+                last_weight_kg=last_weight_kg,
+                last_record_date=last_record_date,
+            )
             if ok:
                 grant.used_at = now
                 db.commit()

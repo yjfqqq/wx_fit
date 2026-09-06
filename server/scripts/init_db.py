@@ -55,13 +55,12 @@ def create_tables() -> None:
 
 
 def seed_foods(db) -> int:
-    exist = db.query(FoodItem).count()
-    if exist:
-        print(f"[skip] 食物库已有 {exist} 条，跳过导入")
-        return 0
-
+    """增量导入食物库：只插入库里还没有的名字，已有记录不改动。"""
+    existing = {name for (name,) in db.query(FoodItem.name).all()}
     rows = []
     for name, pinyin, initial, category, cal, protein, fat, carbs in FOODS:
+        if name in existing:
+            continue
         unit, weight = COMMON_UNITS.get(name, ("份", 100))
         rows.append(
             FoodItem(
@@ -78,9 +77,12 @@ def seed_foods(db) -> int:
                 sort_weight=90 if name in POPULAR_FOODS else 20,
             )
         )
+    if not rows:
+        print(f"[skip] 食物库已齐全（共 {len(existing)} 条，种子库 {len(FOODS)} 条），无需导入")
+        return 0
     db.add_all(rows)
     db.commit()
-    print(f"[ok] 导入 {len(rows)} 条食物")
+    print(f"[ok] 增量导入 {len(rows)} 条食物（库中原有 {len(existing)} 条，现共 {len(existing) + len(rows)} 条）")
     return len(rows)
 
 

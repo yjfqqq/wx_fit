@@ -31,13 +31,37 @@ class Settings(BaseSettings):
     WX_SECRET: str = ""
     WX_MOCK_LOGIN: bool = True
     MOCK_OPENID: str = "mock_openid_0001"
+    # 微信开放接口地址。云托管容器默认没有公网出口，可设为 http://api.weixin.qq.com
+    # 走云托管内网直连（需在云托管控制台「设置→云调用」开启「开放接口服务」，
+    # 且不受小程序后台 IP 白名单限制）；本地调试保持默认 https 即可。
+    WX_API_BASE: str = "https://api.weixin.qq.com"
 
     # 每日打卡提醒（订阅消息）：WX_TEMPLATE_ID 填入小程序后台申领的模板 ID 后启用，
     # 每天 WX_REMIND_HOUR 点给「已开启提醒且当天没记体重」的用户推送
     WX_TEMPLATE_ID: str = ""
     WX_REMIND_HOUR: int = 21
+    # 订阅消息模板字段映射（按用户当前模板）：
+    #   thing1 = 上次记录重量   thing 类型，值形如 "40.8Kg"
+    #   date2  = 上次记录时间   date 类型，值形如 "YYYY-MM-DD HH:mm"
+    #   thing3 = 记录提醒       thing 类型，值 ≤20 字
+    # 每个模板字段 ID 不一样，去小程序后台「订阅消息 → 我的模板 → 详情」改对应变量。
+    # 留空 = 不下发该字段，避免微信 40037「字段类型不匹配」
+    WX_REMIND_TEXT_FIELD:   str = "thing3"
+    WX_REMIND_WEIGHT_FIELD: str = "thing1"
+    WX_REMIND_DATE_FIELD:   str = "date2"
+    WX_REMIND_TEXT:         str = "今日还未称重，请点击称重"
 
     CORS_ORIGINS: str = "*"
+
+    # AI 一键分析（OpenAI 兼容接口，DeepSeek/智谱/Kimi 等均可）。
+    # AI_API_KEY 留空 = 不调 AI，直接用本地规则分析。
+    # 注意：云托管容器默认无公网出口，调用外部 AI 接口需在云托管控制台开启「公网出口」，
+    # 否则自动回退本地规则（接口不会报错）。
+    AI_API_BASE: str = "https://api.deepseek.com/v1"
+    AI_API_KEY: str = ""
+    AI_MODEL: str = "deepseek-chat"
+    # 秒。小程序端 callContainer 超时 15s，这里要留出余量
+    AI_TIMEOUT: int = 10
 
     # 头像等用户上传文件的本地存储
     UPLOAD_DIR: str = "./uploads"

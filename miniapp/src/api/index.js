@@ -1,9 +1,12 @@
-import { http, uploadFile } from "./request";
+import { http } from "./request";
 
 export const authApi = {
   me: () => http.get("/auth/me"),
   updateProfile: (data) => http.put("/auth/profile", data),
-  uploadAvatar: (filePath) => uploadFile("/auth/avatar", filePath, "file"),
+  // 头像走 wx.cloud.callContainer（云托管通道）：不受小程序 uploadFile 域名白名单限制。
+  // base64 字符串长度需 < 96KB，前端先压缩再传。
+  uploadAvatar: (base64) => http.post("/auth/avatar-base64", { data: base64 }),
+  getAvatar: () => http.get("/auth/avatar-data"),
   getGoal: () => http.get("/auth/goal"),
   setGoal: (data) => http.put("/auth/goal", data),
 };
@@ -20,6 +23,10 @@ export const recordApi = {
   addExercise: (data) => http.post("/records/exercise", data),
   listExercise: (date) => http.get("/records/exercise", { date }),
   delExercise: (id) => http.del(`/records/exercise/${id}`),
+
+  // 微信运动步数：sync 传 code + 加密数据，由后端解密入库
+  syncSteps: (data) => http.post("/records/steps/sync", data),
+  listSteps: (days) => http.get("/records/steps", { days }),
 };
 
 export const foodApi = {
@@ -39,6 +46,7 @@ export const statsApi = {
   overview: () => http.get("/stats/overview"),
   plan: () => http.get("/stats/plan"),
   analysis: (days) => http.get("/stats/analysis", { days }),
+  aiAnalysis: (days) => http.get("/stats/ai-analysis", { days }),
 };
 
 export const subscribeApi = {

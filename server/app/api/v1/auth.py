@@ -1,4 +1,7 @@
+import base64
+import binascii
 import os
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
@@ -10,7 +13,16 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.security import create_access_token
 from app.models.user import Goal, User, UserProfile
-from app.schemas.auth import GoalIn, GoalOut, LoginIn, LoginOut, ProfileIn, ProfileOut
+from app.schemas.auth import (
+    AvatarBase64In,
+    AvatarDataOut,
+    GoalIn,
+    GoalOut,
+    LoginIn,
+    LoginOut,
+    ProfileIn,
+    ProfileOut,
+)
 from app.services.wechat import WeChatLoginError, code2session
 
 router = APIRouter(prefix="/auth", tags=["认证"])
@@ -18,6 +30,55 @@ router = APIRouter(prefix="/auth", tags=["认证"])
 # 允许的头像图片类型与文件大小上限（2MB）
 _ALLOWED_AVATAR_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 _MAX_AVATAR_BYTES = 2 * 1024 * 1024
+# wx.cloud.callContainer 文本请求体上限 100KiB，base64 再留点余量给 JSON 包装
+_MAX_AVATAR_B64_CHARS = 96 * 1024
+_MIME_BY_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
+_SAFE_FILENAME = re.compile(r"[\w.\-]+")
+
+
+def _sniff_ext(data: bytes) -> str | None:
+    """按文件头判断图片类型，避免依赖客户端传的 content-type（常为 octet-stream）"""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
+def _save_avatar_file(user_id: int, data: bytes, ext: str) -> str:
+    """写入 {UPLOAD_DIR}/avatars，返回供前端使用的相对地址"""
+    avatars_dir = os.path.join(settings.UPLOAD_DIR, "avatars")
+    os.makedirs(avatars_dir, exist_ok=True)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    filename = f"u{user_id}_{ts}{ext}"
+    with open(os.path.join(avatars_dir, filename), "wb") as f:
+        f.write(data)
+    return f"{settings.AVATAR_URL_PREFIX}/{filename}"
+
+
+def _avatar_local_path(avatar_url: str) -> str | None:
+    """把 avatar_url 映射回本地文件；只接受单层文件名，防目录穿越"""
+    if not avatar_url:
+        return None
+    name = avatar_url.rsplit("/", 1)[-1]
+    if not _SAFE_FILENAME.fullmatch(name):
+        return None
+    return os.path.join(settings.UPLOAD_DIR, "avatars", name)
+
+
+def _profile_out(user: User, profile: UserProfile | None) -> ProfileOut:
+    return ProfileOut(
+        id=user.id,
+        openid=user.openid,
+        nickname=user.nickname,
+        avatar_url=user.avatar_url,
+        gender=profile.gender if profile else 0,
+        birthday=profile.birthday if profile else None,
+        height_cm=profile.height_cm if profile else None,
+        activity_level=profile.activity_level if profile else 1,
+    )
 
 
 @router.post(
@@ -73,46 +134,86 @@ async def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 @router.post(
     "/avatar",
     response_model=ProfileOut,
-    summary="上传微信头像并更新资料",
+    summary="[本地调试] multipart 上传头像（小程序端请用 /avatar-base64）",
 )
 def upload_avatar(
     file: UploadFile,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    ext = _ALLOWED_AVATAR_TYPES.get(file.content_type or "")
+    ext = _ALLOWED_AVATAR_TYPES.get((file.content_type or "").split(";")[0].strip())
+    data = file.file.read()
+    if len(data) > _MAX_AVATAR_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "头像不能超过 2MB")
+    # content-type 缺失或不常见时（微信临时文件常为 octet-stream）按文件头兜底
+    if ext is None:
+        ext = _sniff_ext(data)
     if ext is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "头像仅支持 jpg / png / webp 格式"
         )
-    data = file.file.read()
-    if len(data) > _MAX_AVATAR_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "头像不能超过 2MB")
 
-    # 目录：{UPLOAD_DIR}/avatars，文件名用用户 id + 时间戳防缓存
-    avatars_dir = os.path.join(settings.UPLOAD_DIR, "avatars")
-    os.makedirs(avatars_dir, exist_ok=True)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-    filename = f"u{user.id}_{ts}{ext}"
-    file_path = os.path.join(avatars_dir, filename)
-    with open(file_path, "wb") as f:
-        f.write(data)
-
-    # 更新库中头像地址（存相对路径，前端拼自己的 BASE_URL）
-    user.avatar_url = f"{settings.AVATAR_URL_PREFIX}/{filename}"
+    user.avatar_url = _save_avatar_file(user.id, data, ext)
     db.commit()
 
     profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    return ProfileOut(
-        id=user.id,
-        openid=user.openid,
-        nickname=user.nickname,
-        avatar_url=user.avatar_url,
-        gender=profile.gender if profile else 0,
-        birthday=profile.birthday if profile else None,
-        height_cm=profile.height_cm if profile else None,
-        activity_level=profile.activity_level if profile else 1,
-    )
+    return _profile_out(user, profile)
+
+
+@router.post(
+    "/avatar-base64",
+    response_model=ProfileOut,
+    summary="上传头像（base64，走 wx.cloud.callContainer，不受域名白名单限制）",
+)
+def upload_avatar_base64(
+    body: AvatarBase64In,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    raw = (body.data or "").strip()
+    if raw.startswith("data:"):
+        raw = raw.split(",", 1)[-1]
+    raw = re.sub(r"\s+", "", raw)
+    if not raw:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "头像数据为空")
+    if len(raw) > _MAX_AVATAR_B64_CHARS:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "头像过大，请压缩后重试"
+        )
+
+    try:
+        data = base64.b64decode(raw, validate=False)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "头像数据格式不正确")
+
+    ext = _sniff_ext(data)
+    if ext is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "头像仅支持 jpg / png / webp 格式"
+        )
+
+    user.avatar_url = _save_avatar_file(user.id, data, ext)
+    db.commit()
+
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
+    return _profile_out(user, profile)
+
+
+@router.get(
+    "/avatar-data",
+    response_model=AvatarDataOut,
+    summary="取当前头像的 data URI（同样走 callContainer，无需域名白名单）",
+)
+def get_avatar_data(user: User = Depends(get_current_user)):
+    path = _avatar_local_path(user.avatar_url)
+    # 容器不保证持久化：文件被回收时返回空串，前端回退到首字占位图
+    if not path or not os.path.isfile(path):
+        return AvatarDataOut(avatar_url=user.avatar_url or "", data_uri="")
+    ext = os.path.splitext(path)[1].lower()
+    mime = _MIME_BY_EXT.get(ext, "image/png")
+    with open(path, "rb") as f:
+        b64 = base64.b64encode(f.read()).decode("ascii")
+    return AvatarDataOut(avatar_url=user.avatar_url, data_uri=f"data:{mime};base64,{b64}")
 
 
 @router.get("/me", response_model=ProfileOut, summary="当前用户资料")

@@ -175,21 +175,85 @@ function onAlbumAvatar() {
     success: (r) => saveAvatar(r.tempFilePaths && r.tempFilePaths[0]),
   });
 }
+// 云托管 callContainer 文本请求体上限 100KiB，base64 留足余量
+const MAX_AVATAR_B64 = 90 * 1024;
+
+function getFs() {
+  if (typeof uni !== "undefined" && uni.getFileSystemManager) {
+    return uni.getFileSystemManager();
+  }
+  if (typeof wx !== "undefined" && wx.getFileSystemManager) {
+    return wx.getFileSystemManager();
+  }
+  return null;
+}
+
+/** 读成 base64 字符串（不经网络，纯本地文件读取） */
+function readFileBase64(filePath) {
+  return new Promise((resolve, reject) => {
+    const fs = getFs();
+    if (!fs) {
+      reject(new Error("当前环境不支持读取文件"));
+      return;
+    }
+    fs.readFile({
+      filePath,
+      encoding: "base64",
+      success: (r) => resolve(r.data || ""),
+      fail: reject,
+    });
+  });
+}
+
+/** 尺寸压缩；失败/不支持时原样返回，交由下一级兜底 */
+function compressImage(src, width) {
+  return new Promise((resolve) => {
+    if (typeof wx !== "undefined" && wx.compressImage) {
+      wx.compressImage({
+        src,
+        compressedWidth: width,
+        quality: 70,
+        success: (r) => resolve(r.tempFilePath || src),
+        fail: () => resolve(src),
+      });
+    } else {
+      resolve(src);
+    }
+  });
+}
+
+/** 头像 → base64：原图够小直接用，否则按 300px / 200px 逐级压缩 */
+async function avatarToBase64(src) {
+  let b64 = await readFileBase64(src);
+  if (b64.length <= MAX_AVATAR_B64) return b64;
+  for (const w of [300, 200]) {
+    b64 = await readFileBase64(await compressImage(src, w));
+    if (b64.length <= MAX_AVATAR_B64) return b64;
+  }
+  throw new Error("头像过大，请换一张图片");
+}
+
 async function saveAvatar(tempPath) {
   if (!tempPath) return;
   if (avatarSaving.value) return;
   avatarSaving.value = true;
   try {
     await user.ensureLogin();
-    const profile = await authApi.uploadAvatar(tempPath);
+    const base64 = await avatarToBase64(tempPath);
+    const profile = await authApi.uploadAvatar(base64);
     user.resetAvatarLocal();
     if (profile) user.profile = profile;
-    await user.loadAvatarLocal();
+    await user.loadAvatarData();
     avatarBroken.value = false;
     uni.showToast({ title: "头像已更新", icon: "success" });
   } catch (e) {
     console.error(e);
-    uni.showToast({ title: "头像更新失败", icon: "none" });
+    const msg = e && e.message;
+    uni.showToast({
+      title: msg && /头像|图片|文件/.test(msg) ? msg : "头像更新失败",
+      icon: "none",
+      duration: 2500,
+    });
   } finally {
     avatarSaving.value = false;
   }
@@ -314,17 +378,28 @@ function onRemind() {
   uni.requestSubscribeMessage({
     tmplIds: [remind.value.template_id],
     success: async (res) => {
+      // 拒绝授权：既不存 grant 也不开开关，否则开关开着却永远 no_grant 收不到
+      if (res[remind.value.template_id] !== "accept") {
+        uni.showToast({ title: "未授权将无法收到提醒", icon: "none" });
+        return;
+      }
       try {
-        if (res[remind.value.template_id] === "accept") {
-          await subscribeApi.grant();
-        }
+        await subscribeApi.grant();
       } catch (e) {
         console.error(e);
       }
       remind.value = await subscribeApi.toggle(true);
       uni.showToast({ title: "已开启", icon: "success" });
     },
-    fail: () => uni.showToast({ title: "未完成订阅授权", icon: "none" }),
+    fail: (err) => {
+      // 订阅授权失败的 errMsg 是定位关键（主开关关闭 / 模板 ID 无效 / 非点击触发等）
+      console.error("requestSubscribeMessage fail:", err);
+      uni.showModal({
+        title: "订阅授权失败",
+        content: (err && err.errMsg) || "未知错误",
+        showCancel: false,
+      });
+    },
   });
 }
 
@@ -333,9 +408,9 @@ async function load() {
     await user.ensureLogin();
     // 每次进页强制刷新微信资料（昵称/头像可能在授权页被改过）
     await user.loadProfile();
-    // 头像网络图下载为本地路径，避免 <image> 加载 http 失败
+    // 头像经 callContainer 取 base64 data URI（不走公网域名，无需白名单）
     avatarBroken.value = false;
-    await user.loadAvatarLocal();
+    await user.loadAvatarData();
     const p = user.profile;
     if (p) {
       form.value = {
@@ -907,11 +982,14 @@ button.btn {
 }
 .menu-right {
   .switch {
+    flex-shrink: 0; /* 防 flex 行挤压变窄，圆圈按固定位移滑动会溢出轨道 */
+    display: flex; /* knob 垂直居中靠 flex，不依赖 rpx 像素对齐 */
+    align-items: center;
     width: 88rpx;
-    height: 50rpx;
+    height: 52rpx;
     border-radius: var(--r-pill);
     background: var(--line-strong);
-    padding: 4rpx;
+    padding: 5rpx;
     box-sizing: border-box;
     transition: background 0.25s;
     &.on {
@@ -923,10 +1001,11 @@ button.btn {
       border-radius: 50%;
       background: var(--card);
       box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.15);
-      transition: transform 0.25s;
+      transition: transform 0.25s var(--e-out);
     }
+    /* 位移 = 88 - 5*2(内边距) - 42(圆圈) = 36rpx，刚好贴右内边 */
     &.on .knob {
-      transform: translateX(38rpx);
+      transform: translateX(36rpx);
     }
   }
 }

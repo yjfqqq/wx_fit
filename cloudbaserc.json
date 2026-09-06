@@ -1,0 +1,24 @@
+{
+  "version": "2.0",
+  "envId": "prod-d6g6488q9629891bd",
+  "framework": {
+    "name": "fit-api",
+    "plugins": {
+      "server": {
+        "use": "@cloudbase/framework-plugin-container",
+        "inputs": {
+          "serviceName": "fit-api",
+          "servicePath": "/fit-api",
+          "localPath": "./server",
+          "buildDir": "./server",
+          "dockerfilePath": "./server/Dockerfile",
+          "containerPort": 8000,
+          "uploadType": "image",
+          "cpu": 0.5,
+          "mem": 1,
+          "maxNum": 2
+        }
+      }
+    }
+  }
+}

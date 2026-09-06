@@ -48,6 +48,19 @@ class MealOut(ORMModel):
     note: str
 
 
+class StepsSyncIn(BaseModel):
+    """微信步数同步：wx.login 的 code + wx.getWeRunData 的加密数据，由后端解密"""
+
+    code: str
+    encrypted_data: str
+    iv: str
+
+
+class StepOut(ORMModel):
+    record_date: date
+    steps: int
+
+
 class ExerciseIn(BaseModel):
     record_date: date
     item_id: int | None = None

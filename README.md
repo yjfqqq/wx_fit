@@ -85,6 +85,10 @@ npm run dev:mp-weixin
 ## 已实现
 
 - 微信静默登录 + JWT 鉴权（正式 AppID 与 mock 模式可切换，切换方法见下表）
+- 头像上传/读取走 `wx.cloud.callContainer`（base64），不受小程序域名白名单限制：
+  `POST /auth/avatar-base64` 上传、`GET /auth/avatar-data` 取 data URI。
+  云托管限制：文本请求体 ≤ 100KiB（前端先压到 300px/200px）、容器不保证持久化，
+  原 `POST /auth/avatar`（multipart）保留给本地 http 调试使用
 - 体重 / 饮食 / 运动三类记录的增删查，写入自动重算每日汇总
 - 饮食双通道：快速记录（只写一句话）与查库记录（自动带热量）
 - 食物库 150+ 条（支持拼音首字母搜索 jxr→鸡胸肉）、运动库 53 条（MET 估算消耗）
@@ -98,6 +102,10 @@ npm run dev:mp-weixin
 - 每日体重打卡提醒（微信订阅消息）：「我的」页开启 → 每天定时推送给当天还没记体重的用户。
   需在小程序后台申领模板，把模板 ID 填到 `server/.env` 的 `WX_TEMPLATE_ID` 后重启后端生效；
   定时任务在 `WX_REMIND_HOUR`（默认 21 点）触发，模板字段映射见 `app/services/wx_message.py`
+- 微信运动步数同步：首页「今日步数」卡片，进页静默同步（首次点卡片授权 scope.werun）。
+  前端 wx.login + wx.getWeRunData → 后端 jscode2session 换 session_key 解密（AES-128-CBC，
+  依赖 cryptography）→ 按天入库 `step_records`；接口 `POST /records/steps/sync`、`GET /records/steps`。
+  需真实 AppID/AppSecret（WX_MOCK_LOGIN=false），mock 模式无 session_key 不可用
 
 ## 待办（对应 PLAN.md M3-M4）
 

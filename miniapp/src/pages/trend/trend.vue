@@ -112,46 +112,60 @@
       </view>
     </view>
 
-    <!-- 本地规则分析 -->
-    <view class="card" v-if="analysis">
+    <!-- AI 一键分析（AI 失败自动降级本地规则，始终只显示这一张） -->
+    <view class="card">
       <view class="card-head">
         <view class="head-l">
-          <text class="head-dot c-blue" />
-          <text class="card-title">阶段分析</text>
+          <text class="head-dot c-ai" />
+          <text class="card-title">AI 一键分析</text>
         </view>
-        <text class="source">{{ analysis.source }}</text>
+        <text class="p-meta">近 {{ days }} 天</text>
       </view>
 
-      <view class="score-row">
-        <view class="score-wrap">
-          <view class="score-ring">
-            <view class="score-inner">
-              <text class="score">{{ analysis.score }}</text>
+      <template v-if="aiResult">
+        <view class="ai-summary" v-if="aiResult.summary">{{ aiResult.summary }}</view>
+
+        <view class="score-row">
+          <view class="score-wrap">
+            <view class="score-ring">
+              <view class="score-inner">
+                <text class="score">{{ aiResult.score }}</text>
+              </view>
             </view>
+            <text class="score-label">综合评分</text>
           </view>
-          <text class="score-label">综合评分</text>
+          <view class="stage-box">
+            <text class="stage-label">当前阶段</text>
+            <text class="stage">{{ aiResult.stage }}</text>
+          </view>
         </view>
-        <view class="stage-box">
-          <text class="stage-label">当前阶段</text>
-          <text class="stage">{{ analysis.stage }}</text>
+
+        <view class="block" v-if="aiResult.risks.length">
+          <text class="block-title">
+            <text class="bt-ico warn">!</text>
+            风险提醒
+          </text>
+          <view class="item risk" v-for="(r, i) in aiResult.risks" :key="'r' + i">{{ r }}</view>
         </view>
-      </view>
 
-      <view class="block" v-if="analysis.risks.length">
-        <text class="block-title">
-          <text class="bt-ico warn">!</text>
-          需要注意
-        </text>
-        <view class="item risk" v-for="(r, i) in analysis.risks" :key="i">{{ r }}</view>
-      </view>
+        <view class="block" v-if="aiResult.tips.length">
+          <text class="block-title">
+            <text class="bt-ico good">✓</text>
+            下一步建议
+          </text>
+          <view class="item tip" v-for="(t, i) in aiResult.tips" :key="'t' + i">{{ t }}</view>
+        </view>
 
-      <view class="block" v-if="analysis.tips.length">
-        <text class="block-title">
-          <text class="bt-ico good">✓</text>
-          下一步建议
-        </text>
-        <view class="item tip" v-for="(t, i) in analysis.tips" :key="i">{{ t }}</view>
-      </view>
+        <view class="ai-src">
+          <text class="src-badge" :class="{ 'is-ai': !aiResult.ai_fallback }">{{ aiResult.source }}</text>
+          <text class="src-ref">仅供参考</text>
+        </view>
+      </template>
+
+      <button class="ai-btn" :disabled="aiLoading" @click="runAiAnalysis">
+        <text v-if="!aiLoading">✨ {{ aiResult ? "重新分析" : "一键分析" }}</text>
+        <text v-else>分析中…</text>
+      </button>
     </view>
 
     <view class="disclaimer">数据仅供个人参考,不构成医疗建议</view>
@@ -173,7 +187,8 @@ const days = ref(30);
 
 const points = ref([]);
 const calories = ref([]);
-const analysis = ref(null);
+// 周均变化：直接取体重接口返回值（原先依赖本地规则分析接口，已改为独立展示 AI 分析）
+const weeklyRate = ref(null);
 
 const firstDate = computed(() =>
   points.value.length ? points.value[0].date.slice(5) : ""
@@ -194,7 +209,7 @@ const changeClass = computed(() => {
   return Number(t) > 0 ? "up" : "down";
 });
 const rateText = computed(() => {
-  const r = analysis.value?.metrics?.weekly_rate;
+  const r = weeklyRate.value;
   if (r == null) return "--";
   return (Number(r) > 0 ? "+" : "") + Number(r).toFixed(2);
 });
@@ -223,7 +238,32 @@ const budgetBottomPct = computed(() => {
 
 function switchRange(r) {
   days.value = r;
+  aiResult.value = null; // 切范围后旧结果不再适用
   load();
+}
+
+// === AI 一键分析 ===
+const aiResult = ref(null);
+const aiLoading = ref(false);
+
+async function runAiAnalysis() {
+  if (aiLoading.value) return;
+  aiLoading.value = true;
+  try {
+    await user.ensureLogin();
+    aiResult.value = await statsApi.aiAnalysis(days.value);
+  } catch (e) {
+    // AI 接口报错才降级：改用本地规则分析，来源徽章会显示「本地规则分析」
+    console.error("AI 分析失败，降级本地规则", e);
+    try {
+      aiResult.value = await statsApi.analysis(days.value);
+    } catch (e2) {
+      console.error(e2);
+      uni.showToast({ title: "分析失败，稍后再试", icon: "none" });
+    }
+  } finally {
+    aiLoading.value = false;
+  }
 }
 
 // 图表数据
@@ -380,15 +420,14 @@ function onTouchEnd(e) {
 async function load() {
   try {
     await user.ensureLogin();
-    const [w, c, a, s] = await Promise.all([
+    const [w, c, s] = await Promise.all([
       statsApi.weight(days.value),
       statsApi.calories(days.value),
-      statsApi.analysis(days.value),
       statsApi.summary(today()),
     ]);
     points.value = w?.points || [];
+    weeklyRate.value = w?.weekly_rate ?? null;
     calories.value = c || [];
-    analysis.value = a;
     budget.value = s?.budget_kcal != null ? Number(s.budget_kcal) : null;
   } catch (e) {
     console.error(e);
@@ -489,6 +528,7 @@ defineExpose({ load });
   &.c-green { background: var(--brand); }
   &.c-amber { background: var(--amber-fill); }
   &.c-blue  { background: var(--blue-fill); }
+  &.c-ai    { background: var(--grad-brand); }
 }
 .card-title {
   font-size: 32rpx;
@@ -697,13 +737,6 @@ defineExpose({ load });
 }
 
 /* 阶段分析 */
-.source {
-  font-size: 20rpx;
-  color: var(--ink-3);
-  background: var(--surface-2);
-  padding: 8rpx 20rpx;
-  border-radius: var(--r-pill);
-}
 .score-row {
   display: flex;
   align-items: center;
@@ -809,6 +842,64 @@ defineExpose({ load });
 .tip {
   background: var(--brand-tint);
   color: var(--brand);
+}
+
+/* AI 一键分析 */
+.c-ai {
+  background: var(--grad-brand);
+}
+.ai-summary {
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  padding: 20rpx 24rpx;
+  margin-bottom: 24rpx;
+}
+.ai-src {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid var(--line);
+}
+.src-badge {
+  font-size: 20rpx;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  padding: 6rpx 20rpx;
+  border-radius: var(--r-pill);
+  &.is-ai {
+    color: var(--brand-deep);
+    background: var(--brand-tint);
+    font-weight: 600;
+  }
+}
+.src-ref {
+  font-size: 20rpx;
+  color: var(--ink-3);
+}
+.ai-btn {
+  margin-top: 28rpx;
+  width: 100%;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--grad-brand);
+  box-shadow: var(--shadow-btn);
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #fff;
+  border: none;
+  &::after { border: none; }
+  &[disabled] {
+    opacity: 0.6;
+    color: #fff;
+  }
 }
 .disclaimer {
   margin: 24rpx 32rpx 0;

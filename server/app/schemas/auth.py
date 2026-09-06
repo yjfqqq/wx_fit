@@ -20,6 +20,23 @@ class LoginOut(BaseModel):
     user_id: int
 
 
+class AvatarBase64In(BaseModel):
+    """头像 base64 上传（走 wx.cloud.callContainer 通道，绕开小程序域名白名单）
+
+    data 可以是纯 base64 字符串，也可以是 `data:image/png;base64,xxx` 形式。
+    受云托管「文本请求体 ≤ 100KiB」限制，前端需先压缩。
+    """
+
+    data: str
+
+
+class AvatarDataOut(BaseModel):
+    """头像数据：直接给 <image> 用的 data URI，无需任何域名白名单"""
+
+    avatar_url: str
+    data_uri: str
+
+
 class ProfileOut(ORMModel):
     id: int
     openid: str

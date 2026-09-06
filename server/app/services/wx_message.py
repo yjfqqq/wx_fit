@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from datetime import date, datetime
 
 import httpx
 
@@ -12,11 +13,13 @@ from app.core.config import settings
 
 logger = logging.getLogger("uvicorn.error")
 
-TOKEN_URL = "https://api.weixin.qq.com/cgi-bin/stable_token"
-SEND_URL = "https://api.weixin.qq.com/cgi-bin/message/subscribe/send"
-
 _token_lock = threading.Lock()
 _token_cache: dict = {"token": "", "expires_at": 0.0}
+
+
+def _wx_api(path: str) -> str:
+    """微信开放接口地址（WX_API_BASE 可切 http://api.weixin.qq.com 走云托管内网）。"""
+    return settings.WX_API_BASE.rstrip("/") + path
 
 
 def get_access_token() -> str:
@@ -25,16 +28,23 @@ def get_access_token() -> str:
         if _token_cache["token"] and time.time() < _token_cache["expires_at"]:
             return _token_cache["token"]
 
-        resp = httpx.post(
-            TOKEN_URL,
-            json={
-                "grant_type": "client_credential",
-                "appid": settings.WX_APPID,
-                "secret": settings.WX_SECRET,
-            },
-            timeout=10,
-        )
-        data = resp.json()
+        try:
+            # trust_env=False：忽略容器可能注入的代理变量，直连微信接口
+            with httpx.Client(timeout=10, trust_env=False) as client:
+                resp = client.post(
+                    _wx_api("/cgi-bin/stable_token"),
+                    json={
+                        "grant_type": "client_credential",
+                        "appid": settings.WX_APPID,
+                        "secret": settings.WX_SECRET,
+                    },
+                )
+            data = resp.json()
+        except httpx.HTTPError as e:
+            raise RuntimeError(
+                f"无法连接微信服务器（{e.__class__.__name__}），请检查部署环境的"
+                "公网出口，或在云托管改用 WX_API_BASE=http://api.weixin.qq.com 内网直连"
+            )
         if data.get("access_token"):
             _token_cache["token"] = data["access_token"]
             _token_cache["expires_at"] = time.time() + int(data.get("expires_in", 7200)) - 300
@@ -42,36 +52,70 @@ def get_access_token() -> str:
         raise RuntimeError(f"获取 access_token 失败: {data}")
 
 
-def build_remind_data() -> dict:
+def build_remind_data(
+    last_weight_kg: float | None = None,
+    last_record_date: date | None = None,
+    now: datetime | None = None,
+) -> dict:
     """订阅消息模板字段。
 
-    在小程序后台申领「打卡提醒」类模板后，按模板详情里的字段 ID（thing1/time2 等）
-    调整这里的键名和内容。value 长度需符合字段类型限制（thing ≤20 字）。
+    字段 ID（thing1 / date2 / thing3 ...）由微信按模板里关键词的「类型 + 顺序」分配，
+    每个模板都不一样，所以不在代码里写死，改为读 server/.env：
+        WX_REMIND_TEXT_FIELD    提醒文案（thing，≤20 字，必填）
+        WX_REMIND_WEIGHT_FIELD  上次记录重量（thing，可选）
+        WX_REMIND_DATE_FIELD    上次记录时间（date，可选）
+    哪个字段留空就不下发——多发一个模板里没有的字段会被微信拒收（errcode 40037）。
     """
-    return {
-        "thing1": {"value": "该记录今天的体重啦"},
-        "time2": {"value": f"{settings.WX_REMIND_HOUR:02d}:00"},
-    }
+    now = now or datetime.now()
+    data: dict[str, dict] = {}
+
+    if settings.WX_REMIND_TEXT_FIELD:
+        data[settings.WX_REMIND_TEXT_FIELD] = {"value": settings.WX_REMIND_TEXT[:20]}
+    if settings.WX_REMIND_WEIGHT_FIELD and last_weight_kg is not None:
+        # 预览里写 "40.8Kg"，thing 类型对单位不挑剔，保持一致
+        data[settings.WX_REMIND_WEIGHT_FIELD] = {"value": f"{last_weight_kg}Kg"}
+    if settings.WX_REMIND_DATE_FIELD and last_record_date is not None:
+        # 体重表只有日期没有时分，给 date 类型合法的 "YYYY-MM-DD"，别拼假的 00:00
+        data[settings.WX_REMIND_DATE_FIELD] = {"value": last_record_date.strftime("%Y-%m-%d")}
+
+    return data
 
 
-def send_remind(openid: str) -> tuple[bool, str]:
+def send_remind(
+    openid: str,
+    last_weight_kg: float | None = None,
+    last_record_date: date | None = None,
+) -> tuple[bool, str]:
     """发一条订阅消息。返回 (是否成功, 说明)。常见失败：43101 用户拒收。"""
+    payload_data = build_remind_data(
+        last_weight_kg=last_weight_kg,
+        last_record_date=last_record_date,
+    )
     try:
         token = get_access_token()
         resp = httpx.post(
-            SEND_URL,
+            _wx_api("/cgi-bin/message/subscribe/send"),
             params={"access_token": token},
             json={
                 "touser": openid,
                 "template_id": settings.WX_TEMPLATE_ID,
                 "page": "pages/index/index",
-                "data": build_remind_data(),
+                "data": payload_data,
             },
             timeout=10,
         )
         data = resp.json()
         if data.get("errcode") == 0:
             return True, "ok"
+        # 打全 errcode/errmsg，便于定位「字段类型不匹配 / 模板 ID 错 / 用户拒收」
+        logger.warning(
+            "订阅消息推送失败 openid=%s errcode=%s errmsg=%s data=%s",
+            openid,
+            data.get("errcode"),
+            data.get("errmsg"),
+            payload_data,
+        )
         return False, f"{data.get('errmsg')} (errcode={data.get('errcode')})"
     except Exception as e:  # noqa: BLE001
+        logger.warning("订阅消息推送异常 openid=%s err=%s", openid, e)
         return False, str(e)
