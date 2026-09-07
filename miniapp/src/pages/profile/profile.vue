@@ -74,7 +74,7 @@
 
     <view class="grp">数据与设置</view>
     <view class="card menu-list-card">
-      <view class="menu" @click="showHealthTip"><view class="menu-left"><view class="menu-ico health">🩺</view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ hasGoal ? `BMI、体脂率、腰围变化` : "BMI、体脂率、腰围变化" }}</text></view></view><text class="menu-arrow">›</text></view>
+      <!-- 「我的健康档案」暂未实现，提审前先隐藏：审核员遍历页面看到「即将上线」会判功能不完整 -->
       <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data">📊</view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><text class="menu-arrow">›</text></view>
       <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell">🔔</view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
       <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help">❓</view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><text class="menu-arrow">›</text></view>
@@ -82,6 +82,12 @@
 
     <view class="logout hit" @click="logout">退出登录</view>
     <view class="disclaimer">本工具仅用于个人数据记录,不构成医疗建议</view>
+
+    <!-- ICP 备案号：微信要求小程序内必须展示；点击复制后可到工信部网站核验 -->
+    <view class="icp" @click="copyIcp" role="button" aria-label="复制备案号">
+      <text class="icp-num">{{ ICP_NUMBER }}</text>
+      <text class="icp-copy">复制</text>
+    </view>
     <view class="safearea" />
   </view>
 </template>
@@ -94,6 +100,7 @@ import { BASE_URL } from "@/api/request";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
 import { theme, setTheme, applyTheme } from "@/utils/theme";
+import { ICP_NUMBER, ICP_QUERY_URL } from "@/config";
 
 const user = useUserStore();
 const todayStr = today(); // 本地时区的今天（toISOString 是 UTC，凌晨会差一天）
@@ -312,6 +319,8 @@ function goPlan() {
 function goCustom() {
   uni.navigateTo({ url: "/pages/record/food-custom" });
 }
+// 提审前已隐藏「我的健康档案」入口（占位功能会被判不完整）。
+// 功能做完时：把 template 里菜单项的注释解开、恢复 @click="showHealthTip" 即可。
 function showHealthTip() {
   uni.showToast({ title: "健康档案功能即将上线", icon: "none" });
 }
@@ -475,6 +484,27 @@ onShow(() => {
 
 function toggleTheme() {
   setTheme(theme.value === "dark" ? "light" : "dark");
+}
+
+/**
+ * 复制备案号到剪贴板
+ * 小程序 web-view 只能加载自己业务域名下的页面，无法内联跳转工信部站点，
+ * 所以用「复制备案号 + 提示查询入口」的方式满足备案号可核验的要求。
+ */
+function copyIcp() {
+  uni.setClipboardData({
+    data: ICP_NUMBER,
+    success: () => {
+      // setClipboardData 自带 toast，这里只补一条查询入口提示
+      uni.showModal({
+        title: "备案号已复制",
+        content: `可到工信部备案查询系统核验：${ICP_QUERY_URL}`,
+        confirmText: "知道了",
+        showCancel: false,
+      });
+    },
+    fail: () => uni.showToast({ title: "复制失败", icon: "none" }),
+  });
 }
 </script>
 
@@ -1079,5 +1109,27 @@ button.btn {
   font-size: 20rpx;
   color: var(--ink-3);
   text-align: center;
+}
+
+/* ICP 备案号：居中一行，右侧跟一个「复制」小字 */
+.icp {
+  margin: 16rpx var(--pad-x) 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+}
+.icp-num {
+  font-size: 20rpx;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.icp-copy {
+  font-size: 18rpx;
+  color: var(--brand-deep);
+  background: var(--brand-tint);
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+  font-weight: 500;
 }
 </style>

@@ -25,3 +25,13 @@ export const BASE_URL = "https://fit-api-308124-5-1307205988.sh.run.tcloudbase.c
 // 微信云托管：登录通过 callContainer 获取网关注入的 x-wx-openid。
 export const CLOUD_ENV_ID = "prod-d6g6488q9629891bd";
 export const CLOUD_SERVICE = "fit-api";
+
+// ============================================================
+// ICP 备案信息（微信要求：小程序内必须展示备案号）
+// ============================================================
+// 备案号：在「我的」页面底部展示，点击可复制到剪贴板。
+// 工信部备案查询系统：https://beian.miit.gov.cn/
+// 注意：小程序内 web-view 只能加载自己业务域名下的页面，无法内联跳转工信部站点，
+//       因此这里提供「复制备案号」的方式满足「可核验」要求。
+export const ICP_NUMBER = "粤ICP备2026052569号-1X";
+export const ICP_QUERY_URL = "https://beian.miit.gov.cn/";

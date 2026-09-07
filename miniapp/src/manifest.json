@@ -6,14 +6,14 @@
   "versionCode": "100",
   "mp-weixin": {
     "appid": "wxc3ccac8c75be2ede",
+    "__usePrivacyCheck__": true,
     "setting": {
       "urlCheck": false,
       "es6": true,
       "postcss": true,
       "minified": true
     },
-    "usingComponents": true,
-    "lazyCodeLoading": "requiredComponents"
+    "usingComponents": true
   },
   "vueVersion": "3"
 }

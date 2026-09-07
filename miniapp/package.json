@@ -4,7 +4,7 @@
   "description": "减肥记录小程序前端（uni-app + Vue3 + Vite）",
   "scripts": {
     "dev:mp-weixin": "uni build -p mp-weixin --watch",
-    "build:mp-weixin": "uni build -p mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin && node scripts/copy-cloudfunctions.mjs",
     "dev:h5": "uni",
     "build:h5": "uni build"
   },

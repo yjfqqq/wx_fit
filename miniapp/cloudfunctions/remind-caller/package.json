@@ -1,0 +1,6 @@
+{
+  "name": "remind-caller",
+  "version": "1.0.0",
+  "description": "定时调用云托管每日打卡提醒接口",
+  "main": "index.js"
+}
