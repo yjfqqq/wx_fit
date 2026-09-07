@@ -233,9 +233,11 @@
             :disabled="copying || !lastMealInfo || !lastMealInfo.from_date"
             @click="copyLast"
           >
-            {{ copyText }}
+            <text class="action-label">{{ copyText }}</text>
           </button>
-          <button class="btn btn-primary save-btn" @click="saveMeal">记录这一餐</button>
+          <button class="btn btn-primary save-btn" @click="saveMeal">
+            <text class="action-label">记录这一餐</text>
+          </button>
         </view>
       </view>
 
@@ -931,7 +933,7 @@ onShow(() => {
   box-shadow: var(--shadow-btn);
 }
 button.btn {
-  line-height: 100rpx;
+  line-height: 1.2;
 }
 .hint {
   display: block;
@@ -1176,12 +1178,38 @@ button.btn {
 .meal-actions {
   display: flex;
   gap: 16rpx;
+  margin-top: 12rpx;
+  .btn {
+    width: auto;
+    min-width: 0;
+    height: 100rpx;
+    margin-top: 0;
+    padding: 0 20rpx;
+    line-height: 1.2;
+  }
 }
 .copy-btn {
   flex: 1;
+  background: transparent;
+  color: var(--ink-2);
+  border: 1rpx solid var(--line-strong);
+  box-shadow: none;
+  font-size: 26rpx;
 }
 .save-btn {
   flex: 1.4;
+  background: var(--grad-brand);
+  color: var(--on-brand);
+  border-color: transparent;
+  box-shadow: var(--shadow-btn);
+}
+.action-label {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 /* ============ 模式切换 ============ */
