@@ -62,31 +62,31 @@
         </view>
         <text class="hero-stat">累计记录 <text class="num hl">{{ overview ? overview.recorded_days : 0 }}</text> 天<text v-if="overview && overview.streak_days"> · 连续 <text class="num">{{ overview.streak_days }}</text> 天</text></text>
       </view>
-      <text class="hero-arrow">›</text>
+      <AppIcon name="chevron-right" size="38" />
     </view>
 
     <view class="grp">目标与测算</view>
     <view class="card menu-list-card">
-      <view class="menu" @click="goInfo"><view class="menu-left"><view class="menu-ico profile">📝</view><view class="menu-txt"><text class="menu-title">个人资料</text><text class="menu-sub">{{ profileSummary }}</text></view></view><text class="status-pill" v-if="!profileDone">去完善</text><text class="menu-arrow">›</text></view>
-      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal">🎯</view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ hasGoal ? `${goal.start_weight} → ${goal.target_weight} kg` : "设置你的目标体重" }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><text class="menu-arrow">›</text></view>
-      <view class="menu" @click="goPlan"><view class="menu-left"><view class="menu-ico calorie">🔥</view><view class="menu-txt"><text class="menu-title">我的热量测算</text><text class="menu-sub">{{ planSub }}</text></view></view><text class="menu-arrow">›</text></view>
+      <view class="menu" @click="goInfo"><view class="menu-left"><view class="menu-ico profile"><AppIcon name="user-edit" size="38" /></view><view class="menu-txt"><text class="menu-title">个人资料</text><text class="menu-sub">{{ profileSummary }}</text></view></view><text class="status-pill" v-if="!profileDone">去完善</text><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="target" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ hasGoal ? `${goal.start_weight} 至 ${goal.target_weight} kg` : "设置你的目标体重" }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="goPlan"><view class="menu-left"><view class="menu-ico calorie"><AppIcon name="flame" size="38" variant="amber" /></view><view class="menu-txt"><text class="menu-title">我的热量测算</text><text class="menu-sub">{{ planSub }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="calendar-stats" size="38" variant="blue" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
     </view>
 
     <view class="grp">数据与设置</view>
     <view class="card menu-list-card">
       <!-- 「我的健康档案」暂未实现，提审前先隐藏：审核员遍历页面看到「即将上线」会判功能不完整 -->
-      <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data">📊</view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><text class="menu-arrow">›</text></view>
-      <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell">🔔</view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
-      <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help">❓</view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><text class="menu-arrow">›</text></view>
+      <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" variant="blue" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
+      <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help"><AppIcon name="help-circle" size="38" /></view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><AppIcon name="chevron-right" size="36" /></view>
     </view>
 
     <view class="logout hit" @click="logout">退出登录</view>
     <view class="disclaimer">本工具仅用于个人数据记录,不构成医疗建议</view>
 
-    <!-- ICP 备案号：微信要求小程序内必须展示；点击复制后可到工信部网站核验 -->
+    <!-- ICP 备案号：微信要求小程序内必须展示；点击整行可复制后到工信部网站核验 -->
     <view class="icp" @click="copyIcp" role="button" aria-label="复制备案号">
       <text class="icp-num">{{ ICP_NUMBER }}</text>
-      <text class="icp-copy">复制</text>
     </view>
     <view class="safearea" />
   </view>
@@ -101,6 +101,7 @@ import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
 import { theme, setTheme, applyTheme } from "@/utils/theme";
 import { ICP_NUMBER, ICP_QUERY_URL } from "@/config";
+import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const todayStr = today(); // 本地时区的今天（toISOString 是 UTC，凌晨会差一天）
@@ -605,12 +606,6 @@ button.hero-avatar-btn::after { display: none; }
   .hl { color: var(--brand); font-weight: 700; }
   .num { font-variant-numeric: tabular-nums; }
 }
-.hero-arrow {
-  font-size: 38rpx;
-  color: var(--line-strong);
-  flex-shrink: 0;
-}
-
 /* 分组标题 */
 .grp {
   font-size: 23rpx;
@@ -849,12 +844,6 @@ button.btn {
 .goal-flow {
   flex: 0 0 190rpx;
   text-align: center;
-  .flow-arrow {
-    display: block;
-    font-size: 40rpx;
-    color: var(--brand);
-    line-height: 1;
-  }
   .flow-tag {
     display: inline-block;
     margin-top: 8rpx;
@@ -997,12 +986,9 @@ button.btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 32rpx;
   margin-right: 20rpx;
   flex-shrink: 0;
-  &.bell {
-    background: var(--amber-tint);
-  }
+  &.bell { background: var(--brand-tint); }
   &.food {
     background: var(--brand-tint);
   }
@@ -1012,10 +998,11 @@ button.btn {
   &.profile {
     background: var(--surface-2);
   }
-  &.goal { background: var(--red-tint); }
+  &.goal { background: var(--brand-tint); }
   &.calorie { background: var(--amber-tint); }
+  &.week { background: var(--blue-tint); }
   &.health { background: var(--blue-tint); }
-  &.help { background: var(--red-tint); }
+  &.help { background: var(--surface-2); }
 }
 .menu-txt {
   flex: 1;
@@ -1063,15 +1050,6 @@ button.btn {
     }
   }
 }
-.menu-arrow {
-  color: var(--ink-3);
-  font-size: 40rpx;
-  margin-left: 12rpx;
-  transition: transform 0.25s;
-  &.open {
-    transform: rotate(90deg);
-  }
-}
 .status-pill {
   flex-shrink: 0;
   color: var(--brand);
@@ -1111,25 +1089,16 @@ button.btn {
   text-align: center;
 }
 
-/* ICP 备案号：居中一行，右侧跟一个「复制」小字 */
+/* ICP 备案号：居中一行 */
 .icp {
   margin: 16rpx var(--pad-x) 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
 }
 .icp-num {
   font-size: 20rpx;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-}
-.icp-copy {
-  font-size: 18rpx;
-  color: var(--brand-deep);
-  background: var(--brand-tint);
-  padding: 2rpx 12rpx;
-  border-radius: var(--r-pill);
-  font-weight: 500;
 }
 </style>

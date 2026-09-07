@@ -12,7 +12,7 @@
         <text class="big-unit">kcal / 天</text>
       </view>
       <view class="empty" v-else>
-        <view class="empty-ico">🔥</view>
+        <view class="empty-ico"><AppIcon name="flame" size="64" variant="amber" /></view>
         <text class="empty-text">还无法测算</text>
         <text class="empty-sub">补全性别、年龄、身高和活动量后自动生成</text>
         <button class="link-btn" @click="goInfo">去完善资料</button>
@@ -126,6 +126,7 @@ import { onShow } from "@dcloudio/uni-app";
 import { authApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { applyTheme } from "@/utils/theme";
+import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const plan = ref(null);
@@ -268,7 +269,7 @@ onShow(() => applyTheme());
 .empty {
   text-align: center;
   padding: 24rpx 0 8rpx;
-  .empty-ico { font-size: 64rpx; margin-bottom: 16rpx; }
+  .empty-ico { display: flex; justify-content: center; margin-bottom: 16rpx; }
   .empty-text { display: block; font-size: 28rpx; font-weight: 600; color: var(--ink-2); }
   .empty-sub { display: block; font-size: 22rpx; color: var(--ink-3); margin-top: 8rpx; }
 }

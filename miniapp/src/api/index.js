@@ -19,6 +19,9 @@ export const recordApi = {
   addMeal: (data) => http.post("/records/meal", data),
   listMeal: (date) => http.get("/records/meal", { date }),
   delMeal: (id) => http.del(`/records/meal/${id}`),
+  // 上一餐：lastMeal 查摘要（按钮文案），copyLastMeal 一键复制到指定日期
+  lastMeal: (meal_type, before) => http.get("/records/meal/last", { meal_type, before }),
+  copyLastMeal: (meal_type, to_date) => http.post("/records/meal/copy-last", { meal_type, to_date }),
 
   addExercise: (data) => http.post("/records/exercise", data),
   listExercise: (date) => http.get("/records/exercise", { date }),
@@ -36,6 +39,12 @@ export const foodApi = {
   addCustom: (data) => http.post("/foods/custom", data),
   delCustom: (id) => http.del(`/foods/custom/${id}`),
   exercises: (params) => http.get("/exercises", params),
+
+  // 常吃 / 收藏
+  quick: (params) => http.get("/foods/quick", params),
+  favorites: () => http.get("/foods/favorites"),
+  addFavorite: (data) => http.post("/foods/favorites", data),
+  delFavorite: (id) => http.del(`/foods/favorites/${id}`),
 };
 
 export const statsApi = {
@@ -47,6 +56,11 @@ export const statsApi = {
   plan: () => http.get("/stats/plan"),
   analysis: (days) => http.get("/stats/analysis", { days }),
   aiAnalysis: (days) => http.get("/stats/ai-analysis", { days }),
+};
+
+export const weeklyApi = {
+  // offset=0 为最近一个完整自然周（周日当天即本周），1 为再往前一周
+  report: (offset) => http.get("/weekly/report", { offset }),
 };
 
 export const subscribeApi = {

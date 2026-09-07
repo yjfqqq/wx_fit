@@ -40,6 +40,24 @@ def _ensure_avatar_columns(engine) -> None:
     logger.info(f"已补充头像字段：{len(stmts)} 列")
 
 
+def _ensure_meal_source_column(engine) -> None:
+    """老库 meal_records 补 food_source 列（create_all 不会给已有表加列）。
+
+    没有它就无法区分 food_id 指的系统食物还是自定义食物，常吃统计与一键记录都会串。
+    """
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    if "meal_records" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("meal_records")}
+    if "food_source" in cols:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE meal_records ADD COLUMN food_source VARCHAR(8) NOT NULL DEFAULT 'system'"))
+    logger.info("已补充 meal_records.food_source 列")
+
+
 def _clear_dead_avatar_urls(engine) -> None:
     """清掉指向已丢失文件的旧头像地址（幂等，每次启动跑一遍）。
 
@@ -71,6 +89,10 @@ async def lifespan(app: FastAPI):
         _ensure_avatar_columns(engine)
     except Exception as e:  # 迁移失败不能阻断启动，最多头像存不下来
         logger.warning(f"头像字段迁移失败：{e}")
+    try:
+        _ensure_meal_source_column(engine)
+    except Exception as e:
+        logger.warning(f"meal_records.food_source 迁移失败：{e}")
     try:
         _clear_dead_avatar_urls(engine)
     except Exception as e:  # 清理失败不影响启动

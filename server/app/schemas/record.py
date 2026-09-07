@@ -24,14 +24,32 @@ class WeightOut(ORMModel):
 
 class MealIn(BaseModel):
     """快速记录：只传 meal_type + title
-    查库记录：传 food_id + amount_g，后端自动算热量与营养素"""
+    查库记录：传 food_id + amount_g + food_source，后端自动算热量与营养素"""
 
     record_date: date
     meal_type: int = Field(default=1, ge=1, le=4)
     title: str = ""
     food_id: int | None = None
+    # system / custom：两张食物表 id 各自独立，必须指明查哪张
+    food_source: str = Field(default="system", pattern="^(system|custom)$")
     amount_g: float | None = Field(default=None, gt=0, le=5000)
     note: str = ""
+
+
+class CopyMealIn(BaseModel):
+    """复制上一餐：把最近一次同餐次的记录整批复制到目标日期"""
+
+    to_date: date
+    meal_type: int = Field(ge=1, le=4)
+
+
+class LastMealOut(BaseModel):
+    """上一次同餐次的摘要，用于「复制 9月6日 午餐」这类文案"""
+
+    from_date: date | None = None
+    count: int = 0
+    titles: list[str] = []
+    calories: int = 0
 
 
 class MealOut(ORMModel):

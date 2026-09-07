@@ -15,9 +15,9 @@
           :aria-checked="form.gender === 1"
           @click="form.gender = 1"
         >
-          <text class="g-ico">♂</text>
+          <AppIcon name="gender-male" size="42" :variant="form.gender === 1 ? 'brand' : 'default'" />
           <text class="g-txt">男生</text>
-          <view class="check" v-if="form.gender === 1">✓</view>
+          <view class="check" v-if="form.gender === 1"><AppIcon name="check" size="24" variant="white" /></view>
         </view>
         <view
           class="gcard"
@@ -26,9 +26,9 @@
           :aria-checked="form.gender === 2"
           @click="form.gender = 2"
         >
-          <text class="g-ico">♀</text>
+          <AppIcon name="gender-female" size="42" :variant="form.gender === 2 ? 'brand' : 'default'" />
           <text class="g-txt">女生</text>
-          <view class="check" v-if="form.gender === 2">✓</view>
+          <view class="check" v-if="form.gender === 2"><AppIcon name="check" size="24" variant="white" /></view>
         </view>
       </view>
 
@@ -93,6 +93,7 @@ import { onShow } from "@dcloudio/uni-app";
 import { authApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { applyTheme } from "@/utils/theme";
+import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 
@@ -235,12 +236,11 @@ onShow(() => applyTheme());
   border-radius: var(--r-md);
   background: var(--card);
   transition: all var(--d-fast) var(--e-out);
-  .g-ico { font-size: 40rpx; color: var(--ink-3); line-height: 1; }
   .g-txt { font-size: 28rpx; font-weight: 600; color: var(--ink-2); }
   &.on {
     border-color: var(--brand);
     background: var(--brand-tint);
-    .g-ico, .g-txt { color: var(--brand); }
+    .g-txt { color: var(--brand); }
   }
 }
 .check {
@@ -251,9 +251,6 @@ onShow(() => applyTheme());
   height: 36rpx;
   border-radius: 50%;
   background: var(--brand);
-  color: var(--on-brand);
-  font-size: 22rpx;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;

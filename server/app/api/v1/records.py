@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models.food import ExerciseItem, FoodItem
+from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
 from app.models.record import (
     ExerciseRecord,
     MealRecord,
@@ -17,8 +17,10 @@ from app.models.record import (
 )
 from app.models.user import User, UserProfile
 from app.schemas.record import (
+    CopyMealIn,
     ExerciseIn,
     ExerciseOut,
+    LastMealOut,
     MealIn,
     MealOut,
     StepsSyncIn,
@@ -128,11 +130,14 @@ def add_meal(
         record_date=body.record_date,
         meal_type=body.meal_type,
         title=body.title,
+        food_source=body.food_source,
         note=body.note,
     )
 
     if body.food_id and body.amount_g:
-        food = db.get(FoodItem, body.food_id)
+        # 系统食物和自定义食物是两张表，id 各自独立，按 source 查
+        model = CustomFood if body.food_source == "custom" else FoodItem
+        food = db.get(model, body.food_id)
         if food is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "食物不存在")
         rec.food_id = food.id
@@ -145,12 +150,113 @@ def add_meal(
         rec.fat = round(float(food.fat) * ratio, 1)
         rec.carbs = round(float(food.carbs) * ratio, 1)
 
+        # 一键记录过的食物自动计入「常吃」，收藏项也顺带累计使用次数
+        fav = db.scalar(
+            select(FavoriteFood).where(
+                FavoriteFood.user_id == user.id,
+                FavoriteFood.source == body.food_source,
+                FavoriteFood.ref_id == body.food_id,
+            )
+        )
+        if fav is not None:
+            fav.use_count = (fav.use_count or 0) + 1
+
     db.add(rec)
     db.commit()
     recalc_daily_summary(db, user.id, body.record_date)
     db.commit()
     db.refresh(rec)
     return MealOut.model_validate(rec)
+
+
+@router.get("/meal/last", response_model=LastMealOut, summary="上一次同餐次吃了什么")
+def last_meal(
+    meal_type: int = Query(ge=1, le=4),
+    before: date | None = Query(default=None, description="不含该日期，默认今天"),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """用于「复制 9月6日 午餐」这类按钮文案。没有历史时 count 为 0。"""
+    day = before or date.today()
+    from_date = db.scalar(
+        select(MealRecord.record_date)
+        .where(
+            MealRecord.user_id == user.id,
+            MealRecord.meal_type == meal_type,
+            MealRecord.record_date < day,
+        )
+        .order_by(MealRecord.record_date.desc())
+        .limit(1)
+    )
+    if from_date is None:
+        return LastMealOut()
+
+    rows = db.scalars(
+        select(MealRecord).where(
+            MealRecord.user_id == user.id,
+            MealRecord.meal_type == meal_type,
+            MealRecord.record_date == from_date,
+        )
+    ).all()
+    return LastMealOut(
+        from_date=from_date,
+        count=len(rows),
+        titles=[r.title for r in rows],
+        calories=round(sum(float(r.calories or 0) for r in rows)),
+    )
+
+
+@router.post("/meal/copy-last", summary="复制上一次同餐次到目标日期")
+def copy_last_meal(
+    body: CopyMealIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """把最近一次同餐次（日期早于 to_date）的整批记录复制到 to_date。
+
+    逐条原样复制（含食物、份量、热量、备注），复制后重算目标日汇总。
+    """
+    from_date = db.scalar(
+        select(MealRecord.record_date)
+        .where(
+            MealRecord.user_id == user.id,
+            MealRecord.meal_type == body.meal_type,
+            MealRecord.record_date < body.to_date,
+        )
+        .order_by(MealRecord.record_date.desc())
+        .limit(1)
+    )
+    if from_date is None:
+        return {"copied": 0, "from_date": None}
+
+    rows = db.scalars(
+        select(MealRecord).where(
+            MealRecord.user_id == user.id,
+            MealRecord.meal_type == body.meal_type,
+            MealRecord.record_date == from_date,
+        )
+    ).all()
+    for r in rows:
+        db.add(
+            MealRecord(
+                user_id=user.id,
+                record_date=body.to_date,
+                meal_type=r.meal_type,
+                food_id=r.food_id,
+                food_source=r.food_source,
+                title=r.title,
+                amount_g=r.amount_g,
+                calories=r.calories,
+                protein=r.protein,
+                fat=r.fat,
+                carbs=r.carbs,
+                note=r.note,
+            )
+        )
+    db.commit()
+    recalc_daily_summary(db, user.id, body.to_date)
+    db.commit()
+    return {"copied": len(rows), "from_date": from_date}
 
 
 @router.get("/meal", response_model=list[MealOut], summary="某日饮食列表")

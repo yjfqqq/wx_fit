@@ -68,7 +68,7 @@
         <text class="count-tag">{{ list.length }} 个</text>
       </view>
       <view class="row" v-for="f in list" :key="f.id">
-        <view class="row-ico">🍲</view>
+        <view class="row-ico"><AppIcon name="tools-kitchen-2" size="38" variant="amber" /></view>
         <view class="row-main">
           <text class="fname">{{ f.name }}</text>
           <text class="fsub">
@@ -87,6 +87,7 @@ import { onShow } from "@dcloudio/uni-app";
 import { foodApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { applyTheme } from "@/utils/theme";
+import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const list = ref([]);
@@ -183,7 +184,6 @@ onShow(() => {
   }
 }
 .card-title {
-  font-size: 32rpx;
   font-weight: 600;
   color: var(--ink);
 }

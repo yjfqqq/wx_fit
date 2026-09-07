@@ -18,14 +18,14 @@
     <!-- 日期切换 -->
     <view class="date-bar">
       <view class="d-arrow" @click="shiftDay(-1)">
-        <text class="chev">‹</text>
+        <AppIcon name="chevron-left" size="36" />
       </view>
       <view class="date-text">
         <text class="d-main">{{ dateText }}</text>
         <text class="d-sub">{{ dateFull }}</text>
       </view>
       <view class="d-arrow" :class="{ dim: isToday }" @click="shiftDay(1)">
-        <text class="chev">›</text>
+        <AppIcon name="chevron-right" size="36" />
       </view>
     </view>
 
@@ -112,11 +112,34 @@
             :key="m.value"
             class="meal-tab"
             :class="{ on: mealForm.meal_type === m.value }"
-            @click="mealForm.meal_type = m.value"
+            @click="switchMeal(m.value)"
           >
             <text class="meal-ico" :class="'mt' + m.value">{{ m.short }}</text>
             <text class="meal-name">{{ m.label }}</text>
           </view>
+        </view>
+
+        <!-- 常吃食物：点一下直接记到当前餐次，长按取消收藏 -->
+        <view class="quick" v-if="quickFoods.length">
+          <view class="quick-head">
+            <text class="quick-title">常吃</text>
+            <text class="quick-tip">点一下记到{{ mealLabel(mealForm.meal_type) }} · 长按取消收藏</text>
+          </view>
+          <scroll-view scroll-x class="quick-scroll">
+            <view class="quick-chips">
+              <view
+                v-for="q in quickFoods"
+                :key="q.source + ':' + q.ref_id"
+                class="chip"
+                @click="quickAdd(q)"
+                @longpress="onChipLongPress(q)"
+              >
+                <view class="favorite-mark" v-if="q.favorite_id"><AppIcon name="star" size="24" variant="amber" /></view>
+                <text class="chip-name ellipsis">{{ q.name }}</text>
+                <text class="chip-kcal">{{ q.amount_g }}g · {{ q.calories }} 千卡</text>
+              </view>
+            </view>
+          </scroll-view>
         </view>
 
         <!-- 两种录入模式 -->
@@ -126,14 +149,14 @@
             :class="{ on: mealMode === 'quick' }"
             @click="mealMode = 'quick'"
           >
-            <text>⚡ 快速记录</text>
+            <view class="mode-content"><AppIcon name="bolt" size="30" /><text>快速记录</text></view>
           </view>
           <view
             class="mode"
             :class="{ on: mealMode === 'search' }"
             @click="mealMode = 'search'"
           >
-            <text>🔍 查食物库</text>
+            <view class="mode-content"><AppIcon name="search" size="30" /><text>查食物库</text></view>
           </view>
         </view>
 
@@ -176,7 +199,12 @@
                 <text class="fk-num">{{ f.calories_per_100g }}</text>
                 <text class="fk-unit"> 千卡/100g</text>
               </view>
-              <view class="food-check" v-if="pickedFood && pickedFood.id === f.id && !f.is_custom === !pickedFood.is_custom">✓</view>
+              <view class="fav-btn" :class="{ on: isFav(f) }" @click.stop="toggleFav(f)">
+                <AppIcon name="star" size="34" :variant="isFav(f) ? 'amber' : 'default'" />
+              </view>
+              <view class="food-check" v-if="pickedFood && pickedFood.id === f.id && !f.is_custom === !pickedFood.is_custom">
+                <AppIcon name="check" size="26" variant="white" />
+              </view>
             </view>
           </view>
           <text class="tip" v-else-if="keyword">
@@ -199,7 +227,16 @@
           </view>
         </block>
 
-        <button class="btn" @click="saveMeal">记录这一餐</button>
+        <view class="meal-actions">
+          <button
+            class="btn btn-ghost copy-btn"
+            :disabled="copying || !lastMealInfo || !lastMealInfo.from_date"
+            @click="copyLast"
+          >
+            {{ copyText }}
+          </button>
+          <button class="btn btn-primary save-btn" @click="saveMeal">记录这一餐</button>
+        </view>
       </view>
 
       <view class="card" v-if="mealList.length">
@@ -265,7 +302,7 @@
             <text class="unit-suffix">min</text>
           </view>
           <view class="estimate" v-if="exEstimate">
-            <text class="est-ico">🔥</text>
+            <view class="est-ico"><AppIcon name="flame" size="42" variant="amber" /></view>
             <text class="est-main">预计消耗 {{ exEstimate }} 千卡</text>
             <text class="est-sub">按 MET {{ pickedMet }} 与你的体重估算</text>
           </view>
@@ -315,7 +352,7 @@
           <text class="sum-tag">{{ exList.length }} 条</text>
         </view>
         <view class="row" v-for="e in exList" :key="e.id">
-          <view class="ex-ico">🏃</view>
+          <view class="ex-ico"><AppIcon name="run" size="34" variant="blue" /></view>
           <text class="row-main">{{ e.name }}</text>
           <view class="row-kcal" v-if="e.calories != null">
             <text class="rk-num">{{ e.calories }}</text>
@@ -336,6 +373,7 @@ import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays } from "@/utils/date";
 import { applyTheme } from "@/utils/theme";
+import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const tabs = ["体重", "饮食", "运动"];
@@ -434,6 +472,8 @@ async function saveMeal() {
   } else {
     if (!pickedFood.value) return uni.showToast({ title: "先选个食物", icon: "none" });
     payload.food_id = pickedFood.value.id;
+    // 系统食物和自定义食物是两张表，必须告诉后端 food_id 指哪张
+    payload.food_source = pickedFood.value.is_custom ? "custom" : "system";
     payload.amount_g =
       Number(amountInput.value || 0) * Number(pickedFood.value.unit_weight_g);
   }
@@ -458,6 +498,133 @@ function mealLabel(v) {
 
 function goCustom() {
   uni.navigateTo({ url: "/pages/record/food-custom" });
+}
+
+// ---------------- 常吃 / 收藏 ----------------
+const quickFoods = ref([]);
+const favKeys = ref(new Set());
+const recordingKey = ref("");
+
+const favKeyOf = (source, id) => `${source}:${id}`;
+
+async function loadQuick() {
+  try {
+    const list = (await foodApi.quick({ limit: 12 })) || [];
+    quickFoods.value = list;
+    favKeys.value = new Set(list.filter((x) => x.favorite_id).map((x) => favKeyOf(x.source, x.ref_id)));
+  } catch {
+    /* 常吃区加载失败不阻塞记录 */
+  }
+}
+
+/** 一键记录：按常用份量直接记到当前餐次 */
+async function quickAdd(q) {
+  if (recordingKey.value) return;
+  recordingKey.value = favKeyOf(q.source, q.ref_id);
+  try {
+    await recordApi.addMeal({
+      record_date: curDate.value,
+      meal_type: mealForm.value.meal_type,
+      title: q.name,
+      food_id: q.ref_id,
+      food_source: q.source,
+      amount_g: q.amount_g,
+    });
+    uni.showToast({ title: `已记 ${q.name}`, icon: "none" });
+    loadDay();
+    loadQuick(); // 刷新使用次数排序
+  } catch {
+    uni.showToast({ title: "记录失败", icon: "none" });
+  } finally {
+    recordingKey.value = "";
+  }
+}
+
+function onChipLongPress(q) {
+  if (!q.favorite_id) {
+    return uni.showToast({ title: "高频项由记录自动生成", icon: "none" });
+  }
+  uni.showModal({
+    title: "取消收藏？",
+    content: q.name,
+    success: async (r) => {
+      if (!r.confirm) return;
+      await foodApi.delFavorite(q.favorite_id);
+      loadQuick();
+    },
+  });
+}
+
+function isFav(f) {
+  return favKeys.value.has(favKeyOf(f.is_custom ? "custom" : "system", f.id));
+}
+
+async function toggleFav(f) {
+  try {
+    const source = f.is_custom ? "custom" : "system";
+    const key = favKeyOf(source, f.id);
+    const hit = quickFoods.value.find((x) => favKeyOf(x.source, x.ref_id) === key);
+    if (hit && hit.favorite_id) {
+      await foodApi.delFavorite(hit.favorite_id);
+      uni.showToast({ title: "已取消收藏", icon: "none" });
+    } else {
+      await foodApi.addFavorite({
+        source,
+        ref_id: f.id,
+        name: f.name,
+        amount_g: 100,
+        calories_per_100g: Number(f.calories_per_100g) || 0,
+        unit_name: f.common_unit || "克",
+        unit_weight_g: Number(f.unit_weight_g) || 100,
+      });
+      uni.showToast({ title: "已收藏，可在常吃区一键记录", icon: "none" });
+    }
+    loadQuick();
+  } catch {
+    uni.showToast({ title: "操作失败", icon: "none" });
+  }
+}
+
+// ---------------- 复制上一餐 ----------------
+const lastMealInfo = ref(null);
+const copying = ref(false);
+
+const copyText = computed(() => {
+  const info = lastMealInfo.value;
+  if (!info || !info.from_date) return "复制上一餐";
+  const [, m, d] = info.from_date.split("-");
+  return `复制 ${Number(m)}月${Number(d)}日 ${mealLabel(mealForm.value.meal_type)}`;
+});
+
+async function loadLastMeal() {
+  try {
+    lastMealInfo.value = await recordApi.lastMeal(mealForm.value.meal_type, curDate.value);
+  } catch {
+    lastMealInfo.value = null;
+  }
+}
+
+async function copyLast() {
+  if (copying.value) return;
+  if (!lastMealInfo.value || !lastMealInfo.value.from_date) {
+    return uni.showToast({ title: "这一餐还没有历史记录", icon: "none" });
+  }
+  copying.value = true;
+  try {
+    const r = await recordApi.copyLastMeal(mealForm.value.meal_type, curDate.value);
+    if (!r.copied) return uni.showToast({ title: "没有可复制的内容", icon: "none" });
+    uni.showToast({ title: `已复制 ${r.copied} 条`, icon: "success" });
+    loadDay();
+  } catch {
+    uni.showToast({ title: "复制失败", icon: "none" });
+  } finally {
+    copying.value = false;
+  }
+}
+
+function switchMeal(v) {
+  mealForm.value.meal_type = v;
+  loadLastMeal();
 }
 
 // ---------------- 运动 ----------------
@@ -547,6 +714,7 @@ async function loadDay() {
     weightList.value = (w || []).slice().reverse().slice(0, 10);
     mealList.value = m || [];
     exList.value = e || [];
+    loadLastMeal(); // 日期变了，「复制上一餐」的来源也要跟着换
   } catch (err) {
     console.error(err);
   }
@@ -561,6 +729,7 @@ onShow(() => {
   }
   curDate.value = today();
   loadDay();
+  loadQuick();
 });
 </script>
 
@@ -619,12 +788,6 @@ onShow(() => {
   align-items: center;
   justify-content: center;
   &.dim { opacity: 0.35; }
-}
-.chev {
-  font-size: 44rpx;
-  color: var(--brand);
-  line-height: 1;
-  padding-bottom: 6rpx;
 }
 .date-text {
   min-width: 320rpx;
@@ -950,6 +1113,77 @@ button.btn {
   &.mt4 { color: var(--ink-3); background: var(--surface-2); }
 }
 
+/* ============ 常吃快捷区 ============ */
+.quick {
+  margin-bottom: 24rpx;
+}
+.quick-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+.quick-title {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.quick-tip {
+  font-size: 20rpx;
+  color: var(--ink-3);
+}
+.quick-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.quick-chips {
+  display: inline-flex;
+  gap: 12rpx;
+  padding: 4rpx 2rpx 8rpx;
+}
+.chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: relative;
+  background: var(--brand-tint);
+  border-radius: var(--r-md);
+  padding: 14rpx 40rpx 14rpx 20rpx;
+  max-width: 260rpx;
+  transition: transform var(--d-fast) var(--e-out);
+}
+.chip:active {
+  transform: scale(0.94);
+}
+.chip-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--brand-deep);
+  max-width: 200rpx;
+}
+.chip-kcal {
+  font-size: 20rpx;
+  color: var(--ink-3);
+  margin-top: 4rpx;
+}
+.favorite-mark {
+  position: absolute;
+  top: 8rpx;
+  right: 12rpx;
+}
+
+/* 一键记录 / 复制上一餐 双按钮 */
+.meal-actions {
+  display: flex;
+  gap: 16rpx;
+}
+.copy-btn {
+  flex: 1;
+}
+.save-btn {
+  flex: 1.4;
+}
+
 /* ============ 模式切换 ============ */
 .mode-switch {
   display: flex;
@@ -974,6 +1208,12 @@ button.btn {
     font-weight: 600;
     box-shadow: var(--shadow-card);
   }
+}
+.mode-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
 }
 .tip {
   font-size: 22rpx;
@@ -1044,6 +1284,16 @@ button.btn {
   align-items: center;
   justify-content: center;
   margin-left: 16rpx;
+  flex-shrink: 0;
+}
+/* 收藏星标：小热区但可点，选中变琥珀色 */
+.fav-btn {
+  width: 56rpx;
+  height: 56rpx;
+  margin-left: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 .amount-box {
@@ -1129,7 +1379,8 @@ button.btn {
   padding: 24rpx;
   margin-top: 16rpx;
   .est-ico {
-    font-size: 40rpx;
+    display: flex;
+    justify-content: center;
     margin-bottom: 8rpx;
   }
   .est-main {

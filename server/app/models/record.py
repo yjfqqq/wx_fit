@@ -41,6 +41,10 @@ class MealRecord(Base, TimestampMixin):
     # 1 早餐 / 2 午餐 / 3 晚餐 / 4 加餐
     meal_type: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     food_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # food_id 来自哪张表：system=系统食物库 / custom=自定义食物（两表 id 各自独立）
+    food_source: Mapped[str] = mapped_column(
+        String(8), default="system", server_default="system"
+    )
     title: Mapped[str] = mapped_column(String(128), default="", server_default="")
     amount_g: Mapped[float | None] = mapped_column(Numeric(8, 1), nullable=True)
     calories: Mapped[float | None] = mapped_column(Numeric(8, 1), nullable=True)

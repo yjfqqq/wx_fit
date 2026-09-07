@@ -138,7 +138,7 @@
 
       <view class="task" v-for="t in tasks" :key="t.key">
         <view class="task-box" :class="{ done: t.done }">
-          <text v-if="t.done" class="tick">✓</text>
+          <AppIcon v-if="t.done" name="check" size="28" variant="white" />
         </view>
         <text class="task-text" :class="{ done: t.done }">{{ t.text }}</text>
         <view class="task-action hit" v-if="!t.done" @click="goRecord(t.tab)">去记录</view>
@@ -157,7 +157,7 @@
         <view v-for="d in week" :key="d.date" class="week-day">
           <text class="wd-label" :class="{ on: d.active }">{{ d.label }}</text>
           <view class="wd-badge" :class="{ on: d.active }">
-            <text v-if="d.active" class="wd-check">✓</text>
+            <AppIcon v-if="d.active" name="check" size="30" variant="white" />
           </view>
         </view>
       </view>
@@ -168,6 +168,16 @@
         <text class="hl num">{{ weekChangeText }}</text>
       </view>
     </view>
+
+    <!-- ============ 周报入口（每周日自动结算那一周） ============ -->
+    <navigator url="/pages/report/report" class="card report-entry">
+      <view class="re-ico"><AppIcon name="calendar-week" size="40" variant="brand" /></view>
+      <view class="re-txt">
+        <text class="re-title">我的减肥周报</text>
+        <text class="re-sub">{{ reportEntrySub }}</text>
+      </view>
+      <AppIcon name="chevron-right" size="36" />
+    </navigator>
 
     <view class="disclaimer">
       本工具仅用于个人数据记录,食物热量为估算值,不构成医疗建议
@@ -183,6 +193,7 @@ import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays, weekdayCN } from "@/utils/date";
 import { applyTheme } from "@/utils/theme";
 import { syncWeRunSteps } from "@/utils/werun";
+import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const summary = ref(null);
@@ -204,6 +215,14 @@ const greetTitle = computed(() => {
   const n = user.displayName;
   const isDefault = n === "微信用户" || n === "运动达人" || n === "测试用户";
   return isDefault ? greetText.value : `${greetText.value},${n}`;
+});
+
+// 周报以周日为一周最后一天：周日/周一打开时提示「已生成」，其余日子说清规则
+const reportEntrySub = computed(() => {
+  const wd = new Date().getDay();
+  return wd === 0 || wd === 1
+    ? "本周周报已生成 · 点开看看"
+    : "每周日自动结算 · 可保存分享图";
 });
 
 // 优先显示今天称的体重；今天没称则回退到最近一次记录（overview.current_weight）
@@ -721,7 +740,6 @@ function onStepsTap() {
   background: var(--card);
   &.done { background: var(--grad-brand); border-color: transparent; }
 }
-.tick { color: var(--on-brand); font-size: 26rpx; font-weight: 600; }
 .task-text {
   font-size: 28rpx;
   color: var(--ink-2);
@@ -772,7 +790,6 @@ function onStepsTap() {
     box-shadow: 0 6rpx 14rpx rgba(6, 121, 76, 0.28);
   }
 }
-.wd-check { color: var(--on-brand); font-size: 26rpx; font-weight: 600; }
 .week-sum {
   margin-top: 32rpx;
   padding-top: 24rpx;
@@ -788,6 +805,40 @@ function onStepsTap() {
 }
 
 /* ============ 页脚 ============ */
+/* ---------- 周报入口 ---------- */
+.report-entry {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx var(--pad-card);
+}
+.re-ico {
+  width: 76rpx;
+  height: 76rpx;
+  flex-shrink: 0;
+  border-radius: 22rpx;
+  background: var(--brand-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+}
+.re-txt {
+  flex: 1;
+  min-width: 0;
+}
+.re-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+.re-sub {
+  display: block;
+  font-size: 23rpx;
+  color: var(--ink-3);
+  margin-top: 4rpx;
+}
 .disclaimer {
   margin: 8rpx var(--pad-x) 0;
   font-size: 20rpx;

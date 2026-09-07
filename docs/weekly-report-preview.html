@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="JqWGpPyJm43bDcqTPcrC8B">
+<head data-page-node-id="zEluiD8TsresV5WRXTmIXd">
+<meta charset="UTF-8" data-page-node-id="rxD3yWpL1J5NDHhttxAwFM" />
+<meta name="viewport" content="width=device-width, initial-scale=1" data-page-node-id="oSumtBiQkeQsIRJvKfQH55" />
+<title>我的减肥周报 · 分享图预览</title>
+<style>
+  :root {
+    --brand: #06794c;
+    --brand-deep: #04603b;
+    --brand-tint: #def3e7;
+    --ink: #0f2419;
+    --ink-2: #3d5a4c;
+    --ink-3: #5a7568;
+    --bg: #f6f8f7;
+    --card: #ffffff;
+    --line: #e1e8e4;
+    --red: #a8322a;
+    --red-tint: #fdecea;
+    --amber: #8a5a00;
+    --amber-tint: #fff4dc;
+    --blue: #2a6a9e;
+    --blue-tint: #e5f0fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px;
+    background: #eef1ef;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex;
+    gap: 40px;
+    justify-content: center;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .stage {
+    width: 375px;
+    background: var(--bg);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(15, 36, 25, 0.14);
+  }
+  /* ---------- 头部 ---------- */
+  .hero {
+    height: 150px;
+    background: linear-gradient(135deg, #078157 0%, #04603b 100%);
+    position: relative;
+  }
+  .avatar {
+    position: absolute;
+    left: 50%;
+    top: 16px;
+    transform: translateX(-50%);
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.24);
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  /* 无头像时的用户剪影占位（不显示名称） */
+  .avatar::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 13px;
+    transform: translateX(-50%);
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+  }
+  .avatar::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 5px;
+    transform: translateX(-50%);
+    width: 30px;
+    height: 15px;
+    border-radius: 15px 15px 0 0;
+    background: rgba(255, 255, 255, 0.85);
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -30px;
+    top: -72px;
+    width: 156px;
+    height: 156px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .hero-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    top: 86px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .hero-sub {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    top: 118px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.88);
+  }
+
+  /* ---------- 主卡 ---------- */
+  .main {
+    width: 343px;
+    margin: -36px auto 0;
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: 0 8px 16px rgba(15, 36, 25, 0.12);
+    padding: 20px;
+    position: relative;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .label { font-size: 12px; color: var(--ink-3); }
+  .pill {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 3px 11px;
+    border-radius: 12px;
+  }
+  .pill.down { color: var(--brand); background: var(--brand-tint); }
+  .pill.up { color: var(--red); background: var(--red-tint); }
+  .pill.flat { color: var(--ink-3); background: var(--bg); }
+
+  .w { display: flex; align-items: baseline; margin-top: 14px; }
+  .w .from { font-size: 19px; color: var(--ink-3); }
+  .w .arrow { font-size: 15px; color: var(--ink-3); margin: 0 8px; }
+  .w .big { font-size: 32px; font-weight: 700; color: var(--ink); }
+  .w .unit { font-size: 13px; color: var(--ink-3); margin-left: 6px; }
+
+  .divider { height: 1px; background: var(--line); margin: 22px 0 16px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; row-gap: 14px; }
+  .cell .v { font-size: 17px; font-weight: 700; color: var(--ink); }
+  .cell .u { font-size: 11px; color: var(--ink-3); margin-left: 4px; font-weight: 400; }
+  .cell .l { font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+
+  /* ---------- 点评卡 ---------- */
+  .advice {
+    width: 343px;
+    margin: 14px auto 0;
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: 0 6px 12px rgba(15, 36, 25, 0.08);
+    padding: 16px;
+  }
+  .block { border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .block:last-child { margin-bottom: 0; }
+  .block.good { background: var(--brand-tint); }
+  .block.warn { background: var(--amber-tint); }
+  .block.goal { background: var(--blue-tint); }
+  .bt { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .block.good .bt { color: var(--brand); }
+  .block.warn .bt { color: var(--amber); }
+  .block.goal .bt { color: var(--blue); }
+  .ico {
+    display: inline-flex;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 6px;
+    vertical-align: -4px;
+  }
+  .i-good { background: var(--brand); }
+  .i-warn { background: #b8791c; }
+  .i-goal { background: var(--blue); }
+  .bi { font-size: 13px; color: var(--ink-2); line-height: 19px; }
+
+  .footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-3);
+    padding: 26px 0 40px;
+  }
+
+  /* ---------- 说明栏 ---------- */
+  .notes { max-width: 320px; font-size: 14px; line-height: 1.7; color: var(--ink-2); }
+  .notes h1 { font-size: 20px; margin: 0 0 12px; color: var(--ink); }
+  .notes h2 { font-size: 15px; margin: 22px 0 8px; color: var(--ink); }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes li { margin-bottom: 6px; }
+  .notes code {
+    background: #e6ebe8;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  .note-box {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-top: 16px;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body data-page-node-id="QMTuZEMaAeFXGnmTBtxRoI">
+  <div class="stage" data-page-node-id="Qn4yySEGXK0GC90y4QaQwk">
+    <div class="hero" data-page-node-id="ilsFJSDxtjhytnL1Wp76rJ">
+      <div class="avatar"></div>
+      <div class="hero-title" data-page-node-id="EavBqgiJoKhB2smJLneeIS">我的减肥周报</div>
+      <div class="hero-sub" data-page-node-id="FXkqUZMJSMctgDUC26OwH6">8月31日 - 9月6日</div>
+    </div>
+
+    <div class="main" data-page-node-id="538i97RinlBzTlNnsDwh7Q">
+      <div class="row" data-page-node-id="0vG0zkDqxUEKKvacX82W2N">
+        <span class="label" data-page-node-id="QGXPJ3BiSORYoohkos0ZXs">本周体重</span>
+        <span class="pill down" data-page-node-id="UwIjaH1r6xfCux7YEsMLzl">↓ 0.7 kg</span>
+      </div>
+      <div class="w" data-page-node-id="vN3EujlyMUYOgj6HW3NcDe">
+        <span class="from" data-page-node-id="OKsx39jhuZrS3h1DzQEPCF">72.6</span>
+        <span class="arrow" data-page-node-id="Tv2kVJ3C5DnqnLVJ1j898C">→</span>
+        <span class="big" data-page-node-id="CkKNAopHhMcqpMwrSgJ3QC">71.9</span>
+        <span class="unit" data-page-node-id="F8jDyErdYlpu5ba9pv0tIC">kg</span>
+      </div>
+      <div class="divider" data-page-node-id="7fLNB3xA9kziPctc3yqvAa"></div>
+      <div class="grid" data-page-node-id="zj0wLzT2xG2KVgteLYxGid">
+        <div class="cell" data-page-node-id="DFLnSUsdCUGGerLyNJyaaz"><div class="v" data-page-node-id="7MiyiJ56KLAGLoY0vXMSuq">6<span class="u" data-page-node-id="rAOpBeEGrhFVgSZ5QklZRQ">天</span></div><div class="l" data-page-node-id="w8auwX8u0IH32JLqH0TgBi">连续记录</div></div>
+        <div class="cell" data-page-node-id="RVAzjU1soYeTBcc3tBKTpM"><div class="v" data-page-node-id="ESFjfdBiNuWUctrXb4YnYc">1652<span class="u" data-page-node-id="xmrPTyn5e4l5kvRo1eQLMK">kcal</span></div><div class="l" data-page-node-id="OKcu1q6lLZ3W4uRehc12OB">平均摄入</div></div>
+        <div class="cell" data-page-node-id="HYrxP54MQ4HkfJyJNl6BAy"><div class="v" data-page-node-id="ho2uAKij1XlDOZYEhCZcVZ">8432<span class="u" data-page-node-id="mFjiqxeviE3QXfpUzTe3OW">步</span></div><div class="l" data-page-node-id="Bm8HzWk8W4IEgwAE8vpeTZ">平均步数</div></div>
+        <div class="cell" data-page-node-id="up3UA94WpyQaRW4xtxL1ec"><div class="v" data-page-node-id="xnvjoyn08EsoWLQ7E9BGK3">3<span class="u" data-page-node-id="pZ1mdAq4DORKbqPh7lquXe">次</span></div><div class="l" data-page-node-id="vt58p8qcKAHgqPc2Mdz4OW">运动 · 126 分钟</div></div>
+      </div>
+    </div>
+
+    <div class="advice" data-page-node-id="AvLGonjAPuvUZn68fnYz6w">
+      <div class="block good" data-page-node-id="fNS1Ls8c5aanmLtROBkOs3">
+        <div class="bt" data-page-node-id="OkuPxIlvGDitqYLqGbhh9k">🏆 本周做得最好</div>
+        <div class="bi" data-page-node-id="BmXnGiO0IA3ADRhNsDhuVZ">本周减了 0.7 kg，稳步往下走</div>
+        <div class="bi" data-page-node-id="G93TKER6hNXNb9CKoGILe1">热量预算达标 5 天</div>
+      </div>
+      <div class="block warn" data-page-node-id="HWBdFQw1hamCL7VXVzm4vV">
+        <div class="bt" data-page-node-id="DvCjVHpmrm4Q5QfgYHS7kp">⚠️ 可以改进</div>
+        <div class="bi" data-page-node-id="DNhQhjeAcJqxB224MtoiGB">蛋白质平均只有 68g，建议提到 86g</div>
+        <div class="bi" data-page-node-id="sVHhJ8MtxQkXZeygsCSHX6">日均步数 7227，离 8000 步还差 773 步</div>
+      </div>
+      <div class="block goal" data-page-node-id="tiXmmqYDZ5KuJ6b3lZgHAt">
+        <div class="bt" data-page-node-id="NtocL2RDOZovpqiSmKyBAG">💡 下周目标</div>
+        <div class="bi" data-page-node-id="Z8ED4L439EGopGAIPT8rlD">每天 8000 步</div>
+        <div class="bi" data-page-node-id="kwbuEMtpOM0L9KbTzwRQta">完成 3 次运动</div>
+        <div class="bi" data-page-node-id="k2VWte8fHuiS83mScwqQfC">体重目标 71.4 kg</div>
+      </div>
+    </div>
+
+    <div class="footer" data-page-node-id="fLtIVLu0ZWhYg79qa4qckr">记录不间断，变化看得见</div>
+  </div>
+
+  <div class="notes" data-page-node-id="3cV4f2Mj2XAoEl6OfOyKNL">
+    <h1 data-page-node-id="gs9sqJa1UBFmhrMU9406Oa">周报分享图预览</h1>
+    <p data-page-node-id="qSAcGWiuiH6TKMoLPNARA3">这是用示例数据渲染的效果，实际保存时按你自己的数据生成，并按设备像素比（2x / 3x）导出高清 PNG。</p>
+
+    <h2 data-page-node-id="6GTxKe72oGDEk8ZWG0DY7F">周区间怎么算</h2>
+    <ul data-page-node-id="He7pWqEFHIPnOAWqBGdMV2">
+      <li data-page-node-id="Zh6HsT5my9OGmHpiREOLUC">周一 ~ 周日为一个自然周</li>
+      <li data-page-node-id="OhiQA14tZ5VozC41qy1DEs"><strong data-page-node-id="fWH3keACKgtUCBqNxmtA3h">周日</strong>当天本周即视为完整 → 生成的就是这一周</li>
+      <li data-page-node-id="P7TXxHGeJsfT0Cstw9RQrb">其余日子展示最近一个已结束的周</li>
+    </ul>
+
+    <h2 data-page-node-id="HZykpiYzDtGljasGiKOfvM">数据来源</h2>
+    <ul data-page-node-id="XQo4kRdOR8rBiDwIJ5JC4o">
+      <li data-page-node-id="deYipuvQAyFfwLzJqAgqB1">体重：周内第一条 → 最后一条</li>
+      <li data-page-node-id="ciHDsKULeDmNX3lIuTNLnF">摄入 / 蛋白：有饮食记录的天取平均</li>
+      <li data-page-node-id="CnorKXqqxEXtkivTZTjHGo">步数：微信运动同步的日均值</li>
+      <li data-page-node-id="azOADoH8lUdlTeyaDGyXfb">运动：次数与总时长</li>
+    </ul>
+
+    <h2 data-page-node-id="fVoHGB1wnuZNMhdt4jAWP6">点评规则（本地规则，不调 AI）</h2>
+    <ul data-page-node-id="qGsavau868o5ba7CgVNRMP">
+      <li data-page-node-id="hAV4wTF0D0F7krBdMifVq5">亮点最多 2 条：减重、预算达标、连续记录、运动、步数、蛋白</li>
+      <li data-page-node-id="I88lMG0djl7OrRaevMHNdF">改进最多 2 条：只挑最值得改的</li>
+      <li data-page-node-id="rGjSaqE7pJN8WGTaXkuaxA">下周目标 3 条：步数 / 运动 / 体重，按本周表现上抬一档</li>
+    </ul>
+
+    <div class="note-box" data-page-node-id="mYGrNCzUJkHZXgj5t0DBqe">
+      入口：首页「我的减肥周报」卡片、我的 → 我的周报。<br  data-page-node-id="J3iLzB0FnHyutaPcwBpjXS"/>
+      页面内可往前翻 8 周，点「保存周报图片」存进相册。
+    </div>
+  </div>
+</body>
+</html>

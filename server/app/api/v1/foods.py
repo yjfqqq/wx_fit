@@ -4,12 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from datetime import date, timedelta
+
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models.food import CustomFood, ExerciseItem, FoodItem
+from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
+from app.models.record import MealRecord
 from app.models.user import User
 from app.schemas.common import Page
-from app.schemas.food import CustomFoodIn, ExerciseItemOut, FoodOut
+from app.schemas.food import CustomFoodIn, ExerciseItemOut, FavoriteIn, FavoriteOut, FoodOut, QuickFoodOut
 
 router = APIRouter(tags=["数据库"])
 
@@ -120,6 +123,149 @@ def delete_custom_food(
     db.delete(food)
     db.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- 收藏 / 常吃
+
+
+def _fav_out(f: FavoriteFood) -> FavoriteOut:
+    return FavoriteOut.model_validate(f)
+
+
+@router.get("/foods/favorites", response_model=list[FavoriteOut], summary="我的收藏食物")
+def list_favorites(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    rows = db.scalars(
+        select(FavoriteFood)
+        .where(FavoriteFood.user_id == user.id)
+        .order_by(FavoriteFood.use_count.desc(), FavoriteFood.id.desc())
+    ).all()
+    return [_fav_out(r) for r in rows]
+
+
+@router.post("/foods/favorites", response_model=FavoriteOut, summary="收藏食物（同一个只存一条）")
+def add_favorite(
+    body: FavoriteIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    fav = db.scalar(
+        select(FavoriteFood).where(
+            FavoriteFood.user_id == user.id,
+            FavoriteFood.source == body.source,
+            FavoriteFood.ref_id == body.ref_id,
+        )
+    )
+    if fav is None:
+        fav = FavoriteFood(user_id=user.id)
+        db.add(fav)
+
+    fav.source = body.source
+    fav.ref_id = body.ref_id
+    fav.amount_g = body.amount_g
+    fav.calories_per_100g = body.calories_per_100g
+    fav.unit_name = body.unit_name
+    fav.unit_weight_g = body.unit_weight_g
+    # 名称缺失时回表补一次，列表展示要用
+    if not body.name:
+        model = CustomFood if body.source == "custom" else FoodItem
+        ref = db.get(model, body.ref_id)
+        fav.name = ref.name if ref else ""
+    else:
+        fav.name = body.name
+    db.commit()
+    db.refresh(fav)
+    return _fav_out(fav)
+
+
+@router.delete("/foods/favorites/{fav_id}", summary="取消收藏")
+def delete_favorite(
+    fav_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    fav = db.get(FavoriteFood, fav_id)
+    if fav is None or fav.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "记录不存在")
+    db.delete(fav)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/foods/quick", response_model=list[QuickFoodOut], summary="常吃食物（收藏 + 近期高频）")
+def quick_foods(
+    limit: int = Query(default=12, ge=1, le=30),
+    days: int = Query(default=30, ge=7, le=90),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """收藏优先，再用近 N 天吃过 ≥2 次的高频食物补齐。
+
+    收藏项带 favorite_id（前端据此显示星标 / 支持取消），高频项 times 为吃过次数。
+    """
+    out: list[QuickFoodOut] = []
+    seen: set[tuple[str, int]] = set()
+
+    favs = db.scalars(
+        select(FavoriteFood)
+        .where(FavoriteFood.user_id == user.id)
+        .order_by(FavoriteFood.use_count.desc(), FavoriteFood.id.desc())
+    ).all()
+    for f in favs:
+        seen.add((f.source, f.ref_id))
+        amount = float(f.amount_g or f.unit_weight_g or 100)
+        out.append(
+            QuickFoodOut(
+                source=f.source,
+                ref_id=f.ref_id,
+                name=f.name,
+                amount_g=round(amount),
+                calories=round(float(f.calories_per_100g) * amount / 100),
+                times=0,
+                favorite_id=f.id,
+            )
+        )
+
+    start = date.today() - timedelta(days=days - 1)
+    rows = db.execute(
+        select(
+            MealRecord.food_source,
+            MealRecord.food_id,
+            MealRecord.title,
+            func.count(),
+            func.avg(MealRecord.amount_g),
+            func.avg(MealRecord.calories),
+        )
+        .where(
+            MealRecord.user_id == user.id,
+            MealRecord.record_date >= start,
+            MealRecord.food_id.isnot(None),
+        )
+        .group_by(MealRecord.food_source, MealRecord.food_id, MealRecord.title)
+        .order_by(func.count().desc())
+        .limit(limit)
+    ).all()
+
+    for source, food_id, title, cnt, avg_amount, avg_cal in rows:
+        key = (source or "system", food_id)
+        if key in seen:
+            continue
+        amount = round(float(avg_amount or 100))
+        out.append(
+            QuickFoodOut(
+                source=source or "system",
+                ref_id=food_id,
+                name=title or "",
+                amount_g=amount,
+                calories=round(float(avg_cal or 0)),
+                times=int(cnt),
+                favorite_id=None,
+            )
+        )
+        seen.add(key)
+
+    return out[:limit]
 
 
 @router.get("/exercises", response_model=list[ExerciseItemOut], summary="搜索运动项")

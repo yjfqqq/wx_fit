@@ -2,7 +2,7 @@
   <view class="page">
     <view class="goal-overview card">
       <view class="goal-item"><view class="goal-circle"><text>{{ form.start_weight || "--" }}</text></view><text>起始 kg</text></view>
-      <view class="goal-flow"><text class="flow-arrow">→</text><text class="flow-tag">{{ form.daily_deficit }} 千卡/日</text></view>
+      <view class="goal-flow"><AppIcon name="arrow-right" size="34" /><text class="flow-tag">{{ form.daily_deficit }} 千卡/日</text></view>
       <view class="goal-item"><view class="goal-circle target"><text>{{ form.target_weight || "--" }}</text></view><text>目标 kg</text></view>
     </view>
 
@@ -21,7 +21,7 @@
       </view>
       <view class="field last-field">
         <text class="label">目标日期（选填）</text>
-        <picker mode="date" :value="form.target_date" :start="todayStr" @change="onDate"><view class="picker" :class="{ empty: !form.target_date }">{{ form.target_date || "不设期限" }}<text>›</text></view></picker>
+        <picker mode="date" :value="form.target_date" :start="todayStr" @change="onDate"><view class="picker" :class="{ empty: !form.target_date }"><text>{{ form.target_date || "不设期限" }}</text><AppIcon name="chevron-right" size="34" /></view></picker>
       </view>
     </view>
 
@@ -33,7 +33,7 @@
       </view>
     </view>
 
-    <view class="tip"><text>💡</text><text>缺口越大掉得越快，但也越难坚持。300 千卡/日通常是更容易长期坚持的节奏。</text></view>
+    <view class="tip"><AppIcon name="bulb" size="34" variant="amber" /><text>缺口越大掉得越快，但也越难坚持。300 千卡/日通常是更容易长期坚持的节奏。</text></view>
     <view class="save-area"><button class="btn btn-primary" @click="save">保存目标</button><text>目标可随时修改，改动只影响之后的测算</text></view>
   </view>
 </template>
@@ -45,6 +45,7 @@ import { authApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
 import { applyTheme } from "@/utils/theme";
+import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const todayStr = today();
@@ -80,7 +81,7 @@ onShow(() => applyTheme());
 .goal-overview { display: flex; align-items: center; justify-content: space-between; padding: 36rpx var(--pad-card); }
 .goal-item { display: flex; flex-direction: column; align-items: center; gap: 12rpx; color: var(--ink-3); font-size: 22rpx; }
 .goal-circle { width: 112rpx; height: 112rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1rpx solid var(--line); color: var(--ink); font-size: 34rpx; font-weight: 700; }.goal-circle.target { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); }
-.goal-flow { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8rpx; color: var(--ink-3); }.flow-arrow { font-size: 34rpx; line-height: 1; }.flow-tag { padding: 5rpx 14rpx; background: var(--amber-tint); border-radius: var(--r-pill); color: var(--amber); font-size: 20rpx; font-weight: 600; white-space: nowrap; }
+.goal-flow { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8rpx; color: var(--ink-3); }.flow-tag { padding: 5rpx 14rpx; background: var(--amber-tint); border-radius: var(--r-pill); color: var(--amber); font-size: 20rpx; font-weight: 600; white-space: nowrap; }
 .field { margin-bottom: var(--gap-field); }.last-field { margin-bottom: 0; }.label { display: block; margin-bottom: var(--gap-label); color: var(--ink-2); font-size: 25rpx; font-weight: 600; }.input-wrap { position: relative; }.input { background: var(--card); }.input-big { font-size: 44rpx; min-height: 112rpx; }.picker { min-height: var(--hit-min); padding: 0 24rpx; display: flex; align-items: center; justify-content: space-between; border: 1rpx solid var(--line-strong); border-radius: var(--r-md); color: var(--ink); background: var(--card); font-size: 28rpx; }.picker.empty { color: var(--ink-3); }.field-help { display: block; margin-top: 14rpx; color: var(--ink-3); font-size: 22rpx; line-height: 1.6; }.field-row { display: flex; gap: var(--gap-field); }.flex1 { flex: 1; min-width: 0; }.current-weight { min-height: var(--hit-min); display: flex; align-items: center; padding: 0 20rpx; border: 1rpx solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--ink-3); font-size: 22rpx; white-space: nowrap; }
-.tip { display: flex; gap: 12rpx; margin: 0 var(--pad-x) 32rpx; padding: 20rpx 24rpx; border-radius: var(--r-md); background: var(--amber-tint); color: var(--ink-2); font-size: 23rpx; line-height: 1.65; }.save-area { margin: 0 var(--pad-x); text-align: center; }.save-area text { display: block; margin-top: 16rpx; color: var(--ink-3); font-size: 21rpx; }.btn { width: 100%; }
+.tip { display: flex; align-items: flex-start; gap: 12rpx; margin: 0 var(--pad-x) 32rpx; padding: 20rpx 24rpx; border-radius: var(--r-md); background: var(--amber-tint); color: var(--ink-2); font-size: 23rpx; line-height: 1.65; }.save-area { margin: 0 var(--pad-x); text-align: center; }.save-area text { display: block; margin-top: 16rpx; color: var(--ink-3); font-size: 21rpx; }.btn { width: 100%; }
 </style>

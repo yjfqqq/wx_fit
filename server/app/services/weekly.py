@@ -1,0 +1,324 @@
+# -*- coding: utf-8 -*-
+"""周报：自然周（周一 ~ 周日）数据聚合 + 规则化点评。
+
+周报是「实时算」而不是「定时落库」：云托管容器无状态，落库要额外建表，
+而周报的输入本来就是 daily_summaries / 各类记录表，实时聚合成本可忽略。
+「每周日自动生成」体现在：周日当天本周即视为完整（周日是一周最后一天），
+之后打开小程序看到的就是那一周的周报；其余日子展示最近一个已结束的自然周。
+
+对外只暴露 build_weekly_report()，返回可直接序列化的 dict。
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import date, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models.record import DailySummary, ExerciseRecord, StepRecord
+from app.models.user import Goal, UserProfile
+from app.services.calc import calc_age, calc_bmr, calc_daily_budget, calc_tdee
+from app.services.summary import get_weight_series
+
+# ------------------------------------------------------------------ 目标基线
+STEP_GOAL = 8000          # 每日步数目标
+EXERCISE_GOAL = 3         # 每周运动次数目标
+PROTEIN_PER_KG = 1.2      # 每 kg 体重的蛋白质目标（g）
+WEEKLY_LOSS_GOAL = 0.5    # 每周减重目标（kg）
+
+
+def week_start_of(d: date) -> date:
+    """所在自然周的周一"""
+    return d - timedelta(days=d.weekday())
+
+
+def last_completed_week(
+    today: date | None = None, offset: int = 0
+) -> tuple[date, date]:
+    """最近一个「已结束」的自然周（周一 ~ 周日）。
+
+    - 周日当天：本周已走到最后一天，视为完整 → 返回本周
+    - 其余日子：本周尚未结束 → 返回上一周
+    - offset=1 再往前推一周，用于翻历史周报
+    """
+    today = today or date.today()
+    this_monday = week_start_of(today)
+    start = this_monday if today.weekday() == 6 else this_monday - timedelta(days=7)
+    start -= timedelta(days=7 * offset)
+    return start, start + timedelta(days=6)
+
+
+def _range_text(start: date, end: date) -> str:
+    """8月31日 - 9月6日（跨年时补上年份，避免歧义）"""
+    if start.year != end.year:
+        return f"{start.year}年{start.month}月{start.day}日 - {end.year}年{end.month}月{end.day}日"
+    return f"{start.month}月{start.day}日 - {end.month}月{end.day}日"
+
+
+def _f(v) -> float:
+    return float(v) if v is not None else 0.0
+
+
+def _budget_of(
+    profile: UserProfile | None, goal: Goal | None, weight: float | None
+) -> float | None:
+    """按当前体重算每日热量预算，缺资料时返回 None"""
+    if not (profile and profile.height_cm and weight and profile.birthday):
+        return None
+    age = calc_age(profile.birthday)
+    if age is None:
+        return None
+    bmr = calc_bmr(profile.gender, weight, float(profile.height_cm), age)
+    tdee = calc_tdee(bmr, profile.activity_level)
+    return calc_daily_budget(
+        tdee, goal.daily_deficit if goal else 500, profile.gender, bmr
+    )
+
+
+def _max_streak(days: list[date]) -> int:
+    """给定已记录的日期集合（升序去重），返回最长连续天数"""
+    if not days:
+        return 0
+    best = cur = 1
+    for i in range(1, len(days)):
+        cur = cur + 1 if (days[i] - days[i - 1]).days == 1 else 1
+        best = max(best, cur)
+    return best
+
+
+def build_weekly_report(
+    db: Session, user_id: int, offset: int = 0, today: date | None = None
+) -> dict:
+    start, end = last_completed_week(today, offset)
+
+    summaries = db.scalars(
+        select(DailySummary)
+        .where(
+            DailySummary.user_id == user_id,
+            DailySummary.summary_date >= start,
+            DailySummary.summary_date <= end,
+        )
+        .order_by(DailySummary.summary_date)
+    ).all()
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
+    goal = db.scalar(select(Goal).where(Goal.user_id == user_id))
+
+    # ---------------------------------------------------------- 体重
+    pairs = get_weight_series(db, user_id, start, end)
+    # 周内只称了一次时，用周一之前最近的一次体重当「周初」，变化才有意义
+    before = get_weight_series(
+        db, user_id, start - timedelta(days=28), start - timedelta(days=1)
+    )
+    prev_weight = before[-1][1] if before else None
+
+    if len(pairs) >= 2:
+        start_weight, end_weight = pairs[0][1], pairs[-1][1]
+    elif len(pairs) == 1:
+        # 只称了一次：拿周一之前最近的一次当周初，否则没法算变化
+        start_weight, end_weight = prev_weight, pairs[0][1]
+    else:
+        start_weight, end_weight = prev_weight, prev_weight
+
+    change = None
+    if start_weight is not None and end_weight is not None:
+        change = round(end_weight - start_weight, 1)
+
+    # ---------------------------------------------------------- 打卡 / 连续
+    active = [
+        s
+        for s in summaries
+        if (s.meal_count or s.exercise_count or s.weight_kg is not None)
+    ]
+    active_days = [s.summary_date for s in active]
+    record_days = len(active_days)
+    streak_days = _max_streak(active_days)
+
+    # ---------------------------------------------------------- 饮食
+    meal_days = [s for s in summaries if s.meal_count]
+    avg_intake = round(sum(_f(s.intake_kcal) for s in meal_days) / len(meal_days)) if meal_days else 0
+    avg_protein = round(sum(_f(s.protein) for s in meal_days) / len(meal_days)) if meal_days else 0
+
+    # ---------------------------------------------------------- 步数 / 运动
+    avg_steps = int(
+        db.scalar(
+            select(func.coalesce(func.avg(StepRecord.steps), 0)).where(
+                StepRecord.user_id == user_id,
+                StepRecord.record_date >= start,
+                StepRecord.record_date <= end,
+            )
+        )
+        or 0
+    )
+    exercise_count = int(
+        db.scalar(
+            select(func.count())
+            .select_from(ExerciseRecord)
+            .where(
+                ExerciseRecord.user_id == user_id,
+                ExerciseRecord.record_date >= start,
+                ExerciseRecord.record_date <= end,
+            )
+        )
+        or 0
+    )
+    exercise_min = int(
+        db.scalar(
+            select(func.coalesce(func.sum(ExerciseRecord.duration_min), 0)).where(
+                ExerciseRecord.user_id == user_id,
+                ExerciseRecord.record_date >= start,
+                ExerciseRecord.record_date <= end,
+            )
+        )
+        or 0
+    )
+
+    # ---------------------------------------------------------- 热量预算达成
+    budget = _budget_of(profile, goal, end_weight)
+    hit_days = over_days = 0
+    if budget:
+        for s in meal_days:
+            intake = _f(s.intake_kcal)
+            if not intake:
+                continue
+            if abs(intake - budget) / budget <= 0.1:
+                hit_days += 1
+            elif intake > budget * 1.1:
+                over_days += 1
+
+    has_data = bool(record_days or pairs or exercise_count or avg_steps)
+
+    metrics = {
+        "start_weight": start_weight,
+        "end_weight": end_weight,
+        "change": change,
+        "record_days": record_days,
+        "streak_days": streak_days,
+        "avg_intake": avg_intake,
+        "avg_steps": avg_steps,
+        "exercise_count": exercise_count,
+        "exercise_min": exercise_min,
+        "avg_protein": avg_protein,
+        "budget_kcal": round(budget) if budget else None,
+        "budget_hit_days": hit_days,
+        "over_budget_days": over_days,
+    }
+
+    highlights = _highlights(metrics)
+    improvements = _improvements(metrics)
+    next_goals = _next_goals(metrics, goal)
+
+    return {
+        "has_data": has_data,
+        "start_date": start,
+        "end_date": end,
+        "date_range_text": _range_text(start, end),
+        "metrics": metrics,
+        "highlights": highlights,
+        "improvements": improvements,
+        "next_goals": next_goals,
+    }
+
+
+# ------------------------------------------------------------------ 点评规则
+def _highlights(m: dict) -> list[str]:
+    """本周做得最好：按含金量排序，最多 2 条。没有亮点时给鼓励语。"""
+    out: list[str] = []
+
+    change = m.get("change")
+    if change is not None and change <= -0.2:
+        out.append(f"本周减了 {abs(change)} kg，稳步往下走")
+
+    if m["budget_hit_days"] >= 3:
+        out.append(f"热量预算达标 {m['budget_hit_days']} 天")
+    elif m["budget_hit_days"] and m["budget_kcal"]:
+        out.append(f"热量预算达标 {m['budget_hit_days']} 天")
+
+    if m["streak_days"] >= 5:
+        out.append(f"连续记录 {m['streak_days']} 天，节奏很稳")
+
+    if m["exercise_count"] >= EXERCISE_GOAL:
+        out.append(f"运动 {m['exercise_count']} 次，达到每周目标")
+
+    if m["avg_steps"] >= STEP_GOAL:
+        out.append(f"日均 {m['avg_steps']} 步，超过 {STEP_GOAL} 步目标")
+
+    if m["avg_protein"] and m["end_weight"]:
+        need = round(m["end_weight"] * PROTEIN_PER_KG)
+        if m["avg_protein"] >= need:
+            out.append(f"蛋白质日均 {m['avg_protein']}g，吃够了")
+
+    if not out:
+        if m["record_days"] >= 3:
+            out.append(f"本周记录了 {m['record_days']} 天，保持住就是进步")
+        else:
+            out.append("新的一周，从记录第一天开始")
+    return out[:2]
+
+
+def _improvements(m: dict) -> list[str]:
+    """可以改进：只挑最值得改的，最多 2 条"""
+    out: list[str] = []
+
+    if m["end_weight"] and m["avg_protein"]:
+        need = round(m["end_weight"] * PROTEIN_PER_KG)
+        if m["avg_protein"] < need * 0.9:
+            out.append(f"蛋白质平均只有 {m['avg_protein']}g，建议提到 {need}g")
+
+    if m["over_budget_days"] >= 2:
+        out.append(f"{m['over_budget_days']} 天超出热量预算，晚餐可以再收一点")
+
+    if m["exercise_count"] < EXERCISE_GOAL:
+        out.append(
+            f"运动只有 {m['exercise_count']} 次，离每周 {EXERCISE_GOAL} 次还差 "
+            f"{EXERCISE_GOAL - m['exercise_count']} 次"
+        )
+
+    if 0 < m["avg_steps"] < STEP_GOAL:
+        out.append(f"日均步数 {m['avg_steps']}，离 {STEP_GOAL} 步还差 {STEP_GOAL - m['avg_steps']} 步")
+
+    change = m.get("change")
+    if change is not None and change >= 0.2:
+        out.append(f"体重比上周上升 {change} kg，先看看是不是盐分和水分")
+
+    if m["record_days"] and m["record_days"] < 5:
+        out.append(f"本周只记录了 {m['record_days']} 天，数据越全建议越准")
+
+    return out[:2]
+
+
+def _next_goals(m: dict, goal: Goal | None) -> list[str]:
+    """下周目标：步数 / 运动 / 体重，各一条，都是「够得着」的增量"""
+    out: list[str] = []
+
+    # 步数：没达到基线就先够到基线；已达标则在本周均值上抬一点，取整到 500 的倍数
+    if m["avg_steps"] < STEP_GOAL:
+        step_goal = STEP_GOAL
+    else:
+        step_goal = int(math.ceil(m["avg_steps"] * 1.05 / 500.0)) * 500
+        step_goal = max(step_goal, m["avg_steps"] + 500)
+    out.append(f"每天 {step_goal} 步")
+
+    # 运动：未达标给「够得着」的下一档；已达标就守住每周 3 次，不无限加码
+    ex_goal = (
+        EXERCISE_GOAL
+        if m["exercise_count"] >= EXERCISE_GOAL
+        else max(EXERCISE_GOAL, m["exercise_count"] + 1)
+    )
+    out.append(f"完成 {ex_goal} 次运动")
+
+    end_w = m.get("end_weight")
+    target_w = float(goal.target_weight) if goal and goal.target_weight else None
+    if end_w is not None:
+        want = round(end_w - WEEKLY_LOSS_GOAL, 1)
+        if target_w is not None and want < target_w:
+            want = round(target_w, 1)
+        out.append(f"体重目标 {want} kg")
+
+    if m["end_weight"] and m["avg_protein"]:
+        need = round(m["end_weight"] * PROTEIN_PER_KG)
+        if m["avg_protein"] < need * 0.9:
+            out.append(f"蛋白质每天 {need}g")
+
+    return out[:3]

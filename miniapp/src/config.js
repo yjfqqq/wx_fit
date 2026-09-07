@@ -33,5 +33,5 @@ export const CLOUD_SERVICE = "fit-api";
 // 工信部备案查询系统：https://beian.miit.gov.cn/
 // 注意：小程序内 web-view 只能加载自己业务域名下的页面，无法内联跳转工信部站点，
 //       因此这里提供「复制备案号」的方式满足「可核验」要求。
-export const ICP_NUMBER = "粤ICP备2026052569号-1X";
+export const ICP_NUMBER = "蜀ICP备2026052569号-1X";
 export const ICP_QUERY_URL = "https://beian.miit.gov.cn/";

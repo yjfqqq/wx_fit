@@ -63,6 +63,14 @@
         "navigationBarBackgroundColor": "#F2F7F3",
         "navigationBarTextStyle": "black"
       }
+    },
+    {
+      "path": "pages/report/report",
+      "style": {
+        "navigationBarTitleText": "我的周报",
+        "navigationBarBackgroundColor": "#F2F7F3",
+        "navigationBarTextStyle": "black"
+      }
     }
   ],
   "globalStyle": {

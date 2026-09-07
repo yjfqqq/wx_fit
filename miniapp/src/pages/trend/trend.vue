@@ -38,21 +38,17 @@
           :aria-label="'体重趋势折线图，展示近 ' + days + ' 天体重变化'"
           @touchend="onTouchEnd"
         />
-        <view class="axis">
-          <text class="num">{{ firstDate }}</text>
-          <text class="num">{{ lastDate }}</text>
-        </view>
       </view>
 
       <view class="empty" v-else>
-        <view class="empty-ico">📈</view>
+        <view class="empty-ico"><AppIcon name="chart-line" size="64" variant="brand" /></view>
         <text class="empty-text">还没有足够的体重记录</text>
-        <text class="empty-sub">连续记录 3 天以上,这里就能看出趋势了</text>
+        <text class="empty-sub">连续记录 2 天以上，这里就能看出趋势了</text>
       </view>
 
       <!-- 图例移到图表下方：375px 宽下标题 + 两个图例必然挤压 -->
-      <view class="legend below">
-        <view class="lg"><text class="lg-line raw" /><text class="lg-txt">实测</text></view>
+      <view class="legend below" v-if="points.length >= 2">
+        <view class="lg"><text class="lg-line raw" /><text class="lg-txt">实测体重</text></view>
         <view class="lg"><text class="lg-line avg" /><text class="lg-txt">7日均线</text></view>
       </view>
 
@@ -141,18 +137,18 @@
         </view>
 
         <view class="block" v-if="aiResult.risks.length">
-          <text class="block-title">
-            <text class="bt-ico warn">!</text>
-            风险提醒
-          </text>
+          <view class="block-title">
+            <view class="bt-ico warn"><AppIcon name="alert-triangle" size="30" variant="amber" /></view>
+            <text>风险提醒</text>
+          </view>
           <view class="item risk" v-for="(r, i) in aiResult.risks" :key="'r' + i">{{ r }}</view>
         </view>
 
         <view class="block" v-if="aiResult.tips.length">
-          <text class="block-title">
-            <text class="bt-ico good">✓</text>
-            下一步建议
-          </text>
+          <view class="block-title">
+            <view class="bt-ico good"><AppIcon name="check" size="30" variant="brand" /></view>
+            <text>下一步建议</text>
+          </view>
           <view class="item tip" v-for="(t, i) in aiResult.tips" :key="'t' + i">{{ t }}</view>
         </view>
 
@@ -163,7 +159,10 @@
       </template>
 
       <button class="ai-btn" :disabled="aiLoading" @click="runAiAnalysis">
-        <text v-if="!aiLoading">✨ {{ aiResult ? "重新分析" : "一键分析" }}</text>
+        <view class="ai-btn-content" v-if="!aiLoading">
+          <AppIcon name="sparkles" size="34" variant="white" />
+          <text>{{ aiResult ? "重新分析" : "一键分析" }}</text>
+        </view>
         <text v-else>分析中…</text>
       </button>
     </view>
@@ -174,11 +173,12 @@
 
 <script setup>
 import { ref, computed, getCurrentInstance, watch, nextTick } from "vue";
-import { onShow } from "@dcloudio/uni-app";
+import { onHide, onShow, onUnload } from "@dcloudio/uni-app";
 import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
 import { applyTheme, theme } from "@/utils/theme";
+import AppIcon from "@/components/AppIcon.vue";
 import uCharts from "@qiun/ucharts";
 
 const user = useUserStore();
@@ -190,12 +190,6 @@ const calories = ref([]);
 // 周均变化：直接取体重接口返回值（原先依赖本地规则分析接口，已改为独立展示 AI 分析）
 const weeklyRate = ref(null);
 
-const firstDate = computed(() =>
-  points.value.length ? points.value[0].date.slice(5) : ""
-);
-const lastDate = computed(() =>
-  points.value.length ? points.value[points.value.length - 1].date.slice(5) : ""
-);
 const changeText = computed(() => {
   if (points.value.length < 2) return "--";
   const d =
@@ -204,7 +198,6 @@ const changeText = computed(() => {
 });
 const changeClass = computed(() => {
   const t = changeText.value;
-;
   if (t === "--") return "";
   return Number(t) > 0 ? "up" : "down";
 });
@@ -237,74 +230,104 @@ const budgetBottomPct = computed(() => {
 });
 
 function switchRange(r) {
+  if (days.value === r) return;
   days.value = r;
-  aiResult.value = null; // 切范围后旧结果不再适用
+  aiSeq += 1;
+  aiResult.value = null;
+  aiLoading.value = false;
+  points.value = [];
+  calories.value = [];
+  weeklyRate.value = null;
+  budget.value = null;
+  destroyChart();
   load();
 }
 
 // === AI 一键分析 ===
 const aiResult = ref(null);
 const aiLoading = ref(false);
+let aiSeq = 0;
 
 async function runAiAnalysis() {
   if (aiLoading.value) return;
+  const seq = ++aiSeq;
+  const requestedDays = days.value;
   aiLoading.value = true;
   try {
     await user.ensureLogin();
-    aiResult.value = await statsApi.aiAnalysis(days.value);
+    const result = await statsApi.aiAnalysis(requestedDays);
+    if (seq === aiSeq && requestedDays === days.value) aiResult.value = result;
   } catch (e) {
+    if (seq !== aiSeq || requestedDays !== days.value) return;
     // AI 接口报错才降级：改用本地规则分析，来源徽章会显示「本地规则分析」
     console.error("AI 分析失败，降级本地规则", e);
     try {
-      aiResult.value = await statsApi.analysis(days.value);
+      const fallback = await statsApi.analysis(requestedDays);
+      if (seq === aiSeq && requestedDays === days.value) aiResult.value = fallback;
     } catch (e2) {
-      console.error(e2);
-      uni.showToast({ title: "分析失败，稍后再试", icon: "none" });
+      if (seq === aiSeq && requestedDays === days.value) {
+        console.error(e2);
+        uni.showToast({ title: "分析失败，稍后再试", icon: "none" });
+      }
     }
   } finally {
-    aiLoading.value = false;
+    if (seq === aiSeq) aiLoading.value = false;
   }
 }
 
 // 图表数据
-const chartCats = computed(() => points.value.map((p) => p.date.slice(5)));
+const chartCats = computed(() =>
+  points.value.map((p) => String(p.date || "").slice(5).replace("-", "/"))
+);
 const chartSeries = computed(() => [
   {
     name: "实测体重",
+    pointShape: "circle",
+    lineType: "dash",
+    dashLength: 4,
     data: points.value.map((p) => (p.weight == null ? null : Number(p.weight))),
   },
   {
     name: "7日均线",
+    pointShape: "none",
     data: points.value.map((p) => (p.avg7 == null ? null : Number(p.avg7))),
   },
 ]);
 
-// === uCharts 画布逻辑（从原 trend-chart 组件内联） ===
+// uCharts 仍需微信 Canvas 2D 节点；折线、坐标轴、数据点和 tooltip 均由 uCharts 绘制。
 const instance = getCurrentInstance();
 const dpr = uni.getSystemInfoSync().pixelRatio || 2;
 let chart = null;
 let ctx = null;
-let canvasRect = null;
 let widthPx = 0;
 let heightPx = 230;
-let initializing = false;
+let chartToken = 0;
 
 function computeRange() {
   const values = [];
   chartSeries.value.forEach((s) =>
     s.data.forEach((v) => {
-      if (v != null && !Number.isNaN(Number(v))) values.push(Number(v));
+      if (v != null && Number.isFinite(Number(v))) values.push(Number(v));
     })
   );
-  if (!values.length) return { min: 0, max: 10 };
-  let min = Math.min(...values);
-  let max = Math.max(...values);
+  if (!values.length) return { min: 0, max: 1 };
+  const dataMin = Math.min(...values);
+  const dataMax = Math.max(...values);
+  const span = dataMax - dataMin;
+  const padding = Math.max(0.5, span * 0.2);
+  let min = Math.floor((dataMin - padding) * 2) / 2;
+  let max = Math.ceil((dataMax + padding) * 2) / 2;
   if (max - min < 1) {
     min -= 0.5;
     max += 0.5;
   }
-  const pad = (max - min) * 0.15;
-  return { min: +(min - pad).toFixed(1), max: +(max + pad).toFixed(1) };
+  return { min, max };
+}
+
+function xAxisLabelCount() {
+  if (days.value <= 7) return Math.min(chartCats.value.length, 7);
+  if (days.value <= 30) return Math.min(chartCats.value.length, 5);
+  return Math.min(chartCats.value.length, 4);
 }
 
 function buildOpts() {
@@ -315,9 +338,9 @@ function buildOpts() {
     bg: dark ? "#16211C" : "#FFFFFF",
     axis: dark ? "#87998F" : "#5A7568",
     line: dark ? "#26352E" : "#E1E8E4",
-    brand: dark ? "#4ECB8B" : "#06794C",
+    brand: dark ? "#4ECB8B" : "#0E9E68",
     ink: dark ? "#E8EFEA" : "#0F2419",
-    track: dark ? "#34453C" : "#CBD6CF",
+    track: dark ? "#87998F" : "#9AAEA2",
   };
   return {
     type: "line",
@@ -325,21 +348,39 @@ function buildOpts() {
     width: widthPx * dpr,
     height: heightPx * dpr,
     pixelRatio: dpr,
+    canvas2d: true,
     categories: chartCats.value,
-    series: chartSeries.value.map((s) => ({ name: s.name, data: s.data })),
+    series: chartSeries.value.map((s, index) => ({
+      ...s,
+      color: index === 0 ? c.track : c.brand,
+      connectNulls: false,
+    })),
     animation: true,
+    duration: 350,
     background: c.bg,
     color: [c.track, c.brand],
-    padding: [14, 14, 4, 2],
+    dataLabel: false,
+    padding: [14, 12, 4, 4],
     legend: { show: false },
     xAxis: {
       disableGrid: true,
-      labelCount: 4,
+      boundaryGap: "justify",
+      labelCount: xAxisLabelCount(),
       fontSize: 10,
       fontColor: c.axis,
       axisLineColor: c.line,
     },
     yAxis: {
+      data: [
+        {
+          min,
+          max,
+          position: "left",
+          fontSize: 10,
+          fontColor: c.axis,
+          formatter: (v) => Number(v).toFixed(1),
+        },
+      ],
       gridType: "dash",
       dashLength: 4,
       gridColor: c.line,
@@ -348,13 +389,12 @@ function buildOpts() {
       max,
       fontSize: 10,
       fontColor: c.axis,
-      format: (v) => Number(v).toFixed(1),
     },
     extra: {
-      lineChart: { type: "curve", width: 2.5, activeType: "hollow" },
+      line: { type: "curve", width: 2.5, activeType: "hollow" },
       tooltip: {
+        showCategory: true,
         showArrow: false,
-        border: true,
         borderWidth: 1,
         borderColor: c.brand,
         bgColor: c.bg,
@@ -364,18 +404,22 @@ function buildOpts() {
   };
 }
 
-function init() {
-  if (initializing || !chartCats.value.length || !chartSeries.value.length) return;
-  initializing = true;
+function destroyChart() {
+  chartToken += 1;
+  if (chart && typeof chart.stopAnimation === "function") chart.stopAnimation();
+  if (ctx && widthPx && heightPx) ctx.clearRect(0, 0, widthPx * dpr, heightPx * dpr);
+  chart = null;
+  ctx = null;
+  widthPx = 0;
+}
+
+function init(expectedToken) {
+  if (points.value.length < 2 || expectedToken !== chartToken) return;
   const q = uni.createSelectorQuery().in(instance.proxy);
   q.select("#trendChart").fields({ node: true, size: true });
-  q.select("#trendChart").boundingClientRect();
   q.exec((res) => {
-    initializing = false;
     const f = res && res[0];
-    const rect = res && res[1];
-    if (!f || !f.node) return;
-    canvasRect = rect;
+    if (!f || !f.node || expectedToken !== chartToken || points.value.length < 2) return;
     widthPx = f.width;
     heightPx = f.height || 230;
     const node = f.node;
@@ -387,37 +431,26 @@ function init() {
 }
 
 function render() {
-  if (!chartCats.value.length || !chartSeries.value.length) return;
-  if (!ctx) {
-    init();
-    return;
-  }
-  ctx.clearRect(0, 0, widthPx * dpr, heightPx * dpr);
-  chart = new uCharts(buildOpts());
+  destroyChart();
+  if (points.value.length < 2) return;
+  const expectedToken = chartToken;
+  nextTick(() => init(expectedToken));
 }
 
 function onTouchEnd(e) {
-  if (!chart || !canvasRect) return;
-  const t = (e.changedTouches || e.touches || [])[0];
-  if (!t) return;
+  if (!chart) return;
   try {
-    chart.showToolTip(
-      {
-        x: (t.clientX - canvasRect.left) * dpr,
-        y: (t.clientY - canvasRect.top) * dpr,
-      },
-      {
-        format: (item, category) =>
-          `${category} ${item.name} ${Number(item.data).toFixed(1)}`,
-      }
-    );
-  } catch (err) {
-    /* 坐标异常时静默忽略 */
+    chart.showToolTip(e, {
+      formatter: (item) => `${item.name}  ${Number(item.data).toFixed(1)} kg`,
+    });
+  } catch {
+    // 触点落在图表外时 uCharts 可能没有可用索引，忽略即可。
   }
 }
-// === uCharts 内联结束 ===
 
+let loadSeq = 0;
 async function load() {
+  const seq = ++loadSeq;
   try {
     await user.ensureLogin();
     const [w, c, s] = await Promise.all([
@@ -425,28 +458,27 @@ async function load() {
       statsApi.calories(days.value),
       statsApi.summary(today()),
     ]);
+    if (seq !== loadSeq) return;
     points.value = w?.points || [];
     weeklyRate.value = w?.weekly_rate ?? null;
     calories.value = c || [];
     budget.value = s?.budget_kcal != null ? Number(s.budget_kcal) : null;
   } catch (e) {
-    console.error(e);
+    if (seq === loadSeq) console.error(e);
   }
 }
 
 onShow(() => {
-  load();
   applyTheme();
+  load();
 });
 
-watch(() => [points.value], () => {
-  nextTick(render);
-});
+watch(points, render);
 
 // 主题切换时重绘图表（canvas 用字面量配色，需主动重建）
-watch(theme, () => {
-  if (chart) render();
-});
+watch(theme, render);
+onHide(destroyChart);
+onUnload(destroyChart);
 
 defineExpose({ load });
 </script>
@@ -594,18 +626,12 @@ defineExpose({ load });
   width: 100%;
   display: block;
 }
-.axis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 20rpx;
-  color: var(--ink-3);
-  padding: 8rpx 12rpx 0;
-}
 .empty {
   padding: 64rpx 0 40rpx;
   text-align: center;
   .empty-ico {
-    font-size: 64rpx;
+    display: flex;
+    justify-content: center;
     margin-bottom: 20rpx;
   }
   .empty-text {
@@ -900,6 +926,12 @@ defineExpose({ load });
     opacity: 0.6;
     color: #fff;
   }
+}
+.ai-btn-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
 }
 .disclaimer {
   margin: 24rpx 32rpx 0;
