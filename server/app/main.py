@@ -40,6 +40,26 @@ def _ensure_avatar_columns(engine) -> None:
     logger.info(f"已补充头像字段：{len(stmts)} 列")
 
 
+def _clear_dead_avatar_urls(engine) -> None:
+    """清掉指向已丢失文件的旧头像地址（幂等，每次启动跑一遍）。
+
+    背景：云托管容器无状态，历史上只写磁盘的头像随容器重建丢失；
+    这些用户 avatar_data 为空、avatar_url 却还挂着 /uploads/avatars/xxx，
+    前端回退访问必然 404。清空后前端回落首字占位图，重新上传即持久化入库。
+    """
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        res = conn.execute(
+            text(
+                "UPDATE users SET avatar_url = '' "
+                "WHERE (avatar_data IS NULL OR avatar_data = '') AND avatar_url <> ''"
+            )
+        )
+        if res.rowcount:
+            logger.info(f"已清理 {res.rowcount} 条失效头像地址")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 启动时增量建表（幂等，只补缺的表，不动已有数据），如 remind_logs
@@ -51,6 +71,10 @@ async def lifespan(app: FastAPI):
         _ensure_avatar_columns(engine)
     except Exception as e:  # 迁移失败不能阻断启动，最多头像存不下来
         logger.warning(f"头像字段迁移失败：{e}")
+    try:
+        _clear_dead_avatar_urls(engine)
+    except Exception as e:  # 清理失败不影响启动
+        logger.warning(f"失效头像地址清理失败：{e}")
 
     # 配置了订阅消息模板 ID 才启动打卡提醒定时任务（容器内 APScheduler）；
     # 注意：微信云托管没有平台级定时任务，容器需保持最小实例 ≥1，否则调度器不运行。

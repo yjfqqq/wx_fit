@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +12,17 @@ from app.core.database import SessionLocal
 from app.models.notify import RemindLog, RemindSetting, SubscribeGrant
 from app.models.record import WeightRecord
 from app.services.wx_message import send_remind
+
+
+def _now_local() -> datetime:
+    """统一用北京时间判断，不依赖容器时区（镜像未设 TZ 时 datetime.now() 是 UTC）。"""
+    try:
+        from zoneinfo import ZoneInfo
+
+        return datetime.now(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None)
+    except Exception:
+        # 没有 tzdata 时直接按 UTC+8 偏移，保证小时校验永远按北京时间算
+        return datetime.utcnow() + timedelta(hours=8)
 
 
 def send_pending_reminds(
@@ -29,12 +40,14 @@ def send_pending_reminds(
     if not settings.WX_TEMPLATE_ID:
         return {"skipped": "WX_TEMPLATE_ID 未配置，提醒功能未启用"}
 
-    now = now or datetime.now()
+    now = now or _now_local()
     if not force and now.hour != settings.WX_REMIND_HOUR:
         return {"skipped": f"当前 {now.hour} 点 ≠ 设定 {settings.WX_REMIND_HOUR} 点"}
 
     today = now.date()
     sent = already_recorded = no_grant = failed = dedup_skipped = 0
+    # 逐用户失败原因（联调时从云函数测试结果里直接看，不用去翻日志）
+    failures: list[dict] = []
 
     with SessionLocal() as db:
         q = select(RemindSetting).where(RemindSetting.enabled == 1)
@@ -99,10 +112,13 @@ def send_pending_reminds(
                 sent += 1
             else:
                 failed += 1
+                failures.append(
+                    {"user_id": row.user_id, "openid": grant.openid[-6:], "reason": msg}
+                )
                 db.delete(log)  # 失败释放占位，下轮可重试
                 db.commit()
 
-    return {
+    result = {
         "checked": len(rows),
         "sent": sent,
         "already_recorded": already_recorded,
@@ -110,3 +126,6 @@ def send_pending_reminds(
         "failed": failed,
         "dedup_skipped": dedup_skipped,
     }
+    if failures:
+        result["failures"] = failures
+    return result

@@ -71,12 +71,21 @@ def build_remind_data(
 
     if settings.WX_REMIND_TEXT_FIELD:
         data[settings.WX_REMIND_TEXT_FIELD] = {"value": settings.WX_REMIND_TEXT[:20]}
-    if settings.WX_REMIND_WEIGHT_FIELD and last_weight_kg is not None:
-        # 预览里写 "40.8Kg"，thing 类型对单位不挑剔，保持一致
-        data[settings.WX_REMIND_WEIGHT_FIELD] = {"value": f"{last_weight_kg}Kg"}
-    if settings.WX_REMIND_DATE_FIELD and last_record_date is not None:
-        # 体重表只有日期没有时分，给 date 类型合法的 "YYYY-MM-DD"，别拼假的 00:00
-        data[settings.WX_REMIND_DATE_FIELD] = {"value": last_record_date.strftime("%Y-%m-%d")}
+    if settings.WX_REMIND_WEIGHT_FIELD:
+        # thing1 是模板必填关键词：从没记录过体重也必须发，留空微信会整条拒收（47003）
+        data[settings.WX_REMIND_WEIGHT_FIELD] = {
+            "value": f"{last_weight_kg}Kg" if last_weight_kg is not None else "暂无记录"
+        }
+    if settings.WX_REMIND_DATE_FIELD:
+        # 体重表只有日期没有时分，给 date 类型合法的 "YYYY-MM-DD"，别拼假的 00:00；
+        # 从没记录过时兜底发当天日期，避免必填关键词缺失被拒
+        data[settings.WX_REMIND_DATE_FIELD] = {
+            "value": (
+                last_record_date.strftime("%Y-%m-%d")
+                if last_record_date
+                else now.strftime("%Y-%m-%d")
+            )
+        }
 
     return data
 
