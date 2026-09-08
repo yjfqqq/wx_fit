@@ -12,11 +12,13 @@ export const authApi = {
 };
 
 export const recordApi = {
+  clearAll: () => http.del("/records/all"),
   addWeight: (data) => http.post("/records/weight", data),
   listWeight: (params) => http.get("/records/weight", params),
   delWeight: (id) => http.del(`/records/weight/${id}`),
 
   addMeal: (data) => http.post("/records/meal", data),
+  addPhotoMeal: (data) => http.post("/records/meal/photo", data),
   listMeal: (date) => http.get("/records/meal", { date }),
   delMeal: (id) => http.del(`/records/meal/${id}`),
   // 上一餐：lastMeal 查摘要（按钮文案），copyLastMeal 一键复制到指定日期
@@ -33,6 +35,8 @@ export const recordApi = {
 };
 
 export const foodApi = {
+  photoConfig: () => http.get("/foods/photo/config"),
+  recognizePhoto: (image_base64) => http.post("/foods/photo/recognize", { image_base64 }),
   search: (params) => http.get("/foods", params),
   categories: () => http.get("/foods/categories"),
   listCustom: () => http.get("/foods/custom"),

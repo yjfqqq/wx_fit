@@ -3,13 +3,15 @@
 from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
+from app.models.food_photo import PhotoMealSubmission
 from app.models.record import (
+    DailySummary,
     ExerciseRecord,
     MealRecord,
     StepRecord,
@@ -45,6 +47,31 @@ def _weight_kg_for_calc(db: Session, user_id: int) -> float:
         .limit(1)
     )
     return float(row) if row else 60.0
+
+
+@router.delete("/all", summary="清除当前用户的全部记录")
+def delete_all_records(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """清除当前登录用户的业务记录，但保留账号、资料、目标和个人食物配置。"""
+    models = (PhotoMealSubmission, MealRecord, ExerciseRecord, WeightRecord, StepRecord, DailySummary)
+    counts: dict[str, int] = {}
+
+    try:
+        for model in models:
+            result = db.execute(delete(model).where(model.user_id == user.id))
+            counts[model.__tablename__] = max(int(result.rowcount or 0), 0)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "ok": True,
+        "deleted": sum(counts.values()),
+        "counts": counts,
+    }
 
 
 # ------------------------------ 体重 ------------------------------

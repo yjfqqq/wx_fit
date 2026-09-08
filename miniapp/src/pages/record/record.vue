@@ -122,6 +122,8 @@
           </view>
         </view>
 
+        <FoodPhotoRecorder :record-date="curDate" :meal-type="mealForm.meal_type" @saved="onPhotoSaved" />
+
         <!-- 常吃食物：点一下直接记到当前餐次，长按取消收藏 -->
         <view class="quick" v-if="quickFoods.length">
           <view class="quick-head">
@@ -257,7 +259,10 @@
             <AppIcon :name="mealMeta(m.meal_type).icon" size="22" :variant="mealMeta(m.meal_type).variant" />
             <text>{{ mealLabel(m.meal_type) }}</text>
           </view>
-          <text class="row-main">{{ m.title }}</text>
+          <view class="row-main">
+            <text>{{ m.title }}</text>
+            <text v-if="m.note && m.note.startsWith('拍照识别')" class="photo-record-note">拍照估算 · {{ m.amount_g }}g</text>
+          </view>
           <view class="row-kcal" v-if="m.calories != null">
             <text class="rk-num">{{ m.calories }}</text>
             <text class="rk-unit"> 千卡</text>
@@ -381,6 +386,7 @@ import { today, niceDate, addDays } from "@/utils/date";
 import { applyTheme } from "@/utils/theme";
 import { consumeIntent } from "@/utils/record-intent";
 import AppIcon from "@/components/AppIcon.vue";
+import FoodPhotoRecorder from "@/components/FoodPhotoRecorder.vue";
 
 const user = useUserStore();
 const tabs = ["体重", "饮食", "运动"];
@@ -714,6 +720,11 @@ async function delExercise(id) {
 }
 
 // ---------------- 载入 ----------------
+function onPhotoSaved(date) {
+  curDate.value = date;
+  loadDay();
+}
+
 async function loadDay() {
   try {
     await user.ensureLogin();
@@ -753,6 +764,12 @@ onShow(() => {
 </script>
 
 <style scoped lang="scss">
+.photo-record-note {
+  display: block;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  margin-top: 4rpx;
+}
 .page {
   padding: 24rpx 0 64rpx;
 }

@@ -10,6 +10,22 @@
  */
 import { recordApi } from "@/api";
 
+const AUTO_SYNC_PAUSED_KEY = "fit_werun_auto_sync_paused";
+
+/** 清除全部记录后暂停静默同步，避免用户回首页时步数被立即重新导入。 */
+export function pauseWerunAutoSync() {
+  uni.setStorageSync(AUTO_SYNC_PAUSED_KEY, true);
+}
+
+export function isWerunAutoSyncEnabled() {
+  return uni.getStorageSync(AUTO_SYNC_PAUSED_KEY) !== true;
+}
+
+/** 用户主动点同步后恢复后续的静默同步。 */
+export function resumeWerunAutoSync() {
+  uni.removeStorageSync(AUTO_SYNC_PAUSED_KEY);
+}
+
 /** 是否已授权 scope.werun（查询失败视为未授权） */
 export function hasWerunAuth() {
   return new Promise((resolve) => {

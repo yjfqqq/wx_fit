@@ -10,6 +10,8 @@
     "setting": {
       "urlCheck": false,
       "es6": true,
+      "ignoreDevUnusedFiles": false,
+      "compileHotReLoad": false,
       "postcss": true,
       "minified": true
     },

@@ -35,6 +35,11 @@ services:
       WX_MOCK_LOGIN: "false"
       WX_TEMPLATE_ID: ${WX_TEMPLATE_ID:-}
       WX_REMIND_HOUR: ${WX_REMIND_HOUR:-22}
+      AI_API_BASE: ${AI_API_BASE:-https://api.deepseek.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-deepseek-chat}
+      FOOD_VISION_MODEL: ${FOOD_VISION_MODEL:-deepseek-v4-flash-vision-exp}
+      FOOD_VISION_TIMEOUT: ${FOOD_VISION_TIMEOUT:-12}
     depends_on:
       mysql:
         condition: service_healthy

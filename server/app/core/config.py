@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     # 秒。小程序端 callContainer 超时 15s，这里要留出余量
     AI_TIMEOUT: int = 10
 
+    # 拍照识别复用 AI_API_BASE / AI_API_KEY（DeepSeek），只单独选择视觉模型。
+    FOOD_VISION_MODEL: str = "deepseek-v4-flash-vision-exp"
+    FOOD_VISION_TIMEOUT: int = 12
+
     # 头像等用户上传文件的本地存储
     UPLOAD_DIR: str = "./uploads"
     AVATAR_URL_PREFIX: str = "/uploads/avatars"

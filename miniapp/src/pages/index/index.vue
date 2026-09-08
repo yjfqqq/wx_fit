@@ -197,7 +197,11 @@ import { recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays, weekdayCN } from "@/utils/date";
 import { applyTheme } from "@/utils/theme";
-import { syncWeRunSteps } from "@/utils/werun";
+import {
+  isWerunAutoSyncEnabled,
+  resumeWerunAutoSync,
+  syncWeRunSteps,
+} from "@/utils/werun";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
@@ -384,8 +388,12 @@ onShow(() => {
   if (typeof wx !== "undefined" && wx.getSetting) {
     wx.getSetting({
       success: (s) => {
-        if (s.authSetting && s.authSetting["scope.werun"]) syncSteps(true);
-        else stepsDenied.value = true;
+        if (s.authSetting && s.authSetting["scope.werun"]) {
+          stepsDenied.value = false;
+          if (isWerunAutoSyncEnabled()) syncSteps(true);
+        } else {
+          stepsDenied.value = true;
+        }
       },
     });
   }
@@ -423,6 +431,7 @@ async function syncSteps(silent) {
   stepsSyncing.value = true;
   try {
     await syncWeRunSteps(!silent);
+    if (!silent) resumeWerunAutoSync();
     stepsDenied.value = false;
     await loadSteps();
     if (!silent) uni.showToast({ title: "已同步", icon: "success" });

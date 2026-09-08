@@ -79,9 +79,9 @@
       <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" variant="blue" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
       <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help"><AppIcon name="help-circle" size="38" /></view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu clear-data" :class="{ disabled: clearingData }" @click="confirmClearData" role="button" :aria-disabled="clearingData"><view class="menu-left"><view class="menu-ico clear"><AppIcon name="alert-circle" size="38" variant="amber" /></view><view class="menu-txt"><text class="menu-title danger">清除数据</text><text class="menu-sub">删除全部体重、饮食、运动和步数记录</text></view></view><text class="clear-status" v-if="clearingData">清除中…</text><AppIcon v-else name="chevron-right" size="36" /></view>
     </view>
 
-    <view class="logout hit" @click="logout">退出登录</view>
     <view class="disclaimer">本工具仅用于个人数据记录,不构成医疗建议</view>
 
     <!-- ICP 备案号：微信要求小程序内必须展示；点击整行可复制后到工信部网站核验 -->
@@ -95,11 +95,12 @@
 <script setup>
 import { ref, computed } from "vue";
 import { onShow } from "@dcloudio/uni-app";
-import { authApi, statsApi, subscribeApi } from "@/api";
+import { authApi, recordApi, statsApi, subscribeApi } from "@/api";
 import { BASE_URL } from "@/api/request";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
 import { theme, setTheme, applyTheme } from "@/utils/theme";
+import { pauseWerunAutoSync } from "@/utils/werun";
 import { ICP_NUMBER, ICP_QUERY_URL } from "@/config";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -122,6 +123,8 @@ const remind = ref({ enabled: false, remind_time: "22:00", template_id: "" });
 // 防抖：requestSubscribeMessage 弹窗期间/接口往返期间忽略重复点击
 // （连点会报 requestSubscribeMessage:fail last call has not ended）
 const remindBusy = ref(false);
+// 清除接口执行期间锁定入口，避免连续点击发出重复删除请求
+const clearingData = ref(false);
 // 头像加载失败时置 true，退回首字占位图，避免留一片空白
 const avatarBroken = ref(false);
 
@@ -332,6 +335,69 @@ function showHelp() {
     showCancel: false,
   });
 }
+
+function showConfirm(options) {
+  return new Promise((resolve) => {
+    uni.showModal({
+      ...options,
+      success: (result) => resolve(!!result.confirm),
+      fail: () => resolve(false),
+    });
+  });
+}
+
+async function confirmClearData() {
+  if (clearingData.value) return;
+
+  const continueDelete = await showConfirm({
+    title: "清除全部记录",
+    content: "将删除你的体重、饮食、运动和步数记录。账号、个人资料和减重目标会保留，微信步数以后可手动重新同步。",
+    confirmText: "继续",
+    cancelText: "取消",
+    confirmColor: "#D04538",
+  });
+  if (!continueDelete) return;
+
+  const confirmed = await showConfirm({
+    title: "再次确认删除",
+    content: "所有记录删除后无法恢复，确定要继续吗？",
+    confirmText: "确定删除",
+    cancelText: "我再想想",
+    confirmColor: "#D04538",
+  });
+  if (!confirmed) return;
+
+  clearingData.value = true;
+  uni.showLoading({ title: "正在清除", mask: true });
+  let toastOptions = null;
+  try {
+    await user.ensureLogin();
+    await recordApi.clearAll();
+    pauseWerunAutoSync();
+
+    // 先立即清空页面数字，再请求一次最新统计，避免接口成功后仍短暂显示旧记录。
+    overview.value = null;
+    try {
+      const [nextOverview, nextPlan] = await Promise.all([
+        statsApi.overview(),
+        statsApi.plan(),
+      ]);
+      overview.value = nextOverview;
+      plan.value = nextPlan;
+    } catch (refreshError) {
+      console.error("清除后刷新统计失败", refreshError);
+    }
+    toastOptions = { title: "记录已全部清除", icon: "success" };
+  } catch (error) {
+    console.error(error);
+    toastOptions = { title: "清除失败，请稍后重试", icon: "none" };
+  } finally {
+    uni.hideLoading();
+    clearingData.value = false;
+  }
+  if (toastOptions) uni.showToast(toastOptions);
+}
+
 function exportCsv() {
   const root = BASE_URL.replace(/\/api\/v1\/?$/, "");
   uni.showLoading({ title: "导出中" });
@@ -353,20 +419,6 @@ function exportCsv() {
     complete: () => uni.hideLoading(),
   });
 }
-function logout() {
-  uni.showModal({
-    title: "退出登录",
-    content: "确定要退出吗？本地记录不会丢失",
-    success: (r) => {
-      if (r.confirm) {
-        user.logout();
-        uni.showToast({ title: "已退出", icon: "none" });
-        setTimeout(() => uni.reLaunch({ url: "/pages/index/index" }), 500);
-      }
-    },
-  });
-}
-
 // 每日打卡提醒：开启 = 申请一次性订阅授权 → 上报 grant → 打开开关
 // 注意 requestSubscribeMessage 必须在用户点击回调里同步调用（不能先 await），
 // 所以模板 ID 在页面加载时就预取好了
@@ -1003,6 +1055,7 @@ button.btn {
   &.week { background: var(--blue-tint); }
   &.health { background: var(--blue-tint); }
   &.help { background: var(--surface-2); }
+  &.clear { background: var(--red-tint); }
 }
 .menu-txt {
   flex: 1;
@@ -1020,6 +1073,19 @@ button.btn {
   &.on {
     color: var(--brand-deep);
   }
+}
+.menu-title.danger {
+  color: var(--red);
+  font-weight: 600;
+}
+.clear-data.disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.clear-status {
+  flex-shrink: 0;
+  color: var(--red);
+  font-size: 22rpx;
 }
 .menu-right {
   .switch {
@@ -1070,18 +1136,6 @@ button.btn {
   padding: 16rpx 20rpx;
 }
 
-/* 退出 */
-.logout {
-  margin: 48rpx 64rpx 0;
-  text-align: center;
-  font-size: 28rpx;
-  font-weight: 500;
-  color: var(--red);
-  background: var(--card);
-  border-radius: var(--r-pill);
-  padding: 24rpx 0;
-  box-shadow: var(--shadow-card);
-}
 .disclaimer {
   margin: 24rpx var(--pad-x) 0;
   font-size: 20rpx;

@@ -36,7 +36,7 @@
         </view>
       </view>
 
-      <view class="today-btn hit" role="button" @click="backToToday">回到今天</view>
+      <view class="today-btn hit" v-if="canScroll" role="button" @click="backToToday">回到今天</view>
     </view>
 
     <view class="chart-card">
@@ -56,7 +56,7 @@
         </view>
         <view class="range-copy">
           <text class="range-title">{{ rangeTitle }}</text>
-          <text class="range-tip">左右滑动查看历史 · 点击数据点看详情</text>
+          <text class="range-tip">{{ canScroll ? "左右滑动查看历史 · 点击数据点看详情" : "点击数据点看详情" }}</text>
         </view>
       </view>
 
@@ -103,6 +103,8 @@ import { useUserStore } from "@/store/user";
 import { applyTheme, theme } from "@/utils/theme";
 import AppIcon from "@/components/AppIcon.vue";
 
+// 日视图与概览页同一口径：轴上的点 = 真实记录（不按自然日补空桶）。
+// 一屏显示 7 条（modes 里的 itemCount），更早的记录靠左右滑动查看，所以这里不能截断数据。
 const modes = [
   { key: "day", label: "日", days: 365, itemCount: 7, labelCount: 5 },
   { key: "week", label: "周", days: 1095, itemCount: 10, labelCount: 6 },
@@ -193,6 +195,22 @@ function average(values) {
 const axisData = computed(() => {
   const unit = mode.value;
   const config = activeMode.value;
+  // 日视图：每条记录一个点，断档不补空点；一屏 7 条，更早的靠滑动
+  if (unit === "day") {
+    const todayKey = dateKey(new Date());
+    const list = metricPoints.value;
+    return list.map((point, index) => ({
+      key: String(point.date),
+      label:
+        index === list.length - 1 && dateKey(point.date) === todayKey
+          ? "今天"
+          : categoryText(point.date, unit, index),
+      value: point.value == null ? null : Number(point.value),
+      avg7: point.avg7 == null ? null : Number(point.avg7),
+      records: 1,
+    }));
+  }
+  // 周 / 月 / 年：连续时间桶，没有记录的桶保留 null
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const start = new Date(today);
@@ -225,25 +243,55 @@ const axisData = computed(() => {
   return result;
 });
 
+// 一屏不足目标条数时补透明空槽，让已有记录从横轴中央开始排列。
+// 日视图目标为 7 条；达到 7 条后恢复完整宽度，超过 7 条继续支持横向滚动。
+const displayAxisData = computed(() => {
+  const list = axisData.value;
+  const slotCount = activeMode.value.itemCount;
+  if (!list.length || list.length >= slotCount) return list;
+
+  const emptyCount = slotCount - list.length;
+  const leftCount = Math.floor(emptyCount / 2);
+  const rightCount = emptyCount - leftCount;
+  const placeholder = (side, index) => ({
+    key: `placeholder-${side}-${index}`,
+    label: "",
+    value: null,
+    avg7: null,
+    records: 0,
+  });
+
+  return [
+    ...Array.from({ length: leftCount }, (_, index) => placeholder("left", index)),
+    ...list,
+    ...Array.from({ length: rightCount }, (_, index) => placeholder("right", index)),
+  ];
+});
+
 const useMovingAverage = computed(
   () => mode.value === "day" && ["weight", "bmi"].includes(activeKey.value)
 );
 const visibleSeries = computed(() => {
-  const primaryName = mode.value === "day" ? `实测${activeLabel.value}` : `${activeMode.value.label}均${activeLabel.value}`;
+  const isDay = mode.value === "day";
+  const primaryName = isDay ? `实测${activeLabel.value}` : `${activeMode.value.label}均${activeLabel.value}`;
   const series = [
     {
       name: primaryName,
       pointShape: "circle",
-      lineType: mode.value === "day" ? "dash" : "solid",
-      dashLength: 4,
-      data: axisData.value.map((item) => item.value),
+      textSize: 9,
+      textColor: theme.value === "dark" ? "#7FDCA9" : "#0A7A4E",
+      // 日视图只有 7 个点，数值直接标在点上；周/月/年点多，标了会糊成一片
+      formatter: (value) => (isDay ? Number(value).toFixed(decimals.value) : ""),
+      data: displayAxisData.value.map((item) => item.value),
     },
   ];
   if (useMovingAverage.value) {
     series.push({
       name: "7日均线",
       pointShape: "none",
-      data: axisData.value.map((item) => item.avg7),
+      // 均线不显示数值标签
+      formatter: () => "",
+      data: displayAxisData.value.map((item) => item.avg7),
     });
   }
   return series;
@@ -273,9 +321,11 @@ const changeClass = computed(() => {
   return changeNumber.value > 0 ? "up" : "down";
 });
 const rangeTitle = computed(() => {
-  const copy = { day: "每天一个点 · 一屏 7 天", week: "每周平均 · 一屏 10 周", month: "每月平均 · 一屏 12 个月", year: "每年平均 · 一屏 5 年" };
+  const copy = { day: "每条记录一个点 · 一屏 7 条", week: "每周平均 · 一屏 10 周", month: "每月平均 · 一屏 12 个月", year: "每年平均 · 一屏 5 年" };
   return copy[mode.value];
 });
+// 只有实际记录超过当前视图的一屏容量时才需要滚动。
+const canScroll = computed(() => axisData.value.length > activeMode.value.itemCount);
 
 function setMetric(key) {
   if (activeKey.value === key) return;
@@ -360,9 +410,10 @@ function chartColors() {
     bg: dark ? "#16211C" : "#FFFFFF",
     axis: dark ? "#87998F" : "#5A7568",
     grid: dark ? "#26352E" : "#E1E8E4",
-    brand: dark ? "#4ECB8B" : "#06794C",
+    brand: dark ? "#4ECB8B" : "#078157",
     ink: dark ? "#E8EFEA" : "#0F2419",
-    raw: dark ? "#87998F" : "#9AAEA2",
+    // 均线用蓝色系，跟绿色主色区分开
+    avg: dark ? "#7FB8E0" : "#3D8BC9",
   };
 }
 
@@ -370,32 +421,36 @@ function buildOptions() {
   const colors = chartColors();
   const { min, max } = computeRange();
   const config = activeMode.value;
+  // 日视图只有 7 个点，日期全部显示（不传 labelCount，否则会被抽稀）
+  const isDay = mode.value === "day";
   return {
-    type: "line",
+    // 与概览页一致的区域图风格：曲线面积 + 数据点，不画描边折线
+    type: "area",
     context: ctx,
     width: widthPx * dpr,
     height: heightPx * dpr,
     pixelRatio: dpr,
     canvas2d: true,
-    categories: axisData.value.map((item) => item.label),
+    categories: displayAxisData.value.map((item) => item.label),
     series: visibleSeries.value.map((series, index) => ({
       ...series,
-      color: index === 0 ? colors.raw : colors.brand,
+      color: index === 0 ? colors.brand : colors.avg,
       connectNulls: false,
     })),
     enableScroll: axisData.value.length > config.itemCount,
     animation: true,
     duration: 280,
     background: colors.bg,
-    color: [colors.raw, colors.brand],
-    dataLabel: false,
-    padding: [12, 18, 4, 12],
+    color: [colors.brand, colors.avg],
+    dataLabel: true,
+    // 日视图点上有数值，顶部多留点空间，避免最高点的数字被裁
+    padding: isDay ? [18, 18, 6, 12] : [12, 18, 4, 12],
     legend: { show: false },
     xAxis: {
       disableGrid: true,
       boundaryGap: "justify",
-      itemCount: Math.min(config.itemCount, axisData.value.length),
-      labelCount: config.labelCount,
+      itemCount: Math.min(config.itemCount, displayAxisData.value.length),
+      labelCount: isDay ? undefined : config.labelCount,
       scrollAlign: "right",
       fontSize: 10,
       fontColor: colors.axis,
@@ -421,7 +476,14 @@ function buildOptions() {
       fontColor: colors.axis,
     },
     extra: {
-      line: { type: "curve", width: 2.5, activeType: "hollow" },
+      area: {
+        type: "curve",
+        opacity: 0.28,
+        // 渐变终点 uCharts 写死为 #FFFFFF 0.1，深色底会起白雾，深色模式回落纯色
+        gradient: theme.value !== "dark",
+        addLine: false,
+        activeType: "hollow",
+      },
       tooltip: {
         showCategory: true,
         showArrow: false,
@@ -468,7 +530,7 @@ function renderChart() {
 }
 
 function backToToday() {
-  if (!chart) return;
+  if (!chart || !canScroll.value) return;
   try {
     chart.updateData({ scrollPosition: "right", animation: false });
   } catch (error) {
@@ -729,13 +791,14 @@ onUnload(destroyChart);
   color: var(--ink-3);
   font-size: 10px;
 }
+/* 区域图没有线，图例用圆点表示系列 */
 .legend-line {
-  width: 16px;
-  height: 3px;
-  margin-right: 4px;
-  border-radius: var(--r-pill);
-  &.raw { background: var(--line-strong); }
-  &.avg { background: var(--brand); }
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  &.raw { background: var(--brand); }
+  &.avg { background: var(--blue); }
 }
 
 @media (max-width: 720px) {

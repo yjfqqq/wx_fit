@@ -136,6 +136,43 @@ npm run dev:mp-weixin
   依赖 cryptography）→ 按天入库 `step_records`；接口 `POST /records/steps/sync`、`GET /records/steps`。
   需真实 AppID/AppSecret（WX_MOCK_LOGIN=false），mock 模式无 session_key 不可用
 
-## 待办（对应 PLAN.md M3-M4）
+## 拍照识别食物
+
+饮食页选择餐次后，点击「拍照识别」或「从相册选」。照片自动压缩并通过现有云托管
+通道识别；结果支持修改食物名称、克数、每100克热量及移除误识别项，确认后整批记录，
+自动更新当日摄入和趋势汇总。照片不写入本项目的数据库或磁盘，记录标记为「拍照估算」。
+识别不能精确测量份量和用油，界面展示的热量均为估算值；未识别到食物时不会创建记录。
+
+拍照识别复用现有 DeepSeek 的 `AI_API_KEY` 与 `AI_API_BASE`，不需要额外密钥。
+默认视觉模型为 `deepseek-v4-flash-vision-exp`，也可通过 `FOOD_VISION_MODEL` 配置。
+`AI_API_BASE` 默认 `https://api.deepseek.com/v1`，不要包含 `/chat/completions`。
+按 [DeepSeek 官方图像理解文档](https://api-docs.deepseek.com/zh-cn/guides/vision/)
+以 `image_url` 传入 base64 图片；关闭思考模式并开启 JSON 输出以减少等待及格式错误。
+修改配置后重启后端即可生效。密钥仅放后端，不能写入小程序源码。
+微信云托管需要可访问 DeepSeek 的公网出口。未配置密钥时入口提示未开通，保留手动记录。
+生产 Compose 已接入同名变量；微信云托管请在服务环境变量中配置。
+
+接口：`GET /api/v1/foods/photo/config`、`POST /api/v1/foods/photo/recognize`
+（`image_base64`，纯 base64，最长90KiB）、`POST /api/v1/records/meal/photo`
+（`request_id` UUID、`record_date`、`meal_type`、`items`）。所有接口要求登录。
+每项包含 `name`、`amount_g`、`calories_per_100g`；后端重新计算每份热量。
+保存和每日汇总使用同一个事务；同一用户、同一个 `request_id` 重试返回原结果，
+改变内容后复用该 ID 返回409。新建的 `photo_meal_submissions` 表由启动时自动补齐。
+网络异常时页面保留提交内容，可重试保存；保存前可以调整，首次提交后锁定以保证去重。
+
+本地验证（无需真实密钥、不读写业务库）：
+
+```bash
+cd server
+python -m unittest discover -s tests -v
+cd ../miniapp
+npm run test:food-photo
+npm run build:mp-weixin
+```
+
+真机验收：先选历史日期和餐次→拍照/选相册→修改克数→确认记录→核对该日汇总；
+再验证取消选图、拒绝相机权限、非食物照片、断网后重试保存。
+
+## 待办
 
 - [ ] 上线部署（需备案域名 + HTTPS，见 PLAN.md 第十一节）

@@ -31,7 +31,7 @@
           <text class="card-title">体型趋势</text>
         </view>
         <view class="head-actions">
-          <text class="p-meta">近 7 天</text>
+          <text class="p-meta">{{ trendRangeText }}</text>
           <view
             class="fullscreen-entry hit"
             role="button"
@@ -58,7 +58,7 @@
         </view>
       </view>
 
-      <view class="canvas-wrap" v-if="bodyPoints.length >= 2">
+      <view class="canvas-wrap" v-if="bodyPoints.length">
         <view class="unit-row">
           <text class="ur-t">单位：{{ activeUnit || "-" }}</text>
         </view>
@@ -66,9 +66,9 @@
           id="trendChart"
           type="2d"
           class="trend-canvas"
-          :style="{ height: '230px' }"
+          :style="{ height: '250px' }"
           role="img"
-          :aria-label="'体重趋势折线图，展示近 ' + days + ' 天体重变化'"
+          :aria-label="'体型趋势折线图，展示最近 ' + TREND_POINTS + ' 条' + activeLabel + '记录的变化'"
           @touchend="onTouchEnd"
         />
       </view>
@@ -80,7 +80,7 @@
       </view>
 
       <!-- 图例移到图表下方：375px 宽下标题 + 两个图例必然挤压 -->
-      <view class="legend below" v-if="bodyPoints.length >= 2">
+      <view class="legend below" v-if="bodyPoints.length">
         <view class="lg"><text class="lg-line raw" /><text class="lg-txt">实测{{ activeLabel }}</text></view>
         <view class="lg"><text class="lg-line avg" /><text class="lg-txt">7日均线</text></view>
       </view>
@@ -117,32 +117,22 @@
           <text class="head-dot c-amber" />
           <text class="card-title">热量收支</text>
         </view>
-        <text class="p-meta">近 {{ days }} 天</text>
+        <text class="p-meta">{{ calRangeText }}</text>
       </view>
 
       <view class="unit-row">
         <text class="ur-t">单位：kcal</text>
       </view>
-      <view class="bars-wrap">
-        <view class="bars-axis">
-          <text class="by num">{{ maxCal }}</text>
-          <text class="by num">0</text>
-        </view>
-        <view class="bars-inner">
-          <view class="bars">
-            <view class="bar-col" v-for="c in calories" :key="c.date">
-              <view class="bar-stack">
-                <view class="bar-in" :style="{ height: barHeight(c.intake) + 'rpx' }" />
-                <view class="bar-out" :style="{ height: barHeight(c.burn) + 'rpx' }" />
-              </view>
-            </view>
-          </view>
-          <!-- 日期轴独立于每日柱列，避免日期被挤进窄列后裁切 -->
-          <view class="bar-labels">
-            <text class="bl-c num" v-for="l in calLabels" :key="l.date">{{ l.text }}</text>
-          </view>
-        </view>
-      </view>
+      <!-- 圆角 + 渐变 + 半透明柱状图（uCharts），日期全部显示，数值标在柱顶 -->
+      <canvas
+        id="calChart"
+        type="2d"
+        class="trend-canvas"
+        :style="{ height: '190px' }"
+        role="img"
+        aria-label="热量收支柱状图，展示最近 7 次记录的摄入与消耗"
+        @touchend="onCalTouchEnd"
+      />
       <view class="legend below">
         <view class="lg"><text class="lg-line bar-in" /><text class="lg-txt">摄入</text></view>
         <view class="lg"><text class="lg-line bar-out" /><text class="lg-txt">消耗</text></view>
@@ -156,7 +146,7 @@
           <text class="head-dot c-ai" />
           <text class="card-title">AI 一键分析</text>
         </view>
-        <text class="p-meta">近 {{ days }} 天</text>
+        <text class="p-meta">{{ aiRangeText }}</text>
       </view>
 
       <template v-if="aiResult">
@@ -245,8 +235,14 @@ function setTab(next) {
 }
 
 const user = useUserStore();
-// 概览页固定只看最近 7 天；更长时间范围放到独立横屏详情页。
-const days = ref(7);
+// 概览页所有模块统一口径：按「记录条数」取最近 7 条，不按自然日。
+// 记录不连续时也要凑够 7 条，所以后端取数窗口放大，取回后截取末尾 7 条。
+const TREND_POINTS = 7;
+const BODY_FETCH_DAYS = 90;
+// 热量收支：取 30 天窗口，过滤掉没数据的日子后再取末尾 7 条
+const CAL_FETCH_DAYS = 30;
+// 周均变化用最小二乘拟合，样本太少算不出来，取 30 天窗口更稳。
+const WEEK_RATE_DAYS = 30;
 
 const calories = ref([]);
 // 周均变化：直接取体重接口返回值（原先依赖本地规则分析接口，已改为独立展示 AI 分析）
@@ -276,10 +272,10 @@ const latestText = computed(() => {
 });
 
 const EMPTY_TEXT = {
-  weight: { title: "还没有足够的体重记录", sub: "连续记录 2 天以上，这里就能看出趋势了" },
-  bmi: { title: "暂时算不出 BMI", sub: "在「我的」填上身高，并至少记录 2 天体重" },
-  body_fat: { title: "还没有体脂记录", sub: "记录体重时顺手填上体脂率，这里就能连成线" },
-  waist: { title: "还没有腰围记录", sub: "记录体重时顺手填上腰围，这里就能连成线" },
+  weight: { title: "还没有体重记录", sub: "完成第一条记录后，这里就会显示体重趋势" },
+  bmi: { title: "暂时算不出 BMI", sub: "在「我的」填上身高，并记录一次体重" },
+  body_fat: { title: "还没有体脂记录", sub: "记录体重时顺手填上体脂率，这里就会显示变化" },
+  waist: { title: "还没有腰围记录", sub: "记录体重时顺手填上腰围，这里就会显示变化" },
 };
 const emptyText = computed(() => {
   if (activeKey.value === "bmi" && !bodyHeight.value) {
@@ -312,31 +308,6 @@ const rateText = computed(() => {
   return (Number(r) > 0 ? "+" : "") + Number(r).toFixed(2);
 });
 
-const maxCal = computed(() => {
-  // 用所有天 intake/burn 的最大值做基准；若全 0 给一个保底 800 让柱子有合理高度
-  const vals = calories.value.flatMap((c) => [Number(c?.intake) || 0, Number(c?.burn) || 0]);
-  const m = vals.length ? Math.max(...vals) : 0;
-  return m > 0 ? Math.round(m) : 800;
-});
-// v >= 0 时按比例算高度，最小给 6rpx 让有数据的柱子可见；v == 0 时直接给 0（避免全是底部细线）
-function barHeight(v) {
-  const n = Number(v) || 0;
-  if (n <= 0) return 0;
-  return Math.max(6, Math.round((n / maxCal.value) * 120));
-}
-
-// 热量图只保留首 / 中 / 尾三个独立刻度，不再把文字塞进每一天的窄柱列。
-const calLabels = computed(() => {
-  const list = calories.value;
-  const n = list.length;
-  if (!n) return [];
-  const indexes = [...new Set([0, Math.floor((n - 1) / 2), n - 1])];
-  return indexes.map((i) => ({
-    date: list[i].date,
-    text: i === n - 1 && isToday(list[i].date) ? "今天" : shortDate(list[i].date),
-  }));
-});
-
 function openTrendDetail() {
   uni.navigateTo({ url: `/pages/trend/detail?metric=${activeKey.value}` });
 }
@@ -349,21 +320,21 @@ let aiSeq = 0;
 async function runAiAnalysis() {
   if (aiLoading.value) return;
   const seq = ++aiSeq;
-  const requestedDays = days.value;
+  const requestedDays = aiDays.value;
   aiLoading.value = true;
   try {
     await user.ensureLogin();
     const result = await statsApi.aiAnalysis(requestedDays);
-    if (seq === aiSeq && requestedDays === days.value) aiResult.value = result;
+    if (seq === aiSeq && requestedDays === aiDays.value) aiResult.value = result;
   } catch (e) {
-    if (seq !== aiSeq || requestedDays !== days.value) return;
+    if (seq !== aiSeq || requestedDays !== aiDays.value) return;
     // AI 接口报错才降级：改用本地规则分析，来源徽章会显示「本地规则分析」
     console.error("AI 分析失败，降级本地规则", e);
     try {
       const fallback = await statsApi.analysis(requestedDays);
-      if (seq === aiSeq && requestedDays === days.value) aiResult.value = fallback;
+      if (seq === aiSeq && requestedDays === aiDays.value) aiResult.value = fallback;
     } catch (e2) {
-      if (seq === aiSeq && requestedDays === days.value) {
+      if (seq === aiSeq && requestedDays === aiDays.value) {
         console.error(e2);
         uni.showToast({ title: "分析失败，稍后再试", icon: "none" });
       }
@@ -393,20 +364,81 @@ const chartCats = computed(() =>
     index === list.length - 1 && isToday(p.date) ? "今天" : shortDate(p.date)
   )
 );
-const chartSeries = computed(() => [
-  {
-    name: "实测" + activeLabel.value,
-    pointShape: "circle",
-    lineType: "dash",
-    dashLength: 4,
-    data: bodyPoints.value.map((p) => (p.value == null ? null : Number(p.value))),
-  },
-  {
-    name: "7日均线",
-    pointShape: "none",
-    data: bodyPoints.value.map((p) => (p.avg7 == null ? null : Number(p.avg7))),
-  },
-]);
+
+// 少于 7 条时仍按完整的 7 个槽位排版：真实数据整体居中，空槽不画标签或数值。
+// 这样 1 条记录会落在正中央，2～6 条也不会被 uCharts 强行拉满整张图。
+function centerSparseChart(categories, series, slotCount = TREND_POINTS) {
+  const count = categories.length;
+  if (!count || count >= slotCount) return { categories, series };
+
+  const emptyCount = slotCount - count;
+  const leftCount = Math.floor(emptyCount / 2);
+  const rightCount = emptyCount - leftCount;
+  const leftCategories = Array(leftCount).fill("");
+  const rightCategories = Array(rightCount).fill("");
+  const leftData = Array(leftCount).fill(null);
+  const rightData = Array(rightCount).fill(null);
+
+  return {
+    categories: [...leftCategories, ...categories, ...rightCategories],
+    series: series.map((item) => ({
+      ...item,
+      data: [...leftData, ...item.data, ...rightData],
+    })),
+  };
+}
+// 卡片右上角的范围说明：不足 7 条记录时按实际条数显示
+const trendRangeText = computed(() => {
+  const n = bodyPoints.value.length;
+  return n ? `近 ${n} 次记录` : `近 ${TREND_POINTS} 次记录`;
+});
+const calRangeText = computed(() => {
+  const n = calories.value.length;
+  return n ? `近 ${n} 次记录` : `近 ${TREND_POINTS} 次记录`;
+});
+// 体重记录（取数后已截成 7 条），用来换算 AI 分析该看多少天
+const weightPoints = computed(
+  () => bodyMetrics.value.find((m) => m.key === "weight")?.points || []
+);
+const aiRangeText = computed(() => {
+  const n = weightPoints.value.length;
+  return n ? `近 ${n} 次记录` : `近 ${TREND_POINTS} 次记录`;
+});
+// AI 分析接口按天取数（ge=7 le=90），这里把「最近 7 条体重记录」换算成它覆盖的天数，
+// 保证 AI 看到的数据区间和图表上画的一致
+const aiDays = computed(() => {
+  const list = weightPoints.value;
+  if (list.length < 2) return 7;
+  const parts = String(list[0].date || "").split("-").map(Number);
+  if (parts.length < 3) return 7;
+  const first = new Date(parts[0], parts[1] - 1, parts[2]);
+  const span = Math.round((Date.now() - first.getTime()) / 86400000) + 1;
+  return Math.max(7, Math.min(90, span || 7));
+});
+
+const chartSeries = computed(() => {
+  // 数据标签的小数位跟当前指标走
+  const dec = activeMetric.value.decimals ?? 1;
+  return [
+    // 实测是主角：面积填充 + 数据点 + 点上数值
+    {
+      name: "实测" + activeLabel.value,
+      pointShape: "circle",
+      textSize: 9,
+      textColor: theme.value === "dark" ? "#7FDCA9" : "#0A7A4E",
+      formatter: (v) => Number(v).toFixed(dec),
+      data: bodyPoints.value.map((p) => (p.value == null ? null : Number(p.value))),
+    },
+    // 均线是辅助参考：只留面积，不画点也不显示数值（formatter 返回空串）
+    {
+      name: "7日均线",
+      pointShape: "none",
+      textSize: 9,
+      formatter: () => "",
+      data: bodyPoints.value.map((p) => (p.avg7 == null ? null : Number(p.avg7))),
+    },
+  ];
+});
 
 // uCharts 仍需微信 Canvas 2D 节点；折线、坐标轴、数据点和 tooltip 均由 uCharts 绘制。
 const instance = getCurrentInstance();
@@ -414,9 +446,11 @@ const dpr = uni.getSystemInfoSync().pixelRatio || 2;
 let chart = null;
 let ctx = null;
 let widthPx = 0;
-let heightPx = 230;
+let heightPx = 250;
 let chartToken = 0;
 
+// 纵轴刻度取整：先算出「好看」的步长（1 / 2 / 2.5 / 5 的量级），
+// 再把 min / max 对齐到步长的整数倍，避免出现 70.83 这种刻度。
 function computeRange() {
   const values = [];
   chartSeries.value.forEach((s) =>
@@ -424,62 +458,102 @@ function computeRange() {
       if (v != null && Number.isFinite(Number(v))) values.push(Number(v));
     })
   );
-  if (!values.length) return { min: 0, max: 1 };
-  const dataMin = Math.min(...values);
-  const dataMax = Math.max(...values);
-  const span = dataMax - dataMin;
-  const padding = Math.max(0.5, span * 0.2);
-  let min = Math.floor((dataMin - padding) * 2) / 2;
-  let max = Math.ceil((dataMax + padding) * 2) / 2;
-  if (max - min < 1) {
-    min -= 0.5;
-    max += 0.5;
+  if (!values.length) return { min: 0, max: 1, split: 4, decimals: 1 };
+  let dataMin = Math.min(...values);
+  let dataMax = Math.max(...values);
+  // 全平（或只有一条线）时给一个对称窗口，避免曲线贴着画布边线
+  if (dataMax - dataMin < 0.2) {
+    const mid = (dataMax + dataMin) / 2;
+    dataMin = mid - 0.5;
+    dataMax = mid + 0.5;
   }
-  return { min, max };
+  const pad = (dataMax - dataMin) * 0.18;
+  const lo = dataMin - pad;
+  const hi = dataMax + pad;
+  const rawStep = (hi - lo) / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(Math.max(rawStep, 1e-6))));
+  // 只用整齐步长，且 ≥1 的步长都是整数：刻度才会是 69 / 70 / 71，而不是 69.25
+  const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10].map((n) => n * mag);
+  // 在 3~6 档里挑跨度最小的那个：既能铺满画布，刻度又不会太密
+  let best = null;
+  for (const step of steps) {
+    const min = Math.floor(lo / step) * step;
+    const max = Math.ceil(hi / step) * step;
+    const n = Math.round((max - min) / step);
+    if (n < 3 || n > 6) continue;
+    const range = max - min;
+    if (!best || range < best.range - 1e-9) best = { step, min, max, split: n, range };
+  }
+  // 极端跨度下没有落在 3~6 档的步长，退化为最接近 5 档的那个
+  if (!best) {
+    for (const step of steps) {
+      const min = Math.floor(lo / step) * step;
+      const max = Math.ceil(hi / step) * step;
+      const n = Math.round((max - min) / step);
+      const score = Math.abs(n - 5);
+      if (!best || score < best.score) {
+        best = { step, min, max, split: n || 1, range: max - min, score };
+      }
+    }
+  }
+  return {
+    min: Number(best.min.toFixed(2)),
+    max: Number(best.max.toFixed(2)),
+    split: Math.max(2, Math.min(6, best.split)),
+    // 小数位跟着步长走：步长 0.05 时要两位小数，否则刻度会出现 70.2 / 70.2 重复
+    decimals:
+      best.step >= 1
+        ? 0
+        : Math.min(2, Math.max(1, Math.ceil(-Math.log10(best.step)))),
+  };
 }
 
-function xAxisLabelCount() {
-  return Math.min(chartCats.value.length, 3);
-}
+// X 轴：日期全部显示。注意 uCharts 的 labelCount 是「档位数-1」抽稀，设了反而会少显，
+// 所以这里必须不传 labelCount，让 7 个日期一个不漏地画出来。
 
 function buildOpts() {
-  const { min, max } = computeRange();
+  const { min, max, split, decimals } = computeRange();
   // 主题感知：深色模式下把图表字面量配色切到暗色板（canvas 不支持 CSS 变量）
   const dark = theme.value === "dark";
   const c = {
     bg: dark ? "#16211C" : "#FFFFFF",
     axis: dark ? "#87998F" : "#5A7568",
     line: dark ? "#26352E" : "#E1E8E4",
-    brand: dark ? "#4ECB8B" : "#0E9E68",
+    brand: dark ? "#4ECB8B" : "#078157",
     ink: dark ? "#E8EFEA" : "#0F2419",
-    track: dark ? "#87998F" : "#9AAEA2",
+    // 均线换成蓝色系，跟绿色主色区分开（浅色 #3D8BC9 / 深色 #7FB8E0）
+    avg: dark ? "#7FB8E0" : "#3D8BC9",
   };
+  const display = centerSparseChart(chartCats.value, chartSeries.value);
   return {
-    type: "line",
+    // 区域图风格：曲线面积填充 + 数据点，不画描边折线（extra.area.addLine 默认 false）
+    type: "area",
     context: ctx,
     width: widthPx * dpr,
     height: heightPx * dpr,
     pixelRatio: dpr,
     canvas2d: true,
-    categories: chartCats.value,
-    series: chartSeries.value.map((s, index) => ({
+    categories: display.categories,
+    series: display.series.map((s, index) => ({
       ...s,
-      color: index === 0 ? c.track : c.brand,
+      color: index === 0 ? c.brand : c.avg,
       connectNulls: false,
     })),
     animation: true,
     duration: 350,
     background: c.bg,
-    color: [c.track, c.brand],
-    dataLabel: false,
-    // 左 12 / 右 16：给首尾日期刻度留出文字半宽，避免 09/07 这类末位标签被裁
-    padding: [14, 16, 4, 12],
+    color: [c.brand, c.avg],
+    // 数据点数值直接标在点上方（均线标签已被 formatter 隐藏）
+    dataLabel: true,
+    // 上 18 / 右 16 / 下 6 / 左 14：顶部留出最高点的呼吸空间，
+    // 左右给首尾日期刻度与纵轴数字留出文字半宽，避免末位标签被裁
+    padding: [18, 16, 6, 14],
     legend: { show: false },
     xAxis: {
       disableGrid: true,
-      // 首尾刻度各让出半个带宽，配合 padding 保证标签完整可见
-      boundaryGap: "default",
-      labelCount: xAxisLabelCount(),
+      // 始终按 7 个槽位等分；数据不足时两侧的 null 槽让真实记录保持居中。
+      boundaryGap: "justify",
+      // 不传 labelCount：全部日期都显示
       fontSize: 10,
       fontColor: c.axis,
       axisLineColor: c.line,
@@ -492,20 +566,31 @@ function buildOpts() {
           position: "left",
           fontSize: 10,
           fontColor: c.axis,
-          formatter: (v) => Number(v).toFixed(1),
+          // 步长 ≥1 时不带小数（69 / 70 / 71），小于 1 时才保留一位
+          formatter: (v) => Number(v).toFixed(decimals),
         },
       ],
       gridType: "dash",
       dashLength: 4,
       gridColor: c.line,
-      splitNumber: 4,
+      splitNumber: split,
       min,
       max,
       fontSize: 10,
       fontColor: c.axis,
     },
     extra: {
-      line: { type: "curve", width: 2.5, activeType: "hollow" },
+      area: {
+        type: "curve",
+        // 面积透明度：太淡会显得发虚，0.28 主色实、均线不抢
+        opacity: 0.28,
+        // 上深下浅渐变。深色模式不用：uCharts 的渐变终点写死是 #FFFFFF 0.1，
+        // 在暗底上会糊出一层白雾，深色模式改用纯色填充
+        gradient: !dark,
+        // 关键：不画描边折线，只留面积 + 数据点（时间轴区域图风格）
+        addLine: false,
+        activeType: "hollow",
+      },
       tooltip: {
         showCategory: true,
         showArrow: false,
@@ -528,7 +613,7 @@ function destroyChart() {
 }
 
 function init(expectedToken) {
-  if (bodyPoints.value.length < 2 || expectedToken !== chartToken) return;
+  if (!bodyPoints.value.length || expectedToken !== chartToken) return;
   const q = uni.createSelectorQuery().in(instance.proxy);
   q.select("#trendChart").fields({ node: true, size: true });
   q.exec((res) => {
@@ -536,9 +621,9 @@ function init(expectedToken) {
     // 切到「日历」时趋势被 v-show 隐藏，此时宽度为 0，不能建图；
     // 切回来时 watch(tab) 会重新 render，这里直接放弃本次初始化。
     if (!f || !f.node || !f.width || expectedToken !== chartToken) return;
-    if (bodyPoints.value.length < 2) return;
+    if (!bodyPoints.value.length) return;
     widthPx = f.width;
-    heightPx = f.height || 230;
+    heightPx = f.height || 250;
     const node = f.node;
     node.width = widthPx * dpr;
     node.height = heightPx * dpr;
@@ -549,7 +634,7 @@ function init(expectedToken) {
 
 function render() {
   destroyChart();
-  if (bodyPoints.value.length < 2) return;
+  if (!bodyPoints.value.length) return;
   const expectedToken = chartToken;
   nextTick(() => init(expectedToken));
 }
@@ -568,19 +653,181 @@ function onTouchEnd(e) {
   }
 }
 
+// === 热量收支柱状图：圆角 + 渐变 + 半透明（参考 uCharts 官方示例） ===
+let calChart = null;
+let calCtx = null;
+let calWidth = 0;
+let calHeight = 190;
+let calToken = 0;
+
+// 纵轴取 100 的整数倍上限，刻度干净且柱子不会被压扁
+function niceCalMax() {
+  const vals = calories.value.flatMap((c) => [
+    Number(c?.intake) || 0,
+    Number(c?.burn) || 0,
+  ]);
+  const m = Math.max(...vals, 100);
+  const steps = [100, 200, 300, 400, 600, 800, 1000, 1500, 2000];
+  return steps.find((s) => s >= m) || Math.ceil(m / 1000) * 1000;
+}
+
+function buildCalOpts() {
+  const dark = theme.value === "dark";
+  const c = {
+    bg: dark ? "#16211C" : "#FFFFFF",
+    axis: dark ? "#87998F" : "#5A7568",
+    line: dark ? "#26352E" : "#E1E8E4",
+    intake: dark ? "#4ECB8B" : "#06794C",
+    burn: dark ? "#7FB8E0" : "#3D8BC9",
+  };
+  const display = centerSparseChart(
+    calories.value.map((item, index, list) =>
+      index === list.length - 1 && isToday(item.date) ? "今天" : shortDate(item.date)
+    ),
+    [
+      {
+        name: "摄入",
+        color: c.intake,
+        textSize: 9,
+        textColor: c.axis,
+        data: calories.value.map((item) => Number(item?.intake) || 0),
+      },
+      {
+        name: "消耗",
+        color: c.burn,
+        textSize: 9,
+        textColor: c.axis,
+        data: calories.value.map((item) => Number(item?.burn) || 0),
+      },
+    ]
+  );
+  return {
+    type: "column",
+    context: calCtx,
+    width: calWidth * dpr,
+    height: calHeight * dpr,
+    pixelRatio: dpr,
+    canvas2d: true,
+    categories: display.categories,
+    series: display.series,
+    animation: true,
+    duration: 350,
+    background: c.bg,
+    dataLabel: true,
+    // 顶部留给柱顶数值，左右给首尾日期半宽
+    padding: [18, 16, 6, 12],
+    legend: { show: false },
+    xAxis: {
+      disableGrid: true,
+      // 全部日期都显示（不传 labelCount），并画出 X 轴线
+      axisLine: true,
+      axisLineColor: c.line,
+      fontSize: 10,
+      fontColor: c.axis,
+    },
+    yAxis: {
+      data: [
+        {
+          position: "left",
+          fontSize: 10,
+          fontColor: c.axis,
+          formatter: (v) => `${Math.round(v)}`,
+        },
+      ],
+      gridType: "dash",
+      dashLength: 4,
+      gridColor: c.line,
+      splitNumber: 3,
+    },
+    extra: {
+      column: {
+        width: 10,
+        // opacity = 从顶部半透明渐变到底部实色，配合圆角就是官方「圆角+渐变+半透明」样式
+        linearType: "opacity",
+        linearOpacity: 0.3,
+        barBorderRadius: [5, 5, 0, 0],
+        seriesGap: 2,
+        activeBgColor: "#000000",
+        activeBgOpacity: 0.06,
+      },
+      tooltip: {
+        showCategory: true,
+        showArrow: false,
+        borderWidth: 1,
+        borderColor: c.intake,
+        bgColor: c.bg,
+        fontColor: dark ? "#E8EFEA" : "#0F2419",
+      },
+    },
+  };
+}
+
+function destroyCalChart() {
+  calToken += 1;
+  if (calChart && typeof calChart.stopAnimation === "function") {
+    calChart.stopAnimation();
+  }
+  if (calCtx && calWidth && calHeight) {
+    calCtx.clearRect(0, 0, calWidth * dpr, calHeight * dpr);
+  }
+  calChart = null;
+  calCtx = null;
+  calWidth = 0;
+}
+
+function initCalChart(expectedToken) {
+  if (!calories.value.length || expectedToken !== calToken) return;
+  const q = uni.createSelectorQuery().in(instance.proxy);
+  q.select("#calChart").fields({ node: true, size: true });
+  q.exec((res) => {
+    const f = res && res[0];
+    if (!f || !f.node || !f.width || expectedToken !== calToken) return;
+    if (!calories.value.length) return;
+    calWidth = f.width;
+    calHeight = f.height || 190;
+    const node = f.node;
+    node.width = calWidth * dpr;
+    node.height = calHeight * dpr;
+    calCtx = node.getContext("2d");
+    calChart = new uCharts(buildCalOpts());
+  });
+}
+
+function renderCalChart() {
+  destroyCalChart();
+  if (!calories.value.length) return;
+  const expectedToken = calToken;
+  nextTick(() => initCalChart(expectedToken));
+}
+
+function onCalTouchEnd(e) {
+  if (!calChart) return;
+  try {
+    calChart.showToolTip(e, {
+      formatter: (item) => `${item.name}  ${Math.round(item.data)} kcal`,
+    });
+  } catch {
+    // 触点落在图表外时忽略。
+  }
+}
+
 let loadSeq = 0;
 async function load() {
   const seq = ++loadSeq;
   try {
     await user.ensureLogin();
     const [w, b, c] = await Promise.all([
-      statsApi.weight(days.value),
-      statsApi.body(days.value),
-      statsApi.calories(days.value),
+      statsApi.weight(WEEK_RATE_DAYS),
+      statsApi.body(BODY_FETCH_DAYS),
+      statsApi.calories(CAL_FETCH_DAYS),
     ]);
     if (seq !== loadSeq) return;
     weeklyRate.value = w?.weekly_rate ?? null;
-    bodyMetrics.value = b?.metrics || [];
+    // 每个指标都只保留末尾 7 条记录：图表 X 轴就是「最后一次 + 前面 6 次」的日期
+    bodyMetrics.value = (b?.metrics || []).map((m) => ({
+      ...m,
+      points: (m.points || []).slice(-TREND_POINTS),
+    }));
     bodyHeight.value = b?.height_cm != null ? Number(b.height_cm) : null;
     // 当前指标没数据时自动落到第一个有数据的指标，避免开页就是空图
     if (bodyMetrics.value.length) {
@@ -590,7 +837,10 @@ async function load() {
         if (first) activeKey.value = first.key;
       }
     }
-    calories.value = c || [];
+    // 热量同样按记录条数取：先丢掉没有收支数据的日子，再取末尾 7 条
+    calories.value = (c || [])
+      .filter((item) => (Number(item?.intake) || 0) > 0 || (Number(item?.burn) || 0) > 0)
+      .slice(-TREND_POINTS);
   } catch (e) {
     if (seq === loadSeq) console.error(e);
   }
@@ -609,15 +859,29 @@ onShow(() => {
 watch(bodyPoints, render);
 // 切换指标要重建图表（uCharts 换了数据系列与量纲）
 watch(activeKey, render);
+// 热量数据到位/更新时重建柱状图
+watch(calories, renderCalChart);
 // 切回趋势页要重建图表（隐藏期间拿不到 canvas 宽度）
 watch(tab, (v) => {
-  if (v === "trend") nextTick(render);
+  if (v === "trend") nextTick(() => {
+    render();
+    renderCalChart();
+  });
 });
 
 // 主题切换时重绘图表（canvas 用字面量配色，需主动重建）
-watch(theme, render);
-onHide(destroyChart);
-onUnload(destroyChart);
+watch(theme, () => {
+  render();
+  renderCalChart();
+});
+onHide(() => {
+  destroyChart();
+  destroyCalChart();
+});
+onUnload(() => {
+  destroyChart();
+  destroyCalChart();
+});
 
 defineExpose({ load });
 </script>
@@ -775,15 +1039,22 @@ defineExpose({ load });
     margin-left: 8rpx;
   }
 }
-.lg-line {
+  .lg-line {
   width: 26rpx;
   height: 6rpx;
   border-radius: 3rpx;
+  /* 区域图没有线了，图例用圆点表示系列 */
   &.raw {
-    background: var(--line-strong);
+    width: 14rpx;
+    height: 14rpx;
+    border-radius: 50%;
+    background: var(--grad-brand);
   }
   &.avg {
-    background: var(--grad-brand);
+    width: 14rpx;
+    height: 14rpx;
+    border-radius: 50%;
+    background: var(--blue);
   }
   &.bar-in {
     background: var(--brand);
@@ -903,84 +1174,6 @@ defineExpose({ load });
     color: var(--ink-3);
     margin-top: 8rpx;
   }
-}
-
-/* 热量柱状：y 轴给最大值刻度，底部日期轴抽样标注 */
-.bars-wrap {
-  display: flex;
-  gap: 12rpx;
-}
-.bars-axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 180rpx;
-  flex-shrink: 0;
-  .by {
-    font-size: 18rpx;
-    color: var(--ink-3);
-    line-height: 1;
-    transform: translateY(-4rpx);
-    &:last-child { transform: translateY(4rpx); }
-  }
-}
-.bars-inner {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-}
-.bars {
-  display: flex;
-  align-items: flex-end;
-  height: 180rpx;
-  gap: 4rpx;
-  padding: 8rpx 4rpx 0;
-  box-sizing: border-box;
-}
-/* 日期轴独立分为三等份，不受每日柱宽影响 */
-.bar-labels {
-  display: flex;
-  padding: 0 4rpx;
-  margin-top: 12rpx;
-}
-.bl-c {
-  flex: 1;
-  min-width: 0;
-  text-align: center;
-  font-size: 18rpx;
-  line-height: 1.2;
-  color: var(--ink-3);
-  white-space: nowrap;
-  &:first-child { text-align: left; }
-  &:last-child { text-align: right; }
-}
-.bar-col {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  height: 100%;
-  align-items: flex-end;
-  min-width: 0;
-}
-.bar-stack {
-  display: flex;
-  align-items: flex-end;
-  gap: 4rpx;
-  width: 100%;
-  justify-content: center;
-  height: 100%;
-}
-.bar-in {
-  width: 12rpx;
-  background: var(--brand);
-  border-radius: 6rpx 6rpx 0 0;
-  box-sizing: border-box;
-}
-.bar-out {
-  width: 12rpx;
-  background: var(--blue-fill);
-  border-radius: 6rpx 6rpx 0 0;
-  box-sizing: border-box;
 }
 
 /* 阶段分析 */
