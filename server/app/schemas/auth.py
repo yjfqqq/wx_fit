@@ -85,3 +85,10 @@ class PlanOut(BaseModel):
     progress: float | None
     weekly_rate: float | None
     predict_date: date | None
+    # 最近体脂 / 腰围（90 天内最近一次 + 性别分级），首页体重卡展示
+    body_fat: float | None = None
+    body_fat_level: str = ""
+    body_fat_tone: str = ""
+    waist_cm: float | None = None
+    waist_level: str = ""
+    waist_tone: str = ""

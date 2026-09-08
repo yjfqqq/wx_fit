@@ -86,6 +86,40 @@ def calc_bmi(weight_kg: float, height_cm: float) -> tuple[float, str] | tuple[No
     return bmi, level
 
 
+def calc_body_fat_level(body_fat: float | None, gender: int = 0) -> tuple[str, str]:
+    """体脂率分级。gender: 1 男 / 2 女，未知按女性较宽的区间给。
+
+    返回 (分级文字, 语气 tone)：tone ∈ good / warn / bad，供前端上色。
+    """
+    if body_fat is None:
+        return "", ""
+    bf = float(body_fat)
+    # 常用成人体脂率参考：男 10~20% 正常，女 18~28% 正常
+    if gender == 1:
+        cuts = [(10, "偏低", "warn"), (20, "正常", "good"), (25, "偏高", "warn")]
+    else:
+        cuts = [(18, "偏低", "warn"), (28, "正常", "good"), (33, "偏高", "warn")]
+    for upper, level, tone in cuts:
+        if bf < upper:
+            return level, tone
+    return "肥胖", "bad"
+
+
+def calc_waist_level(waist_cm: float | None, gender: int = 0) -> tuple[str, str]:
+    """腰围分级，按中国中心性肥胖标准：男 ≥90cm、女 ≥85cm 为超标"""
+    if waist_cm is None:
+        return "", ""
+    w = float(waist_cm)
+    if gender == 1:
+        cuts = [(85, "正常", "good"), (90, "偏高", "warn")]
+    else:
+        cuts = [(80, "正常", "good"), (85, "偏高", "warn")]
+    for upper, level, tone in cuts:
+        if w < upper:
+            return level, tone
+    return "超标", "bad"
+
+
 def calc_progress(
     start_weight: float | None, current_weight: float | None, target_weight: float | None
 ) -> float | None:

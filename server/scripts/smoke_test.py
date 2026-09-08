@@ -80,10 +80,10 @@ def main():
     s, w = call(
         "POST",
         "/records/weight",
-        {"weight_kg": 78.5, "record_date": today, "body_fat": 22.5},
+        {"weight_kg": 78.5, "record_date": today, "body_fat": 22.5, "waist_cm": 88.0},
         token,
     )
-    results.append(show("记录体重", s, w))
+    results.append(show("记录体重（带体脂/腰围）", s, w))
 
     s, foods = call("GET", "/foods?keyword=jxr", token=token)
     results.append(show("搜索食物（拼音首字母 jxr）", s, foods))
@@ -123,10 +123,73 @@ def main():
         results.append(show("记录运动（MET 估算消耗）", s, ex))
 
     results.append(show("今日总览", *call("GET", f"/summary?date={today}", token=token)))
-    results.append(show("热量预算测算", *call("GET", "/stats/plan", token=token)))
+    s, plan_data = call("GET", "/stats/plan", token=token)
+    # 90 天内记过体脂/腰围 → plan 必须带最近值与分级（首页体重卡胶囊用）
+    plan_ok = (
+        200 <= s < 300
+        and plan_data.get("body_fat") is not None
+        and plan_data.get("waist_cm") is not None
+        and bool(plan_data.get("body_fat_level"))
+    )
+    results.append(show("热量预算测算（含体脂/腰围）", s if plan_ok else 500, plan_data))
     results.append(show("体重趋势", *call("GET", "/stats/weight?days=30", token=token)))
+    s, body_trend = call("GET", "/stats/body?days=30", token=token)
+    # 四条指标齐全 + 身高已填时 BMI 必须算得出来
+    bmi_ok = (
+        200 <= s < 300
+        and len(body_trend.get("metrics", [])) == 4
+        and body_trend["metrics"][1]["latest"] is not None
+    )
+    results.append(show("体型四维趋势（体重/BMI/体脂/腰围）", s if bmi_ok else 500, body_trend))
     results.append(show("本地规则分析", *call("GET", "/stats/analysis?days=30", token=token)))
-    results.append(show("月历打卡", *call("GET", "/summary/calendar?month=2026-09", token=token)))
+
+    # 减肥日历：整月数据（评分 / 状态点 / 月度统计）
+    s, cal = call("GET", "/summary/calendar?year=2026&month=9", token=token)
+    cal_map = {}
+    cal_ok = 200 <= s < 300 and isinstance(cal, dict)
+    if cal_ok:
+        cal_map = {d["date"]: d for d in cal.get("days", [])}
+        cal_ok = (
+            len(cal_map) == 30                       # 2026-09 有 30 天
+            and today in cal_map
+            and cal_map[today]["weight_recorded"]     # 上面记过体重
+            and cal["summary"]["record_days"] >= 1
+        )
+    results.append(show("减肥日历 · 整月数据", s if cal_ok else 500, {
+        k: v for k, v in (cal or {}).items() if k != "days"
+    } if isinstance(cal, dict) else cal))
+
+    # 减肥日历：每日详情（底部弹层）
+    s, day = call("GET", f"/summary/day?date={today}", token=token)
+    day_ok = (
+        200 <= s < 300
+        and day.get("date") == today
+        and day.get("status", {}).get("weight_recorded") is True
+        and day.get("weight", {}).get("value") is not None
+    )
+    results.append(show("减肥日历 · 每日详情", s if day_ok else 500, day))
+
+    # 未来日期不能给失败态评分
+    s, fut = call("GET", "/summary/day?date=2099-01-01", token=token)
+    fut_ok = (
+        200 <= s < 300
+        and fut.get("is_future") is True
+        and fut.get("score") == 0
+        and fut.get("level") == "empty"
+    )
+    results.append(show("减肥日历 · 未来日期不评分", s if fut_ok else 500, fut))
+
+    s, wk = call("GET", "/weekly/report", token=token)
+    wm = wk.get("metrics", {}) if isinstance(wk, dict) else {}
+    # 体重带体脂/腰围记录过 → 周报必须有值且给出分级
+    wk_ok = (
+        200 <= s < 300
+        and wm.get("body_fat") is not None
+        and wm.get("waist_cm") is not None
+        and bool(wm.get("body_fat_level"))
+        and bool(wm.get("waist_level"))
+    )
+    results.append(show("周报（含体脂/腰围指标与分级）", s if wk_ok else 500, wk))
 
     passed = sum(1 for r in results if r)
     total = len(results)

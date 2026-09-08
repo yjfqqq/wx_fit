@@ -10,19 +10,29 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.record import DailySummary
 from app.models.user import Goal, User, UserProfile
-from app.schemas.record import CaloriePoint, OverviewOut, WeightPoint, WeightStatsOut
+from app.schemas.record import (
+    BodyMetricOut,
+    BodyPoint,
+    BodyStatsOut,
+    CaloriePoint,
+    OverviewOut,
+    WeightPoint,
+    WeightStatsOut,
+)
 from app.services.calc import (
     calc_age,
     calc_bmi,
     calc_bmr,
+    calc_body_fat_level,
     calc_daily_budget,
     calc_progress,
     calc_tdee,
+    calc_waist_level,
     moving_average,
     predict_goal_date,
     weekly_change_rate,
 )
-from app.services.summary import get_weight_series
+from app.services.summary import get_body_series, get_weight_series
 from app.schemas.auth import PlanOut
 
 router = APIRouter(prefix="/stats", tags=["统计"])
@@ -66,6 +76,96 @@ def weight_stats(
         total_change=total_change,
         weekly_rate=weekly_change_rate(pairs),
     )
+
+
+# key, 展示名, 单位, 小数位
+BODY_METRICS = (
+    ("weight", "体重", "kg", 1),
+    ("bmi", "BMI", "", 1),
+    ("body_fat", "体脂率", "%", 1),
+    ("waist", "腰围", "cm", 1),
+)
+
+_BMI_TONE = {"正常": "good", "偏瘦": "warn", "超重": "warn", "肥胖": "bad"}
+
+
+@router.get("/body", response_model=BodyStatsOut, summary="体型四维趋势")
+def body_stats(
+    # 横屏趋势详情的月 / 年视图需要读取长期历史；响应仍只返回实际记录点，
+    # 连续日期轴用于计算 7 日均线，不会把数千个空日期传给前端。
+    days: int = Query(default=30, ge=7, le=3650),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """体重 / BMI / 体脂率 / 腰围 四条曲线一次取回。
+
+    BMI 由「当日体重 + 身高」现算，没填身高时 BMI 指标整体为空；
+    体脂、腰围没填的日子直接断线，不插值，避免假趋势。
+    """
+    profile, _goal = _profile_map(db, user.id)
+    height = float(profile.height_cm) if profile and profile.height_cm else None
+    gender = profile.gender if profile else 0
+
+    end = date.today()
+    start = end - timedelta(days=days - 1)
+    series = get_body_series(db, user.id, start, end)
+    by_date = {s["date"]: s for s in series}
+    axis = [start + timedelta(days=i) for i in range(days)]
+    # BMI 分级要用「体重」算，不能拿已经算好的 BMI 值再套一次公式
+    last_weight = series[-1]["weight"] if series else None
+
+    def raw_of(item: dict, key: str) -> float | None:
+        if key == "weight":
+            return item["weight"]
+        if key == "bmi":
+            if not height:
+                return None
+            bmi, _ = calc_bmi(item["weight"], height)
+            return bmi
+        if key == "body_fat":
+            return item["body_fat"]
+        return item["waist_cm"]
+
+    metrics = []
+    for key, label, unit, decimals in BODY_METRICS:
+        values = [raw_of(by_date[d], key) if d in by_date else None for d in axis]
+        avgs = moving_average(values, window=7)
+        real = [v for v in values if v is not None]
+
+        points = [
+            BodyPoint(date=d, value=v, avg7=a)
+            for d, v, a in zip(axis, values, avgs)
+            if v is not None
+        ]
+        latest = real[-1] if real else None
+        change = round(real[-1] - real[0], 2) if len(real) >= 2 else None
+
+        level, tone = "", ""
+        if key == "bmi" and latest is not None:
+            _, level = calc_bmi(last_weight, height) if (height and last_weight) else (None, "")
+            level = level or ""
+            tone = _BMI_TONE.get(level, "")
+        elif key == "body_fat":
+            level, tone = calc_body_fat_level(latest, gender)
+        elif key == "waist":
+            level, tone = calc_waist_level(latest, gender)
+
+        metrics.append(
+            BodyMetricOut(
+                key=key,
+                label=label,
+                unit=unit,
+                decimals=decimals,
+                points=points,
+                latest=latest,
+                change=change,
+                level=level,
+                tone=tone,
+                has_data=bool(real),
+            )
+        )
+
+    return BodyStatsOut(days=days, height_cm=height, gender=gender, metrics=metrics)
 
 
 @router.get("/calories", response_model=list[CaloriePoint], summary="热量收支序列")
@@ -180,6 +280,20 @@ def plan(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if goal and goal.target_weight and current:
         predict = predict_goal_date(current, float(goal.target_weight), rate)
 
+    # 最近体脂 / 腰围（90 天内取最近一次），供首页体重卡直接展示
+    body_rows = get_body_series(db, user.id, end - timedelta(days=89), end)
+    body_fat = next(
+        (float(r["body_fat"]) for r in reversed(body_rows) if r["body_fat"] is not None),
+        None,
+    )
+    waist_cm = next(
+        (float(r["waist_cm"]) for r in reversed(body_rows) if r["waist_cm"] is not None),
+        None,
+    )
+    gender = profile.gender if profile else 0
+    bf_level, bf_tone = calc_body_fat_level(body_fat, gender)
+    w_level, w_tone = calc_waist_level(waist_cm, gender)
+
     return PlanOut(
         has_goal=bool(goal and goal.target_weight),
         bmr=round(bmr, 1) if bmr else None,
@@ -191,6 +305,12 @@ def plan(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
         progress=progress,
         weekly_rate=rate,
         predict_date=predict,
+        body_fat=round(body_fat, 1) if body_fat is not None else None,
+        body_fat_level=bf_level,
+        body_fat_tone=bf_tone,
+        waist_cm=round(waist_cm, 1) if waist_cm is not None else None,
+        waist_level=w_level,
+        waist_tone=w_tone,
     )
 
 

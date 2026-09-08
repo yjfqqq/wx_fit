@@ -11,7 +11,7 @@
 import { recordApi } from "@/api";
 
 /** 是否已授权 scope.werun（查询失败视为未授权） */
-function hasWerunAuth() {
+export function hasWerunAuth() {
   return new Promise((resolve) => {
     wx.getSetting({
       success: (s) => resolve(!!(s.authSetting && s.authSetting["scope.werun"])),

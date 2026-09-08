@@ -63,6 +63,17 @@ page {
   --red: #a8322a;        --red-fill: #d04538;    --red-tint: #fdecea;
   --blue: #2a6a9e;       --blue-fill: #3d8bc9;   --blue-tint: #e5f0fa;
 
+  /* ---------- 减肥日历等级色 ----------
+     等级只有绿 / 浅绿 / 橙 / 灰四档，不混入其它色相；
+     状态点按指标分色（体重绿 / 饮食琥珀 / 步数蓝），扫一眼就能分清 */
+  --good-tint: #eaf5ee;                       /* good 级浅绿底 */
+  --dot-on: #0b8f5b;                          /* 状态点 · 已完成（兼容旧引用） */
+  --dot-off: #d5ded8;                         /* 状态点 · 未完成 */
+  --dot-weight: #0b8f5b;                      /* 体重 */
+  --dot-food: #b8791c;                        /* 饮食 */
+  --dot-steps: #3d8bc9;                       /* 步数 */
+  --sheet-bg: #ffffff;                        /* 底部弹层底 */
+
   /* ---------- 空间尺度 ---------- */
   --pad-x: 32rpx;
   --gap-card: 24rpx;
@@ -129,6 +140,15 @@ page.dark,
   --amber: #e0b256;  --amber-fill: #c9923a;  --amber-tint: #2e2410;
   --red: #e8726a;    --red-fill: #d04538;    --red-tint: #2e1715;
   --blue: #7fb8e0;   --blue-fill: #3d8bc9;   --blue-tint: #14222e;
+
+  /* 减肥日历等级色（深色：降饱和 + 提亮） */
+  --good-tint: #14261f;
+  --dot-on: #4ecb8b;
+  --dot-off: #34453c;
+  --dot-weight: #4ecb8b;
+  --dot-food: #d9a648;
+  --dot-steps: #5aaae0;
+  --sheet-bg: #16211c;
 
   --shadow-card: 0 2rpx 8rpx rgba(0, 0, 0, 0.4);
   --shadow-float: 0 8rpx 24rpx rgba(0, 0, 0, 0.5);

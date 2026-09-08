@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>周报分享卡 · Tabler 矢量兜底图标预览</title>
+<style>
+  body { background: #10241b; color: #dfe9e4; font-family: system-ui, sans-serif; margin: 0; padding: 32px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
+  p.sub { color: #8aa49a; font-size: 13px; margin: 0 0 24px; }
+  .card { background: #f6f8f7; border-radius: 18px; padding: 24px; width: 343px; }
+  .row { display: flex; flex-wrap: wrap; gap: 20px 30px; }
+  .cell { display: flex; align-items: center; gap: 10px; width: 140px; }
+  .num { font-weight: 700; color: #0f2419; font-size: 17px; line-height: 1; }
+  .unit { font-size: 10px; color: #8aa49a; margin-left: 2px; }
+  .lbl { font-size: 10px; color: #5a7568; margin-top: 3px; }
+  .blocks { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+  .block { border-radius: 12px; padding: 14px; display: flex; align-items: center; gap: 8px; }
+  .btitle { font-size: 13px; font-weight: 700; }
+  .big { margin-top: 26px; }
+  .big canvas { background: #ffffff; border-radius: 10px; }
+</style>
+</head>
+<body>
+<h1>周报分享卡 · Tabler 矢量兜底图标</h1>
+<p class="sub">图标数据同步自 <code>miniapp/src/utils/share-card.js</code>（Tabler Icons 官方路径，PNG 加载失败时小程序里画出来的就是这个）</p>
+<div class="card">
+  <div class="row" id="grid"></div>
+  <div class="blocks" id="blocks"></div>
+</div>
+<div class="big" id="big"></div>
+<script>
+const C = {
+  brand: "#06794c",
+  brandDeep: "#04603b",
+  brandTint: "#def3e7",
+  ink: "#0f2419",
+  ink2: "#3d5a4c",
+  ink3: "#5a7568",
+  ink4: "#8aa49a", // 弱化标签用
+  bg: "#f6f8f7",
+  surface2: "#eef0ee", // 中性浅灰（运动格）
+  card: "#ffffff",
+  line: "#e1e8e4",
+  red: "#a8322a",
+  redTint: "#fdecea",
+  amber: "#8a5a00",
+  amberTint: "#fff4dc",
+  blue: "#2a6a9e",
+  blueTint: "#e5f0fa",
+  white: "#ffffff",
+};
+// 矢量兜底图标：PNG 加载失败时用 canvas 现画，保证图标永远可见
+// 项目图标统一用 Tabler Icons（scripts/gen_icons.py 从 api.iconify.design/tabler 取 SVG），
+// 这里直接内嵌 Tabler 官方路径数据，24 视框 / 描边 2 / 圆角端点，与 PNG 同源同形。
+const TABLER_PATHS = {
+  "calendar-week":
+    "M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z M16 3v4 M8 3v4 M4 11h16 M8 14v4 M12 14v4 M16 14v4",
+  flame:
+    "M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.773 4.741 -3 6c-1.226 1.26 -2 3.24 -2 5a6 6 0 1 0 12 0c0 -1.532 -1.056 -3.94 -2 -5c-1.786 3 -2.791 3 -4 2z",
+  run: "M13 4m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M4 17l5 1l.75 -1.5 M15 21l0 -4l-4 -3l1 -6 M7 12l0 -3l5 -1l3 3l3 1",
+  bolt: "M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11",
+  trophy:
+    "M8 21l8 0 M12 17l0 4 M7 4l10 0 M17 4v8a5 5 0 0 1 -10 0v-8 M5 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M19 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+  "alert-triangle":
+    "M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z M12 16h.01",
+  target:
+    "M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0",
+  "arrow-right": "M5 12l14 0 M13 18l6 -6 M13 6l6 6",
+};
+
+// 兜底描边色：与各数据格 PNG 图标的取色保持一致
+const V_ICON_COLORS = {
+  "calendar-week": C.brand,
+  flame: C.amber,
+  run: C.blue,
+  bolt: C.ink2,
+};
+
+/** 拆出路径指令 + 参数（Tabler 只用到 M/L/H/V/C/A/Z 及小写相对形式） */
+function parsePathData(d) {
+  const re = /([MmLlHhVvCcSsQqTtAaZz])|(-?(?:\d+\.?\d*|\.\d+))/g;
+  const out = [];
+  let m;
+  let cur = null;
+  while ((m = re.exec(d))) {
+    if (m[1]) {
+      cur = { cmd: m[1], args: [] };
+      out.push(cur);
+    } else if (cur) {
+      cur.args.push(parseFloat(m[2]));
+    }
+  }
+  return out;
+}
+
+/** 椭圆弧：端点参数化 → 圆心参数化（SVG 规范附录 F.6） */
+function svgArc(ctx, rx, ry, phiDeg, fa, fs, x2, y2, x1, y1) {
+  if (!rx || !ry) {
+    ctx.lineTo(x2, y2);
+    return;
+  }
+  rx = Math.abs(rx);
+  ry = Math.abs(ry);
+  const phi = (phiDeg * Math.PI) / 180;
+  const cp = Math.cos(phi);
+  const sp = Math.sin(phi);
+  const dx2 = (x1 - x2) / 2;
+  const dy2 = (y1 - y2) / 2;
+  const x1p = cp * dx2 + sp * dy2;
+  const y1p = -sp * dx2 + cp * dy2;
+  let rxp = rx;
+  let ryp = ry;
+  const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+  if (lambda > 1) {
+    const k = Math.sqrt(lambda);
+    rxp = rx * k;
+    ryp = ry * k;
+  }
+  const sign = fa !== fs ? 1 : -1;
+  const num = rxp * rxp * ryp * ryp - rxp * rxp * y1p * y1p - ryp * ryp * x1p * x1p;
+  const den = rxp * rxp * y1p * y1p + ryp * ryp * x1p * x1p;
+  const co = sign * Math.sqrt(Math.max(0, den ? num / den : 0));
+  const cxp = (co * rxp * y1p) / ryp;
+  const cyp = (-co * ryp * x1p) / rxp;
+  const cx = cp * cxp - sp * cyp + (x1 + x2) / 2;
+  const cy = sp * cxp + cp * cyp + (y1 + y2) / 2;
+  const ux = (x1p - cxp) / rxp;
+  const uy = (y1p - cyp) / ryp;
+  const vx = (-x1p - cxp) / rxp;
+  const vy = (-y1p - cyp) / ryp;
+  let theta1 = Math.atan2(uy, ux);
+  let dTheta = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+  if (!fs && dTheta > 0) dTheta -= Math.PI * 2;
+  if (fs && dTheta < 0) dTheta += Math.PI * 2;
+  // rx === ry 且无旋转时走 arc，兼容性比 ellipse 更稳
+  if (Math.abs(rxp - ryp) < 1e-6 && !phi) {
+    ctx.arc(cx, cy, rxp, theta1, theta1 + dTheta, !fs);
+  } else {
+    ctx.ellipse(cx, cy, rxp, ryp, phi, theta1, theta1 + dTheta, !fs);
+  }
+}
+
+/** 把一段 SVG path 描到当前 ctx 路径上 */
+function traceSvgPath(ctx, d) {
+  let x = 0;
+  let y = 0;
+  let sx = 0;
+  let sy = 0;
+  let pcx = 0;
+  let pcy = 0;
+  for (const seg of parsePathData(d)) {
+    const U = seg.cmd.toUpperCase();
+    const rel = seg.cmd !== U;
+    const a = seg.args;
+    let i = 0;
+    const n = () => a[i++];
+    if (U === "Z") {
+      ctx.closePath();
+      x = sx;
+      y = sy;
+      continue;
+    }
+    do {
+      switch (U) {
+        case "M": {
+          const nx = n() + (rel ? x : 0);
+          const ny = n() + (rel ? y : 0);
+          if (i === 2) {
+            ctx.moveTo(nx, ny);
+            sx = nx;
+            sy = ny;
+          } else {
+            ctx.lineTo(nx, ny); // M 后跟多组坐标 = 隐式 lineto
+          }
+          x = nx;
+          y = ny;
+          break;
+        }
+        case "L": {
+          const nx = n() + (rel ? x : 0);
+          const ny = n() + (rel ? y : 0);
+          ctx.lineTo(nx, ny);
+          x = nx;
+          y = ny;
+          break;
+        }
+        case "H": {
+          const nx = n() + (rel ? x : 0);
+          ctx.lineTo(nx, y);
+          x = nx;
+          break;
+        }
+        case "V": {
+          const ny = n() + (rel ? y : 0);
+          ctx.lineTo(x, ny);
+          y = ny;
+          break;
+        }
+        case "C": {
+          const x1 = n() + (rel ? x : 0);
+          const y1 = n() + (rel ? y : 0);
+          const x2 = n() + (rel ? x : 0);
+          const y2 = n() + (rel ? y : 0);
+          const nx = n() + (rel ? x : 0);
+          const ny = n() + (rel ? y : 0);
+          ctx.bezierCurveTo(x1, y1, x2, y2, nx, ny);
+          pcx = x2;
+          pcy = y2;
+          x = nx;
+          y = ny;
+          break;
+        }
+        case "S": {
+          const x2 = n() + (rel ? x : 0);
+          const y2 = n() + (rel ? y : 0);
+          const nx = n() + (rel ? x : 0);
+          const ny = n() + (rel ? y : 0);
+          ctx.bezierCurveTo(2 * x - pcx, 2 * y - pcy, x2, y2, nx, ny);
+          pcx = x2;
+          pcy = y2;
+          x = nx;
+          y = ny;
+          break;
+        }
+        case "Q": {
+          const qx = n() + (rel ? x : 0);
+          const qy = n() + (rel ? y : 0);
+          const nx = n() + (rel ? x : 0);
+          const ny = n() + (rel ? y : 0);
+          ctx.quadraticCurveTo(qx, qy, nx, ny);
+          pcx = qx;
+          pcy = qy;
+          x = nx;
+          y = ny;
+          break;
+        }
+        case "A": {
+          const rx = n();
+          const ry = n();
+          const rot = n();
+          const fa = n();
+          const fs = n();
+          const nx = n() + (rel ? x : 0);
+          const ny = n() + (rel ? y : 0);
+          svgArc(ctx, rx, ry, rot, !!fa, !!fs, nx, ny, x, y);
+          x = nx;
+          y = ny;
+          break;
+        }
+      }
+    } while (i < a.length);
+  }
+}
+
+function drawVectorIcon(ctx, name, x, y, size, color) {
+  const d = TABLER_PATHS[name];
+  if (!d) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  traceSvgPath(ctx, d);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function tile(parent, w, h, draw) {
+  const cv = document.createElement("canvas");
+  const r = 3; // 3 倍超采样，看着更清楚
+  cv.width = w * r; cv.height = h * r;
+  cv.style.width = w + "px"; cv.style.height = h + "px";
+  parent.appendChild(cv);
+  const ctx = cv.getContext("2d");
+  ctx.scale(r, r);
+  draw(ctx);
+  return cv;
+}
+
+const GRID = [
+  { icon: "calendar-week", value: "5", unit: "天", label: "连续记录", tint: C.brandTint },
+  { icon: "flame", value: "632", unit: "kcal", label: "平均摄入", tint: C.amberTint },
+  { icon: "run", value: "6635", unit: "步", label: "平均步数", tint: C.blueTint },
+  { icon: "bolt", value: "2", unit: "次", label: "运动 · 60 分钟", tint: C.surface2 },
+];
+const BLOCKS = [
+  { icon: "trophy", title: "本周做得最好", color: C.brand, tint: C.brandTint },
+  { icon: "alert-triangle", title: "可以改进", color: C.amber, tint: C.amberTint },
+  { icon: "target", title: "下周目标", color: C.blue, tint: C.blueTint },
+];
+
+const grid = document.getElementById("grid");
+GRID.forEach((g) => {
+  const d = document.createElement("div");
+  d.className = "cell";
+  d.innerHTML = `<span class="t"></span><div><div><span class="num">${g.value}</span><span class="unit">${g.unit}</span></div><div class="lbl">${g.label}</div></div>`;
+  grid.appendChild(d);
+  const cv = tile(d.querySelector(".t"), 30, 30, (ctx) => {
+    ctx.fillStyle = g.tint;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(0, 0, 30, 30, 8) : ctx.rect(0, 0, 30, 30);
+    ctx.fill();
+    drawVectorIcon(ctx, g.icon, 6, 6, 18, V_ICON_COLORS[g.icon]);
+  });
+  cv.style.borderRadius = "8px";
+  cv.style.flex = "none";
+});
+
+const blocks = document.getElementById("blocks");
+BLOCKS.forEach((b) => {
+  const d = document.createElement("div");
+  d.className = "block";
+  d.style.background = b.tint;
+  d.innerHTML = `<span class="bi"></span><span class="btitle" style="color:${b.color}">${b.title}</span>`;
+  blocks.appendChild(d);
+  const cv = tile(d.querySelector(".bi"), 22, 22, (ctx) => {
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.arc(11, 11, 11, 0, Math.PI * 2); ctx.fill();
+    drawVectorIcon(ctx, b.icon, 4, 4, 14, C.white);
+  });
+  cv.style.borderRadius = "50%";
+  cv.style.flex = "none";
+});
+
+// 放大对照：全部 8 枚图标 72px
+const big = document.getElementById("big");
+["calendar-week", "flame", "run", "bolt", "trophy", "alert-triangle", "target", "arrow-right"].forEach((n) => {
+  const cv = tile(big, 72, 72, (ctx) => {
+    drawVectorIcon(ctx, n, 12, 12, 48, C.brand);
+  });
+  cv.style.marginRight = "12px";
+});
+</script>
+</body>
+</html>

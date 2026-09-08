@@ -25,6 +25,15 @@
       }
     },
     {
+      "path": "pages/trend/detail",
+      "style": {
+        "navigationStyle": "custom",
+        "pageOrientation": "landscape",
+        "disableScroll": true,
+        "backgroundColor": "#F6F8F7"
+      }
+    },
+    {
       "path": "pages/profile/profile",
       "style": {
         "navigationBarTitleText": "我的",

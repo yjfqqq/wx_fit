@@ -19,6 +19,15 @@ class WeeklyMetrics(BaseModel):
     budget_kcal: int | None = None
     budget_hit_days: int = 0
     over_budget_days: int = 0
+    # 体型：最近一次值 + 本周变化 + 分级徽章（tone ∈ good/warn/bad 供前端上色）
+    body_fat: float | None = None
+    body_fat_change: float | None = None
+    body_fat_level: str = ""
+    body_fat_tone: str = ""
+    waist_cm: float | None = None
+    waist_change: float | None = None
+    waist_level: str = ""
+    waist_tone: str = ""
 
 
 class WeeklyReportOut(BaseModel):

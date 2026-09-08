@@ -44,6 +44,7 @@ PAGE_ICONS = {
     "check": ("check", ("brand", "brand_dark", "white")),
     "chevron-left": ("chevron-left", ("default", "default_dark")),
     "chevron-right": ("chevron-right", ("default", "default_dark")),
+    "chevron-down": ("chevron-down", ("default", "default_dark")),
     "database-export": ("database-export", ("blue", "blue_dark")),
     "flame": ("flame", ("amber", "amber_dark", "white")),
     "gender-female": ("gender-female", ("default", "default_dark", "brand", "brand_dark")),
@@ -63,6 +64,23 @@ PAGE_ICONS = {
     "meal-sun": ("sun", ("brand", "brand_dark")),
     "meal-moon": ("moon", ("blue", "blue_dark")),
     "meal-cookie": ("cookie", ("default", "default_dark")),
+    # ---------- 减肥日历 ----------
+    # calendar 月历 / scale 体重 / tools-kitchen-2 饮食 / shoe 步数 / run 运动
+    "calendar": ("calendar", ("default", "default_dark", "brand", "brand_dark")),
+    "scale": ("scale", ("default", "default_dark", "brand", "brand_dark")),
+    "shoe": ("shoe", ("default", "default_dark", "brand", "brand_dark")),
+    "tools-kitchen-2": (
+        "tools-kitchen-2",
+        ("amber", "amber_dark", "default", "default_dark"),
+    ),
+    "run": ("run", ("blue", "blue_dark", "white", "brand", "brand_dark")),
+    "flame": ("flame", ("amber", "amber_dark", "white", "brand", "brand_dark")),
+    "plus": ("plus", ("white", "default", "default_dark")),
+    "edit": ("edit", ("default", "default_dark", "brand", "brand_dark")),
+    "alert-circle": (
+        "alert-circle",
+        ("amber", "amber_dark", "default", "default_dark"),
+    ),
 }
 
 COLORS = {

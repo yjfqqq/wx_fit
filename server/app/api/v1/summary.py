@@ -1,44 +1,25 @@
-"""首页与月历所需的每日汇总"""
+"""首页每日汇总 + 减肥日历（月历 / 每日详情）"""
 
-from datetime import date, timedelta
+from datetime import date
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models.record import DailySummary, MealRecord
-from app.models.user import Goal, User, UserProfile
-from app.schemas.record import CalendarDay, SummaryOut
-from app.services.calc import calc_age, calc_bmr, calc_daily_budget, calc_tdee
+from app.models.record import DailySummary, MealRecord, WeightRecord
+from app.models.user import User
+from app.schemas.record import CalendarOut, DayDetailOut, SummaryOut
+from app.services.budget import BudgetCalculator
+from app.services.calendar_service import build_calendar, build_day_detail, today_cn
 from app.services.summary import recalc_daily_summary
 
 router = APIRouter(prefix="/summary", tags=["汇总"])
 
 
-def _daily_budget(db: Session, user_id: int, weight_kg: float | None) -> float | None:
-    """按当前体重实时算预算，不落库，资料一改立刻生效"""
-    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
-    goal = db.scalar(select(Goal).where(Goal.user_id == user_id))
-    if profile is None or profile.height_cm is None or weight_kg is None:
-        return None
-    age = calc_age(profile.birthday)
-    if age is None:
-        return None
-    bmr = calc_bmr(profile.gender, weight_kg, float(profile.height_cm), age)
-    tdee = calc_tdee(bmr, profile.activity_level)
-    deficit = goal.daily_deficit if goal else 500
-    return calc_daily_budget(tdee, deficit, profile.gender, bmr)
-
-
 def _latest_weight(db: Session, user_id: int, before: date | None = None) -> float | None:
-    from app.models.record import WeightRecord
-
-    stmt = (
-        select(WeightRecord.weight_kg)
-        .where(WeightRecord.user_id == user_id)
-    )
+    stmt = select(WeightRecord.weight_kg).where(WeightRecord.user_id == user_id)
     if before:
         stmt = stmt.where(WeightRecord.record_date <= before)
     row = db.scalar(
@@ -53,7 +34,7 @@ def daily_summary(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    day = date_ or date.today()
+    day = date_ or today_cn()
     summary = db.scalar(
         select(DailySummary).where(
             DailySummary.user_id == user.id, DailySummary.summary_date == day
@@ -65,7 +46,8 @@ def daily_summary(
         db.commit()
 
     weight = summary.weight_kg or _latest_weight(db, user.id, day)
-    budget = _daily_budget(db, user.id, weight)
+    # 预算算法与减肥日历共用 services.budget，避免首页一套、日历一套
+    budget = BudgetCalculator.load(db, user.id).budget_at(weight)
 
     unknown_count = (
         db.scalar(
@@ -99,41 +81,39 @@ def daily_summary(
     )
 
 
-@router.get("/calendar", response_model=list[CalendarDay], summary="月历打卡情况")
+@router.get("/calendar", response_model=CalendarOut, summary="减肥日历 · 整月数据")
 def calendar(
-    month: str = Query(default="", description="YYYY-MM，留空则取当月"),
+    year: int = Query(default=None, ge=1970, le=2999),
+    month: int = Query(default=None, ge=1, le=12),
+    steps_authorized: bool | None = Query(
+        default=None, description="是否已授权微信运动；不传则按历史步数数据推断"
+    ),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if month:
-        year, mon = (int(x) for x in month.split("-"))
-    else:
-        today = date.today()
-        year, mon = today.year, today.month
+    """月历打卡 + 月度统计。
 
-    start = date(year, mon, 1)
-    end = date(year + (mon == 12), (mon % 12) + 1, 1)
+    评分在查询时实时算（calendar_service → daily_score），不落库，
+    补记历史数据后立刻反映到日历上，不存在分数与明细不同步的问题。
+    """
+    if year is None or month is None:
+        today = today_cn()
+        year, month = today.year, today.month
+    try:
+        data = build_calendar(db, user.id, year, month, steps_authorized)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="月份参数不合法")
+    return CalendarOut(**data)
 
-    rows = db.scalars(
-        select(DailySummary).where(
-            DailySummary.user_id == user.id,
-            DailySummary.summary_date >= start,
-            DailySummary.summary_date < end,
-        )
-    ).all()
-    by_date = {r.summary_date: r for r in rows}
 
-    out = []
-    cur = start
-    while cur < end:
-        s = by_date.get(cur)
-        out.append(
-            CalendarDay(
-                date=cur,
-                has_weight=bool(s and s.weight_kg is not None),
-                has_meal=bool(s and s.meal_count > 0),
-                has_exercise=bool(s and s.exercise_count > 0),
-            )
-        )
-        cur += timedelta(days=1)
-    return out
+@router.get("/day", response_model=DayDetailOut, summary="减肥日历 · 每日详情")
+def day_detail(
+    date_: date = Query(alias="date"),
+    steps_authorized: bool | None = Query(
+        default=None, description="是否已授权微信运动；不传则按历史步数数据推断"
+    ),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """每日详情：体重 / 饮食 / 步数 / 运动 / 完成度，并给出补记所需的状态"""
+    return DayDetailOut(**build_day_detail(db, user.id, date_, steps_authorized))

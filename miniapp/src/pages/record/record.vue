@@ -89,6 +89,7 @@
             <text class="rm-num">{{ w.weight_kg }}</text>
             <text class="rm-unit"> kg</text>
             <text class="chip blue" v-if="w.body_fat">体脂 {{ w.body_fat }}%</text>
+            <text class="chip green" v-if="w.waist_cm">腰围 {{ w.waist_cm }}cm</text>
           </view>
           <text class="del" @click="delWeight(w.id)">删除</text>
         </view>
@@ -378,6 +379,7 @@ import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays } from "@/utils/date";
 import { applyTheme } from "@/utils/theme";
+import { consumeIntent } from "@/utils/record-intent";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
@@ -732,12 +734,19 @@ async function loadDay() {
 
 onShow(() => {
   applyTheme();
-  const tab = uni.getStorageSync("record_tab");
-  if (tab !== "") {
-    current.value = Number(tab);
-    uni.removeStorageSync("record_tab");
+  // 补记：从减肥日历带着「日期 + 记录类型」进来时，日期必须停在目标日，不能是今天
+  const intent = consumeIntent();
+  if (intent) {
+    if (intent.date) curDate.value = intent.date;
+    if (intent.tab != null) current.value = Number(intent.tab);
+  } else {
+    const tab = uni.getStorageSync("record_tab");
+    if (tab !== "") {
+      current.value = Number(tab);
+      uni.removeStorageSync("record_tab");
+    }
+    curDate.value = today();
   }
-  curDate.value = today();
   loadDay();
   loadQuick();
 });
@@ -1005,6 +1014,10 @@ button.btn {
   &.blue {
     color: var(--blue);
     background: var(--blue-tint);
+  }
+  &.green {
+    color: var(--brand);
+    background: var(--brand-tint);
   }
 }
 /* 删除：32px 图标块 + 隐形热区，避免与数值挤在一行误触 */

@@ -19,8 +19,15 @@ from sqlalchemy.orm import Session
 
 from app.models.record import DailySummary, ExerciseRecord, StepRecord
 from app.models.user import Goal, UserProfile
-from app.services.calc import calc_age, calc_bmr, calc_daily_budget, calc_tdee
-from app.services.summary import get_weight_series
+from app.services.calc import (
+    calc_age,
+    calc_body_fat_level,
+    calc_bmr,
+    calc_daily_budget,
+    calc_tdee,
+    calc_waist_level,
+)
+from app.services.summary import get_body_series, get_weight_series
 
 # ------------------------------------------------------------------ 目标基线
 STEP_GOAL = 8000          # 每日步数目标
@@ -125,6 +132,34 @@ def build_weekly_report(
     if start_weight is not None and end_weight is not None:
         change = round(end_weight - start_weight, 1)
 
+    # ---------------------------------------------------------- 体型（体脂 / 腰围）
+    gender = profile.gender if profile else 0
+    body_week = get_body_series(db, user_id, start, end)
+    # 周内没量时往前找 28 天，让最近值和级别徽章仍有据可依（与体重「周初兜底」同理）
+    body_before = get_body_series(
+        db, user_id, start - timedelta(days=28), start - timedelta(days=1)
+    )
+
+    def _body_latest_change(key: str) -> tuple[float | None, float | None]:
+        """最近一次取值 + 本周变化。
+
+        周内 ≥2 次：变化 = 末次 - 首次；只 1 次：拿上周最近一次兜底；
+        周内完全没量：展示 28 天内最近一次（徽章仍可显示），但变化记 None。
+        """
+        wk = [float(r[key]) for r in body_week if r[key] is not None]
+        prev = [float(r[key]) for r in body_before if r[key] is not None]
+        latest = wk[-1] if wk else (prev[-1] if prev else None)
+        if latest is None:
+            return None, None
+        base = wk[0] if len(wk) >= 2 else (prev[-1] if prev else None)
+        change = round(latest - base, 1) if (wk and base is not None) else None
+        return round(latest, 1), change
+
+    body_fat, body_fat_change = _body_latest_change("body_fat")
+    waist_cm, waist_change = _body_latest_change("waist_cm")
+    body_fat_level, body_fat_tone = calc_body_fat_level(body_fat, gender)
+    waist_level, waist_tone = calc_waist_level(waist_cm, gender)
+
     # ---------------------------------------------------------- 打卡 / 连续
     active = [
         s
@@ -203,6 +238,14 @@ def build_weekly_report(
         "budget_kcal": round(budget) if budget else None,
         "budget_hit_days": hit_days,
         "over_budget_days": over_days,
+        "body_fat": body_fat,
+        "body_fat_change": body_fat_change,
+        "body_fat_level": body_fat_level,
+        "body_fat_tone": body_fat_tone,
+        "waist_cm": waist_cm,
+        "waist_change": waist_change,
+        "waist_level": waist_level,
+        "waist_tone": waist_tone,
     }
 
     highlights = _highlights(metrics)
@@ -238,6 +281,14 @@ def _highlights(m: dict) -> list[str]:
     if m["streak_days"] >= 5:
         out.append(f"连续记录 {m['streak_days']} 天，节奏很稳")
 
+    bfc = m.get("body_fat_change")
+    if bfc is not None and bfc <= -0.5:
+        out.append(f"体脂率降了 {abs(bfc)}%，掉的是实打实的脂肪")
+
+    wc = m.get("waist_change")
+    if wc is not None and wc <= -1.0:
+        out.append(f"腰围小了 {abs(wc)} cm，内脏脂肪在退")
+
     if m["exercise_count"] >= EXERCISE_GOAL:
         out.append(f"运动 {m['exercise_count']} 次，达到每周目标")
 
@@ -268,6 +319,15 @@ def _improvements(m: dict) -> list[str]:
 
     if m["over_budget_days"] >= 2:
         out.append(f"{m['over_budget_days']} 天超出热量预算，晚餐可以再收一点")
+
+    if m.get("waist_cm") is not None and m.get("waist_tone") in ("warn", "bad"):
+        out.append(
+            f"腰围 {m['waist_cm']}cm 属于{m['waist_level']}，"
+            "每天快走 20 分钟比只盯体重更管用"
+        )
+
+    if m.get("body_fat") is not None and m.get("body_fat_tone") == "bad":
+        out.append(f"体脂率 {m['body_fat']}% 到了肥胖区间，力量练习和蛋白质别落下")
 
     if m["exercise_count"] < EXERCISE_GOAL:
         out.append(

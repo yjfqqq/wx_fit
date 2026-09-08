@@ -49,8 +49,22 @@ export const foodApi = {
 
 export const statsApi = {
   summary: (date) => http.get("/summary", { date }),
-  calendar: (month) => http.get("/summary/calendar", { month }),
+  // 减肥日历：year + month + 是否已授权微信步数（未授权时后端重新分配权重）
+  calendar: (year, month, stepsAuthorized) =>
+    http.get("/summary/calendar", {
+      year,
+      month,
+      steps_authorized: stepsAuthorized == null ? "" : stepsAuthorized ? "true" : "false",
+    }),
+  // 减肥日历：某一天详情（底部弹层）
+  day: (date, stepsAuthorized) =>
+    http.get("/summary/day", {
+      date,
+      steps_authorized: stepsAuthorized == null ? "" : stepsAuthorized ? "true" : "false",
+    }),
   weight: (days) => http.get("/stats/weight", { days }),
+  // 体型四维趋势：体重 / BMI / 体脂率 / 腰围
+  body: (days) => http.get("/stats/body", { days }),
   calories: (days) => http.get("/stats/calories", { days }),
   overview: () => http.get("/stats/overview"),
   plan: () => http.get("/stats/plan"),

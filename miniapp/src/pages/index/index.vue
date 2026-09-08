@@ -77,7 +77,7 @@
           <text class="head-dot c-green" />
           <text class="card-title">体重</text>
         </view>
-        <text class="pill g" v-if="bmi">BMI {{ bmi }} · {{ bmiLevel }}</text>
+        <text class="pill" :class="bmiPillClass" v-if="bmi">BMI {{ bmi }} · {{ bmiLevel }}</text>
       </view>
 
       <view class="w-line">
@@ -90,6 +90,11 @@
           :class="{ good: gap != null && gap <= 0 }"
           v-if="targetWeight && gap != null"
         >{{ gap > 0 ? "距目标 " + gap.toFixed(1) + " kg" : "已达成" }}</text>
+      </view>
+
+      <!-- 体型胶囊：最近体脂/腰围（记体重时选填的字段），没有就整行不占位 -->
+      <view class="body-pills" v-if="bodyPills.length">
+        <text class="pill" :class="p.cls" v-for="p in bodyPills" :key="p.text">{{ p.text }}</text>
       </view>
 
       <view class="progress" v-if="progress !== null">
@@ -254,6 +259,26 @@ const bmiPillClass = computed(() => {
   return "g";
 });
 
+// 体型胶囊：体脂/腰围最近值 + 分级（/stats/plan 顺带返回，90 天内最近一次）
+const toneCls = (t) => (t === "bad" ? "r" : t === "warn" ? "a" : "g");
+const bodyPills = computed(() => {
+  const p = plan.value;
+  const out = [];
+  if (p?.body_fat != null) {
+    out.push({
+      text: `体脂 ${Number(p.body_fat).toFixed(1)}% · ${p.body_fat_level}`,
+      cls: toneCls(p.body_fat_tone),
+    });
+  }
+  if (p?.waist_cm != null) {
+    out.push({
+      text: `腰围 ${Number(p.waist_cm).toFixed(1)}cm · ${p.waist_level}`,
+      cls: toneCls(p.waist_tone),
+    });
+  }
+  return out;
+});
+
 const intake = computed(() => Math.round(summary.value?.intake_kcal ?? 0));
 const burn = computed(() => Math.round(summary.value?.burn_kcal ?? 0));
 const protein = computed(() => Math.round(summary.value?.protein ?? 0));
@@ -331,10 +356,10 @@ async function load() {
     plan.value = p;
     overview.value = o;
 
-    // 近 7 天打卡情况
-    const cal = await statsApi.calendar(d.slice(0, 7));
+    // 近 7 天打卡情况（月历接口返回 { year, month, summary, days }）
+    const cal = await statsApi.calendar(Number(d.slice(0, 4)), Number(d.slice(5, 7)));
     const map = {};
-    (cal || []).forEach((i) => (map[i.date] = i));
+    ((cal && cal.days) || []).forEach((i) => (map[i.date] = i));
     const list = [];
     for (let i = 6; i >= 0; i--) {
       const date = addDays(d, -i);
@@ -342,7 +367,7 @@ async function load() {
       list.push({
         date,
         label: weekdayCN(date),
-        active: !!(item && (item.has_meal || item.has_weight || item.has_exercise)),
+        active: !!(item && (item.has_meal || item.weight_recorded || item.exercise)),
       });
     }
     week.value = list;
@@ -519,6 +544,12 @@ function onStepsTap() {
   &.a { color: var(--amber);  background: var(--amber-tint); }
   &.r { color: var(--red);    background: var(--red-tint); }
   &.b { color: var(--blue);   background: var(--blue-tint); }
+}
+.body-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
 }
 .num { font-variant-numeric: tabular-nums; }
 

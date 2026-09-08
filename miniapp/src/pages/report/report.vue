@@ -21,12 +21,12 @@
       </view>
     </view>
 
-    <!-- ============ 体重 ============ -->
+    <!-- ============ 体重 & 体型 ============ -->
     <view class="card">
       <view class="card-head">
         <view class="head-l">
           <text class="head-dot c-green" />
-          <text class="card-title">本周体重</text>
+          <text class="card-title">{{ hasBody ? "体重 & 体型" : "本周体重" }}</text>
         </view>
         <text class="pill" :class="deltaClass" v-if="deltaText">{{ deltaText }}</text>
       </view>
@@ -38,6 +38,20 @@
         <text class="w-unit">kg</text>
       </view>
       <view class="w-note" v-if="!hasWeight">这一周还没有记录体重</view>
+
+      <view class="body-row" v-if="bodyItems.length">
+        <view class="body-item" v-for="b in bodyItems" :key="b.label">
+          <view class="body-hd">
+            <text class="body-l">{{ b.label }}</text>
+            <text class="lvl" :class="b.tone" v-if="b.level">{{ b.level }}</text>
+          </view>
+          <view class="body-line">
+            <text class="body-num num">{{ b.value }}</text>
+            <text class="body-unit">{{ b.unit }}</text>
+            <text class="body-chg" :class="b.cls" v-if="b.chg">{{ b.chg }}</text>
+          </view>
+        </view>
+      </view>
     </view>
 
     <!-- ============ 本周数据 ============ -->
@@ -171,6 +185,44 @@ const weekLabel = computed(() =>
   offset.value === 0 ? "本周" : `${offset.value} 周前`
 );
 
+// 体型行：体脂 / 腰围，后端有才显示（值来自体重记录的附加字段）
+function chgText(c, unit) {
+  if (c == null || Math.abs(c) < 0.05) return "";
+  return `${c < 0 ? "↓" : "↑"} ${Math.abs(c).toFixed(1)}${unit}`;
+}
+function chgClass(c) {
+  if (c == null || Math.abs(c) < 0.05) return "";
+  return c < 0 ? "g" : "r";
+}
+const bodyItems = computed(() => {
+  const x = m.value;
+  const out = [];
+  if (x.body_fat != null) {
+    out.push({
+      label: "体脂率",
+      value: Number(x.body_fat).toFixed(1),
+      unit: "%",
+      level: x.body_fat_level || "",
+      tone: x.body_fat_tone || "",
+      chg: chgText(x.body_fat_change, "%"),
+      cls: chgClass(x.body_fat_change),
+    });
+  }
+  if (x.waist_cm != null) {
+    out.push({
+      label: "腰围",
+      value: Number(x.waist_cm).toFixed(1),
+      unit: "cm",
+      level: x.waist_level || "",
+      tone: x.waist_tone || "",
+      chg: chgText(x.waist_change, "cm"),
+      cls: chgClass(x.waist_change),
+    });
+  }
+  return out;
+});
+const hasBody = computed(() => bodyItems.value.length > 0);
+
 async function load() {
   cardPath.value = ""; // 数据换了，缓存的图要重画
   try {
@@ -235,18 +287,39 @@ function loadAvatarImage(canvas) {
   });
 }
 
+/**
+ * canvas 加载包内静态图片，双通道兜底：
+ * 1) createImage 直接吃包内绝对路径（微信 canvas 2d 支持，最快）
+ * 2) uni.getImageInfo 换临时路径再喂给 canvas（部分机型/平台上面的不行）
+ * 全失败返回 null，由 drawCard 侧的矢量图标兜底。
+ */
 function loadCanvasImage(canvas, src) {
   return new Promise((resolve) => {
-    uni.getImageInfo({
-      src,
-      success: ({ path }) => {
-        const img = canvas.createImage();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = path;
-      },
-      fail: () => resolve(null),
-    });
+    const finish = (img) => resolve(img && img.width ? img : null);
+    const viaGetImageInfo = () => {
+      uni.getImageInfo({
+        src,
+        success: ({ path }) => {
+          try {
+            const img = canvas.createImage();
+            img.onload = () => finish(img);
+            img.onerror = () => resolve(null);
+            img.src = path;
+          } catch {
+            resolve(null);
+          }
+        },
+        fail: () => resolve(null),
+      });
+    };
+    try {
+      const img = canvas.createImage();
+      img.onload = () => finish(img);
+      img.onerror = viaGetImageInfo;
+      img.src = src;
+    } catch {
+      viaGetImageInfo();
+    }
   });
 }
 
@@ -489,6 +562,70 @@ onShareAppMessage(() => ({
   margin-top: 16rpx;
   font-size: 24rpx;
   color: var(--ink-3);
+}
+
+/* ---------- 体型行（体脂 / 腰围） ---------- */
+.body-row {
+  display: flex;
+  gap: 40rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid var(--line);
+}
+.body-item {
+  flex: 1;
+}
+.body-hd {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.body-l {
+  font-size: 23rpx;
+  color: var(--ink-3);
+}
+.lvl {
+  font-size: 19rpx;
+  font-weight: 700;
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+}
+.lvl.good {
+  color: var(--brand);
+  background: var(--brand-tint);
+}
+.lvl.warn {
+  color: var(--amber, #8a5a00);
+  background: var(--amber-tint, #fff4dc);
+}
+.lvl.bad {
+  color: var(--red);
+  background: var(--red-tint);
+}
+.body-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+  margin-top: 6rpx;
+}
+.body-num {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+.body-unit {
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+.body-chg {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+.body-chg.g {
+  color: var(--brand);
+}
+.body-chg.r {
+  color: var(--red);
 }
 
 /* ---------- 数据网格 ---------- */

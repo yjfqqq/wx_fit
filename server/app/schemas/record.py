@@ -120,11 +120,113 @@ class SummaryOut(BaseModel):
     unknown_calorie_count: int
 
 
-class CalendarDay(BaseModel):
+class CalendarDayOut(BaseModel):
+    """减肥日历 · 单日。
+
+    score/level 只由当天行为完成度决定，与体重涨跌无关。
+    is_future 的日期不参与评分，前端也不渲染失败态。
+    """
+
     date: date
-    has_weight: bool
-    has_meal: bool
-    has_exercise: bool
+    score: int = 0
+    level: str = "empty"  # excellent / good / normal / empty
+
+    weight: float | None = None
+    weight_recorded: bool = False
+    has_meal: bool = False          # 当天有没有任何一条饮食记录
+    food_recorded: bool = False     # 早/午/晚中是否至少记了 2 个主餐
+    calorie_target_met: bool = False
+    calorie_target: float | None = None
+    intake_kcal: float = 0
+
+    steps_available: bool = False   # 未授权微信步数时为 False，第三个状态点不显示
+    steps_target_met: bool = False
+    steps: int | None = None
+
+    exercise: bool = False          # 运动不参与评分，只作为状态展示
+
+    is_future: bool = False
+    is_today: bool = False
+
+
+class CalendarSummaryOut(BaseModel):
+    """减肥日历 · 月度统计。没有数据的项返回 None，前端直接隐藏"""
+
+    record_days: int = 0
+    excellent_days: int = 0
+    calorie_target_days: int = 0
+    exercise_days: int = 0
+    avg_steps: int | None = None
+    weight_change: float | None = None
+    waist_change: float | None = None
+    streak_days: int = 0
+    max_streak_days: int = 0
+    steps_available: bool = False
+    step_goal: int = 8000
+
+
+class CalendarOut(BaseModel):
+    year: int
+    month: int
+    summary: CalendarSummaryOut
+    days: list[CalendarDayOut]
+
+
+class DayWeightOut(BaseModel):
+    value: float | None = None
+    change: float | None = None
+    waist: float | None = None
+
+
+class DayCalorieOut(BaseModel):
+    intake: float = 0
+    target: float | None = None
+
+
+class DayNutritionOut(BaseModel):
+    protein: float = 0
+    fat: float = 0
+    carbs: float = 0
+
+
+class DayStepsOut(BaseModel):
+    available: bool = False
+    value: int | None = None
+    target: int = 8000
+
+
+class DayExerciseItemOut(BaseModel):
+    name: str = ""
+    minutes: int = 0
+
+
+class DayExerciseOut(BaseModel):
+    has_exercise: bool = False
+    minutes: int = 0
+    calories: float = 0
+    items: list[DayExerciseItemOut] = []
+
+
+class DayStatusOut(BaseModel):
+    weight_recorded: bool = False
+    food_recorded: bool = False
+    calorie_target_met: bool = False
+    steps_target_met: bool = False
+
+
+class DayDetailOut(BaseModel):
+    """减肥日历 · 每日详情（底部弹层）"""
+
+    date: date
+    score: int = 0
+    level: str = "empty"
+    is_future: bool = False
+    weight: DayWeightOut
+    calorie: DayCalorieOut
+    nutrition: DayNutritionOut
+    steps: DayStepsOut
+    exercise: DayExerciseOut
+    status: DayStatusOut
 
 
 class WeightPoint(BaseModel):
@@ -137,6 +239,36 @@ class WeightStatsOut(BaseModel):
     points: list[WeightPoint]
     total_change: float | None
     weekly_rate: float | None
+
+
+class BodyPoint(BaseModel):
+    """体型趋势单个点：value 为所选指标值，avg7 为 7 日移动平均"""
+
+    date: date
+    value: float
+    avg7: float | None
+
+
+class BodyMetricOut(BaseModel):
+    """一条体型指标（体重 / BMI / 体脂率 / 腰围）"""
+
+    key: str  # weight / bmi / body_fat / waist
+    label: str
+    unit: str
+    decimals: int  # 前端展示保留几位
+    points: list[BodyPoint]
+    latest: float | None
+    change: float | None  # 区间变化（末值 - 首值）
+    level: str  # BMI 分级 / 体脂分级 / 腰围分级，体重为空串
+    tone: str  # good / warn / bad，前端上色用
+    has_data: bool
+
+
+class BodyStatsOut(BaseModel):
+    days: int
+    height_cm: float | None
+    gender: int
+    metrics: list[BodyMetricOut]
 
 
 class CaloriePoint(BaseModel):

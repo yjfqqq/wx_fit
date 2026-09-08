@@ -16,8 +16,17 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.record import DailySummary, ExerciseRecord, StepRecord
 from app.models.user import Goal, UserProfile
-from app.services.calc import calc_age, calc_bmi, calc_bmr, calc_daily_budget, calc_tdee, weekly_change_rate
-from app.services.summary import get_weight_series
+from app.services.calc import (
+    calc_age,
+    calc_bmi,
+    calc_bmr,
+    calc_body_fat_level,
+    calc_daily_budget,
+    calc_tdee,
+    calc_waist_level,
+    weekly_change_rate,
+)
+from app.services.summary import get_body_series, get_weight_series
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +42,7 @@ def gather_stats(db: Session, user_id: int, days: int) -> dict:
     start = end - timedelta(days=days - 1)
 
     pairs = get_weight_series(db, user_id, start, end)
+    body = get_body_series(db, user_id, start, end)
     summaries = db.scalars(
         select(DailySummary).where(
             DailySummary.user_id == user_id,
@@ -45,6 +55,23 @@ def gather_stats(db: Session, user_id: int, days: int) -> dict:
 
     current = pairs[-1][1] if pairs else None
     rate = weekly_change_rate(pairs)
+
+    # 体型四维里的另外两维：体脂率 / 腰围（有记录的天才算，缺录不插值）
+    gender = profile.gender if profile else 0
+    bf_points = [(b["date"], b["body_fat"]) for b in body if b["body_fat"] is not None]
+    waist_points = [(b["date"], b["waist_cm"]) for b in body if b["waist_cm"] is not None]
+    body_fat = bf_points[-1][1] if bf_points else None
+    body_fat_change = (
+        round(bf_points[-1][1] - bf_points[0][1], 1) if len(bf_points) >= 2 else None
+    )
+    waist_cm = waist_points[-1][1] if waist_points else None
+    waist_change = (
+        round(waist_points[-1][1] - waist_points[0][1], 1)
+        if len(waist_points) >= 2
+        else None
+    )
+    body_fat_level, _ = calc_body_fat_level(body_fat, gender)
+    waist_level, _ = calc_waist_level(waist_cm, gender)
 
     active_days = sum(
         1 for s in summaries if (s.meal_count or s.exercise_count or s.weight_kg)
@@ -128,6 +155,14 @@ def gather_stats(db: Session, user_id: int, days: int) -> dict:
         "avg_steps": int(avg_steps),
         "bmi": bmi,
         "bmi_level": bmi_level,
+        "body_fat": body_fat,
+        "body_fat_change": body_fat_change,
+        "body_fat_level": body_fat_level,
+        "body_fat_days": len(bf_points),
+        "waist_cm": waist_cm,
+        "waist_change": waist_change,
+        "waist_level": waist_level,
+        "waist_days": len(waist_points),
         "age": age,
         "profile": profile,
         "goal": goal,
@@ -173,6 +208,15 @@ def rule_analysis(s: dict) -> dict:
         risks.append(
             f"当前 BMI {s['bmi']}，属于{s['bmi_level']}区间，建议把目标拆成小台阶"
         )
+    if s["waist_cm"] and s["waist_level"] in ("偏高", "超标"):
+        risks.append(
+            f"腰围 {s['waist_cm']:.0f}cm 已{s['waist_level']}，"
+            "内脏脂肪风险高，有氧和睡眠都得跟上"
+        )
+    if s["body_fat"] and s["body_fat_level"] == "肥胖":
+        risks.append(
+            f"体脂率 {s['body_fat']:.0f}% 偏高，光看体重会误判，建议控制在合理区间"
+        )
 
     tips: list[str] = []
     if goal and goal.target_weight and current:
@@ -189,6 +233,15 @@ def rule_analysis(s: dict) -> dict:
         tips.append("记录习惯已经养成了，接下来关注热量缺口是否稳定")
     if s["avg_steps"] and s["avg_steps"] < 6000:
         tips.append(f"日均步数 {s['avg_steps']} 步偏低，日常多走 2000 步比一次猛练更管用")
+    # 体重在降但体脂没跟着降 → 提醒保肌肉（两边都至少有两个点才有意义）
+    if (
+        rate is not None
+        and rate <= -0.2
+        and s["body_fat"] is not None
+        and s["body_fat_change"] is not None
+        and s["body_fat_change"] >= 0
+    ):
+        tips.append("体重在降但体脂没跟着降，蛋白质吃够、加点力量训练保住肌肉")
 
     return {
         "range_days": days,
@@ -204,6 +257,10 @@ def rule_analysis(s: dict) -> dict:
             "weekly_rate": rate,
             "current_weight": current,
             "daily_budget": budget,
+            "body_fat": s.get("body_fat"),
+            "body_fat_level": s.get("body_fat_level"),
+            "waist_cm": s.get("waist_cm"),
+            "waist_level": s.get("waist_level"),
         },
         "source": "本地规则分析",
         "ai_fallback": False,
@@ -220,6 +277,24 @@ def _build_prompt(s: dict) -> tuple[str, str]:
     weight_lines = "、".join(f"{d.strftime('%m-%d')} {w}kg" for d, w in pairs[-14:])
     if len(pairs) > 14:
         weight_lines = f"（共 {len(pairs)} 天，展示最近 14 天）" + weight_lines
+
+    def _dim(label, latest, change, level, n, unit):
+        if latest is None:
+            return f"{label}：未记录"
+        parts = [f"最近 {latest}{unit}"]
+        if change is not None:
+            parts.append(f"区间{'+' if change >= 0 else ''}{change}{unit}")
+        if level:
+            parts.append(level)
+        parts.append(f"{n} 天")
+        return f"{label}：{'，'.join(parts)}"
+
+    body_lines = "；".join(
+        [
+            _dim("体脂率", s["body_fat"], s["body_fat_change"], s["body_fat_level"], s["body_fat_days"], "%"),
+            _dim("腰围", s["waist_cm"], s["waist_change"], s["waist_level"], s["waist_days"], "cm"),
+        ]
+    )
 
     goal_lines = []
     if goal and goal.start_weight:
@@ -239,6 +314,7 @@ def _build_prompt(s: dict) -> tuple[str, str]:
 
     user_prompt = f"""以下是用户近 {days} 天的减重记录数据：
 - 体重记录：{weight_lines or "无"}
+- {body_lines}
 - 区间变化：{round(pairs[-1][1] - pairs[0][1], 2) if len(pairs) >= 2 else "无"}kg
 - 周均变化：{round(s["rate"], 2) if s["rate"] is not None else "无"}kg/周
 - 记录天数：{s["active_days"]}/{days} 天

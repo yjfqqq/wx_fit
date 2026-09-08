@@ -68,11 +68,9 @@ def get_summary(db: Session, user_id: int, day: date) -> DailySummary | None:
     )
 
 
-def get_weight_series(
-    db: Session, user_id: int, start: date, end: date
-) -> list[tuple[date, float]]:
-    """返回 (日期, 当日最后一条体重) 序列，按日期升序"""
-    rows = db.execute(
+def _latest_weight_ids(db: Session, user_id: int, start: date, end: date):
+    """每日最后一条体重记录的 id（同一天记多次取最后一次）"""
+    return db.execute(
         select(WeightRecord.record_date, func.max(WeightRecord.id))
         .where(
             WeightRecord.user_id == user_id,
@@ -82,9 +80,48 @@ def get_weight_series(
         .group_by(WeightRecord.record_date)
         .order_by(WeightRecord.record_date)
     ).all()
+
+
+def get_weight_series(
+    db: Session, user_id: int, start: date, end: date
+) -> list[tuple[date, float]]:
+    """返回 (日期, 当日最后一条体重) 序列，按日期升序"""
+    rows = _latest_weight_ids(db, user_id, start, end)
     out = []
     for record_date, max_id in rows:
         w = db.scalar(select(WeightRecord.weight_kg).where(WeightRecord.id == max_id))
         if w is not None:
             out.append((record_date, float(w)))
+    return out
+
+
+def get_body_series(
+    db: Session, user_id: int, start: date, end: date
+) -> list[dict]:
+    """体型四维序列：体重 / 体脂 / 腰围（BMI 由体重+身高现算）。
+
+    只保留当日最后一条记录；某一维当天没填就是 None，前端按点断线。
+    """
+    rows = _latest_weight_ids(db, user_id, start, end)
+    out = []
+    for record_date, max_id in rows:
+        # 取多列必须用 execute().first()：db.scalar() 只会吐第一列
+        row = db.execute(
+            select(
+                WeightRecord.weight_kg,
+                WeightRecord.body_fat,
+                WeightRecord.waist_cm,
+            ).where(WeightRecord.id == max_id)
+        ).first()
+        if not row or row[0] is None:
+            continue
+        weight, body_fat, waist = row
+        out.append(
+            {
+                "date": record_date,
+                "weight": float(weight),
+                "body_fat": float(body_fat) if body_fat is not None else None,
+                "waist_cm": float(waist) if waist is not None else None,
+            }
+        )
     return out
