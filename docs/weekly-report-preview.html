@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-page-node-id="JqWGpPyJm43bDcqTPcrC8B">
-<head data-page-node-id="zEluiD8TsresV5WRXTmIXd">
-<meta charset="UTF-8" data-page-node-id="rxD3yWpL1J5NDHhttxAwFM" />
-<meta name="viewport" content="width=device-width, initial-scale=1" data-page-node-id="oSumtBiQkeQsIRJvKfQH55" />
-<title>我的减肥周报 · 分享图预览</title>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>我的减肥周报 · 分享图预览 v2</title>
 <style>
   :root {
     --brand: #06794c;
@@ -12,7 +12,9 @@
     --ink: #0f2419;
     --ink-2: #3d5a4c;
     --ink-3: #5a7568;
+    --ink-4: #8aa49a;
     --bg: #f6f8f7;
+    --surface-2: #eef0ee;
     --card: #ffffff;
     --line: #e1e8e4;
     --red: #a8322a;
@@ -42,28 +44,45 @@
     overflow: hidden;
     box-shadow: 0 12px 32px rgba(15, 36, 25, 0.14);
   }
-  /* ---------- 头部 ---------- */
+
+  /* ---------- Hero ---------- */
   .hero {
-    height: 150px;
+    height: 192px;
     background: linear-gradient(135deg, #078157 0%, #04603b 100%);
     position: relative;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    right: -24px;
+    top: -66px;
+    width: 156px;
+    height: 156px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.10);
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    left: -34px;
+    top: 148px;
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.06);
   }
   .avatar {
     position: absolute;
     left: 50%;
-    top: 16px;
+    top: 20px;
     transform: translateX(-50%);
     width: 60px;
     height: 60px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.24);
-    border: 2px solid rgba(255, 255, 255, 0.7);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background: rgba(255,255,255,0.24);
+    border: 2px solid rgba(255,255,255,0.7);
     overflow: hidden;
   }
-  /* 无头像时的用户剪影占位（不显示名称） */
   .avatar::before {
     content: "";
     position: absolute;
@@ -73,7 +92,7 @@
     width: 15px;
     height: 15px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(255,255,255,0.85);
   }
   .avatar::after {
     content: "";
@@ -84,72 +103,69 @@
     width: 30px;
     height: 15px;
     border-radius: 15px 15px 0 0;
-    background: rgba(255, 255, 255, 0.85);
-  }
-  .hero::after {
-    content: "";
-    position: absolute;
-    right: -30px;
-    top: -72px;
-    width: 156px;
-    height: 156px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255,255,255,0.85);
   }
   .hero-title {
     position: absolute;
-    left: 0;
-    right: 0;
-    text-align: center;
-    top: 86px;
-    font-size: 22px;
+    left: 0; right: 0; text-align: center;
+    top: 96px;
+    font-size: 24px;
     font-weight: 700;
     color: #fff;
+    letter-spacing: 0.5px;
   }
   .hero-sub {
     position: absolute;
-    left: 0;
-    right: 0;
-    text-align: center;
-    top: 118px;
+    left: 0; right: 0; text-align: center;
+    top: 134px;
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.88);
+    color: rgba(255,255,255,0.85);
   }
 
   /* ---------- 主卡 ---------- */
   .main {
     width: 343px;
-    margin: -36px auto 0;
+    margin: -22px auto 0;
     background: var(--card);
     border-radius: 18px;
-    box-shadow: 0 8px 16px rgba(15, 36, 25, 0.12);
+    box-shadow: 0 8px 20px rgba(15,36,25,0.14);
     padding: 20px;
     position: relative;
   }
   .row { display: flex; align-items: center; justify-content: space-between; }
-  .label { font-size: 12px; color: var(--ink-3); }
+  .label { font-size: 13px; color: var(--ink-3); }
   .pill {
     font-size: 13px;
     font-weight: 700;
-    padding: 3px 11px;
+    padding: 4px 12px;
     border-radius: 12px;
   }
   .pill.down { color: var(--brand); background: var(--brand-tint); }
   .pill.up { color: var(--red); background: var(--red-tint); }
   .pill.flat { color: var(--ink-3); background: var(--bg); }
 
-  .w { display: flex; align-items: baseline; margin-top: 14px; }
-  .w .from { font-size: 19px; color: var(--ink-3); }
-  .w .arrow { font-size: 15px; color: var(--ink-3); margin: 0 8px; }
-  .w .big { font-size: 32px; font-weight: 700; color: var(--ink); }
-  .w .unit { font-size: 13px; color: var(--ink-3); margin-left: 6px; }
+  .w { display: flex; align-items: baseline; margin-top: 12px; }
+  .w .from { font-size: 18px; color: var(--ink-3); }
+  .w .arrow { width: 16px; height: 16px; margin: 0 8px; display: inline-flex; align-items: center; }
+  .w .arrow img { width: 16px; height: 16px; }
+  .w .big { font-size: 40px; font-weight: 700; color: var(--ink); letter-spacing: -1px; line-height: 1; }
+  .w .unit { font-size: 14px; color: var(--ink-3); margin-left: 6px; }
 
-  .divider { height: 1px; background: var(--line); margin: 22px 0 16px; }
+  .divider { height: 1px; background: var(--line); margin: 22px 0 18px; }
 
   .grid { display: grid; grid-template-columns: 1fr 1fr; row-gap: 14px; }
-  .cell .v { font-size: 17px; font-weight: 700; color: var(--ink); }
-  .cell .u { font-size: 11px; color: var(--ink-3); margin-left: 4px; font-weight: 400; }
-  .cell .l { font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+  .cell { display: flex; align-items: center; gap: 10px; }
+  .cell-icon {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .cell-icon img { width: 18px; height: 18px; }
+  .cell-text { display: flex; flex-direction: column; min-width: 0; }
+  .cell-v { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+  .cell-v .u { font-size: 10px; color: var(--ink-4); font-weight: 400; margin-left: 3px; }
+  .cell-l { font-size: 10px; color: var(--ink-3); margin-top: 3px; }
 
   /* ---------- 点评卡 ---------- */
   .advice {
@@ -157,41 +173,38 @@
     margin: 14px auto 0;
     background: var(--card);
     border-radius: 18px;
-    box-shadow: 0 6px 12px rgba(15, 36, 25, 0.08);
+    box-shadow: 0 6px 14px rgba(15,36,25,0.08);
     padding: 16px;
   }
   .block { border-radius: 12px; padding: 14px; margin-bottom: 10px; }
   .block:last-child { margin-bottom: 0; }
-  .block.good { background: var(--brand-tint); }
-  .block.warn { background: var(--amber-tint); }
-  .block.goal { background: var(--blue-tint); }
-  .bt { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-  .block.good .bt { color: var(--brand); }
-  .block.warn .bt { color: var(--amber); }
-  .block.goal .bt { color: var(--blue); }
-  .ico {
-    display: inline-flex;
-    width: 18px;
-    height: 18px;
+  .block-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .block-icon {
+    width: 22px; height: 22px;
     border-radius: 50%;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    margin-right: 6px;
-    vertical-align: -4px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
   }
-  .i-good { background: var(--brand); }
-  .i-warn { background: #b8791c; }
-  .i-goal { background: var(--blue); }
-  .bi { font-size: 13px; color: var(--ink-2); line-height: 19px; }
+  .block-icon img { width: 14px; height: 14px; }
+  .bt { font-size: 13px; font-weight: 700; }
+  .bi { font-size: 13px; color: var(--ink-2); line-height: 1.5; margin-top: 2px; }
+  .goal-item { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .goal-num {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .goal-txt { font-size: 13px; color: var(--ink-2); }
 
   .footer {
     text-align: center;
     font-size: 12px;
-    color: var(--ink-3);
-    padding: 26px 0 40px;
+    color: var(--ink-4);
+    padding: 24px 0 36px;
   }
 
   /* ---------- 说明栏 ---------- */
@@ -200,12 +213,9 @@
   .notes h2 { font-size: 15px; margin: 22px 0 8px; color: var(--ink); }
   .notes ul { margin: 0; padding-left: 18px; }
   .notes li { margin-bottom: 6px; }
-  .notes code {
-    background: #e6ebe8;
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-size: 13px;
-  }
+  .notes .chg { display: flex; gap: 8px; margin: 6px 0; }
+  .notes .chg s { background: #fdecea; padding: 1px 6px; border-radius: 4px; text-decoration: none; color: var(--ink-3); }
+  .notes .chg ins { background: #e7f5ed; padding: 1px 6px; border-radius: 4px; text-decoration: none; color: var(--brand); flex: 1; }
   .note-box {
     background: #fff;
     border: 1px solid var(--line);
@@ -216,85 +226,61 @@
   }
 </style>
 </head>
-<body data-page-node-id="QMTuZEMaAeFXGnmTBtxRoI">
-  <div class="stage" data-page-node-id="Qn4yySEGXK0GC90y4QaQwk">
-    <div class="hero" data-page-node-id="ilsFJSDxtjhytnL1Wp76rJ">
+<body>
+  <div class="stage">
+    <div class="hero">
       <div class="avatar"></div>
-      <div class="hero-title" data-page-node-id="EavBqgiJoKhB2smJLneeIS">我的减肥周报</div>
-      <div class="hero-sub" data-page-node-id="FXkqUZMJSMctgDUC26OwH6">8月31日 - 9月6日</div>
+      <div class="hero-title">我的减肥周报</div>
+      <div class="hero-sub">8月31日 - 9月6日</div>
     </div>
 
-    <div class="main" data-page-node-id="538i97RinlBzTlNnsDwh7Q">
-      <div class="row" data-page-node-id="0vG0zkDqxUEKKvacX82W2N">
-        <span class="label" data-page-node-id="QGXPJ3BiSORYoohkos0ZXs">本周体重</span>
-        <span class="pill down" data-page-node-id="UwIjaH1r6xfCux7YEsMLzl">↓ 0.7 kg</span>
+    <div class="main">
+      <div class="row">
+        <span class="label">本周体重</span>
+        <span class="pill down">↓ 0.7 kg</span>
       </div>
-      <div class="w" data-page-node-id="vN3EujlyMUYOgj6HW3NcDe">
-        <span class="from" data-page-node-id="OKsx39jhuZrS3h1DzQEPCF">72.6</span>
-        <span class="arrow" data-page-node-id="Tv2kVJ3C5DnqnLVJ1j898C">→</span>
-        <span class="big" data-page-node-id="CkKNAopHhMcqpMwrSgJ3QC">71.9</span>
-        <span class="unit" data-page-node-id="F8jDyErdYlpu5ba9pv0tIC">kg</span>
+      <div class="w">
+        <span class="from">72.6</span>
+        <span class="arrow"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAACXBIWXMAADsOAAA7DgHMtqGDAAAA/UlEQVR4nO3aMQrCMBiG4Uzq0bo2kKUZOiWbV7F3cRAvpVeoRBBE5Mu/1Kb4PpClS8sLTWn4nQMAAAAAAMCSQgg7n+PJp3h/rhxP5dqiN90Sn4bJ5zh/rEt37PZrP1sT+hxvXwIRyRCISOIVI9JL2WvKnkMkoXy1+hTPKlKf43Ucx4P7V4FIdUQyIJIBkQyIZEAkAyIZEMmASAZE2mKk8H7ip/+6W1u/OXTz9eOIdlcaprUPtOaWV3l2AuWVA3leMS2wSW9LaO0z3xLiCMQRiCMQRyCOQByBOAJxBOIIxBGIIzD+UsEAVQUjeBUMcVYwBlzBIDkAAAAAAIBb0gN0zuxXzTu5zQAAAABJRU5ErkJggg==" alt=""/></span>
+        <span class="big">71.9</span>
+        <span class="unit">kg</span>
       </div>
-      <div class="divider" data-page-node-id="7fLNB3xA9kziPctc3yqvAa"></div>
-      <div class="grid" data-page-node-id="zj0wLzT2xG2KVgteLYxGid">
-        <div class="cell" data-page-node-id="DFLnSUsdCUGGerLyNJyaaz"><div class="v" data-page-node-id="7MiyiJ56KLAGLoY0vXMSuq">6<span class="u" data-page-node-id="rAOpBeEGrhFVgSZ5QklZRQ">天</span></div><div class="l" data-page-node-id="w8auwX8u0IH32JLqH0TgBi">连续记录</div></div>
-        <div class="cell" data-page-node-id="RVAzjU1soYeTBcc3tBKTpM"><div class="v" data-page-node-id="ESFjfdBiNuWUctrXb4YnYc">1652<span class="u" data-page-node-id="xmrPTyn5e4l5kvRo1eQLMK">kcal</span></div><div class="l" data-page-node-id="OKcu1q6lLZ3W4uRehc12OB">平均摄入</div></div>
-        <div class="cell" data-page-node-id="HYrxP54MQ4HkfJyJNl6BAy"><div class="v" data-page-node-id="ho2uAKij1XlDOZYEhCZcVZ">8432<span class="u" data-page-node-id="mFjiqxeviE3QXfpUzTe3OW">步</span></div><div class="l" data-page-node-id="Bm8HzWk8W4IEgwAE8vpeTZ">平均步数</div></div>
-        <div class="cell" data-page-node-id="up3UA94WpyQaRW4xtxL1ec"><div class="v" data-page-node-id="xnvjoyn08EsoWLQ7E9BGK3">3<span class="u" data-page-node-id="pZ1mdAq4DORKbqPh7lquXe">次</span></div><div class="l" data-page-node-id="vt58p8qcKAHgqPc2Mdz4OW">运动 · 126 分钟</div></div>
-      </div>
-    </div>
-
-    <div class="advice" data-page-node-id="AvLGonjAPuvUZn68fnYz6w">
-      <div class="block good" data-page-node-id="fNS1Ls8c5aanmLtROBkOs3">
-        <div class="bt" data-page-node-id="OkuPxIlvGDitqYLqGbhh9k">🏆 本周做得最好</div>
-        <div class="bi" data-page-node-id="BmXnGiO0IA3ADRhNsDhuVZ">本周减了 0.7 kg，稳步往下走</div>
-        <div class="bi" data-page-node-id="G93TKER6hNXNb9CKoGILe1">热量预算达标 5 天</div>
-      </div>
-      <div class="block warn" data-page-node-id="HWBdFQw1hamCL7VXVzm4vV">
-        <div class="bt" data-page-node-id="DvCjVHpmrm4Q5QfgYHS7kp">⚠️ 可以改进</div>
-        <div class="bi" data-page-node-id="DNhQhjeAcJqxB224MtoiGB">蛋白质平均只有 68g，建议提到 86g</div>
-        <div class="bi" data-page-node-id="sVHhJ8MtxQkXZeygsCSHX6">日均步数 7227，离 8000 步还差 773 步</div>
-      </div>
-      <div class="block goal" data-page-node-id="tiXmmqYDZ5KuJ6b3lZgHAt">
-        <div class="bt" data-page-node-id="NtocL2RDOZovpqiSmKyBAG">💡 下周目标</div>
-        <div class="bi" data-page-node-id="Z8ED4L439EGopGAIPT8rlD">每天 8000 步</div>
-        <div class="bi" data-page-node-id="kwbuEMtpOM0L9KbTzwRQta">完成 3 次运动</div>
-        <div class="bi" data-page-node-id="k2VWte8fHuiS83mScwqQfC">体重目标 71.4 kg</div>
+      <div class="divider"></div>
+      <div class="grid">
+      <div class="cell"><div class="cell-icon" style="background:#def3e7"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAACXBIWXMAADsOAAA7DgHMtqGDAAAC0klEQVR4nO2bvW4TQRDHVwgQIM8e0FEiEXgKaJJXoKYguhkjJRFP4IICiYI0IGQ7OycKGr8DkLwEmJIiFSSCgMCd0dog/HHO5Xy7vl1pftJIljWanfl7dn232lVKEARBEIRJevcvaqbnYPDYmv1sv1OxxPeNZtzVTMNpw91Y4nsHmI5mC7DfxRLfO3ru1x1bLPG9o0Wg0xGBlFKJaW6AoY5m7IOhn4tEqcvGOWFfG+zaXNWqgNebtzXTQd0ClDfcB8Y1r+I09tJ7f587Aih4ma7CY1uDF3Fgj+7ELM6kSF46CRjf1V2cQztwKk5imhsBFOXUkixddyaQNtjNHwgHOku3kmzn6pT/gqSc5XOG+DYnMLQ9yjF3qlHHpUCfcpPK0q1lC6iUT4n4wLiT62/oo3L47nOS36bTnbNMActQJn7ypnktt4OYTlzlo8oWHNrLqu8fTJUdILTtjuAEUoFtmIUnUGCIQAWIQAWIQAWIQAWIQKEKpCM3EYhFoKF0EMsUG8oaxPUvyPIudgoiUAEiUBQC9Sb2aJi+AeMLlT24NOXTTi9oxmd29w8MfgdDL1Xv8eXSPq3WeWB8qg1+HfkwvbrRTq9Uyr8K+gwD5O3yAWN70mdU1Gwcg93SPgafzOeDHLRAkLNPrA3+Uq3Wuf9x8HDeh36X9QFDn3MEGtjOEoFUpAJpmWIki3SVDgqZIKZYyIhAUQjUruch0Fn+vgeAmh4CXeW/ir/5wzoeAl3lXwktAlUXCGSKkSzSVTooZIJYg0JGBKpbICh5iDMkdPfh9RUc4sR+7iCGtlXgrOYYsLHXnvLaFAdWJHvUVgXYOWNxFhwkn9kOrkQiVxGKAYNvFy128RnuO+uefySdzZua6Uv9xVWz0U6Cr4t1jdgv1DEdNZjuKp8A4xoYeh+dODbn7qNbalUkWbpu/wk04wdg/BFet9icRrm1nd4NEwRBEAQVC38AXZL9dEjeqBAAAAAASUVORK5CYII=" alt=""/></div><div class="cell-text"><div class="cell-v"><span class="num">6</span><span class="u">天</span></div><div class="cell-l">连续记录</div></div></div>
+      <div class="cell"><div class="cell-icon" style="background:#fff4dc"><img src="data:image/png;base64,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" alt=""/></div><div class="cell-text"><div class="cell-v"><span class="num">1652</span><span class="u">kcal</span></div><div class="cell-l">平均摄入</div></div></div>
+      <div class="cell"><div class="cell-icon" style="background:#e5f0fa"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAACXBIWXMAADsOAAA7DgHMtqGDAAAD7ElEQVR4nO2aS2sUQRDHWw8qivjCixdfwZ2q9QF6ES+ioIjizdyCAQWz1ZugKHqNfgElFyHJVm0UPOhRUUTEQxQEvSoq+AE8+MAHiiJGepLobjIzPbOuOjvdP5hL0svM/Kl/PbpHKY/H4/F4PG0AK7IbiEeA+BmQfATiT0j8ArXUylTbq1wF9WgXaLmHWiaSLiC5v7G/HiiXKJPsAC1vbOL8Fonflam2S7lAeWBsPRK/TitOo0hORBIS380qzu+LHyo1MUcVlYB4Z+viTF/1faqoIMnFSPto/hpU+cQmurJs3bHhJVjhKmr+Er1WRBUVJH4SGRUkJ2euBc0Uk4teqqICmt9GvXTXAK+cubZ0pLY4Jg99UUUFYkp7JoGIPyvnLKb51Ky1YR5yzGKYkKRNHsKjo8u3HK8vRS39TibpwJd5O0h8xzeKCWwiXtfqqFGq1Eqq0AwOzi3TKEBFziFF5xinhtVStbaqTHIQiM8CyY0sE3xDhRsvROSU2iJGGC3fgeS52UQLqrJHdTLYfW0ekJxH4vd/PoQ2Xbe6Bobmq04HSS60WZhiiQQt2sgZkbC1l/4AWl45IRJaE254SvEASYYC4sOgx8qm1APJ44yJ+/bq3voC1Wlg/Av1mH7HiDH7VxNzjHBO2A1jXibpN6W++pq4aDMiWCLyPmo+tO3Y8EJVVIECqh2IfHnNj8K2QfN1azQRfza9lrGt2TdSRRIIiM/EREfd/N/YyBZJM+z8CUmu5jKysBWBNI9FR1Dt9PSarCI1ihU2rt3X5qnOjSCJrGCgZX/julZFmrSgXFCdKdBEbAUzyXvmaiMSaDkX2ihLJGl5o/LaSUPCwyVVsKQTU5NbTI4xuSaNWLkRCKNmsYTwTqpgae+ZSqzcWKx7cpo3513hZUmQtgqWlSaxUj5DroEUFcxpwDSD0eW5538/Wy5ALR9im72K9CrXAcv+kclFueuG87YDCVqeYh+jchEMh1GRNCOD05YLzOZZmu6Y+PLmU5cXqSKzzfQqFek1X3AEVdk6/Xdjo9BOLluua4BXTn0UPvXC/ANIjjeKZxJzR1oOG7rkyfLM4ybJJm+nNmMO/yLGiq9B9dKKpntVpDel5Tg3XTLaK06iaGYwBS3fon4bVOrbZ90vpeVyM2dBa2dev0RD4psxg+msCMpiudxM6vCXDgWN7Wz3tllOFfVYGbR8i9oYi7x/H2O+BeqeStLE7/5l9DQ9Q54FavenLSZ6NvSPrFVFFCj2SzHinkkr8njcpN5QfYZURjpXoAyi/ckuX7EE+gt4gSx4gSx4gSx4gSx4gSx4gdp8tO0cmPFo2zkw49G2x+PxeDzKeX4CnKCcHRkXMHEAAAAASUVORK5CYII=" alt=""/></div><div class="cell-text"><div class="cell-v"><span class="num">8432</span><span class="u">步</span></div><div class="cell-l">平均步数</div></div></div>
+      <div class="cell"><div class="cell-icon" style="background:#eef0ee"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAACXBIWXMAADsOAAA7DgHMtqGDAAACx0lEQVR4nO2csW7UQBCG96RAgygRNQUlRZ7ABbRwN3Na6W7XDYEd0sEbpCMVoPSQd6DhERDiBYhEjUSTKBJFKECHNgpSAHvXZ2zvnGc/yZ1tjT751vPP3p1SmUwmk8lkOqLYK7bAmRfo7Mn5Qfal1vpqV/ffeMDZ10h29cfhzKvUdbEA3HLxjxyyKyB7rKSjH5e3gOxplSB/KMkQ0RUg86FOjnhBQGY/JEe0oJlbFkD2RxZUgX6obyDZLzE5Up+gCZJ520SOSEFA9llTOeIETcncATJnWVAFZVleA7Kf1pEj6glCZw7rJIR6ISUBIKNr5Tj7DZ8sb4sVpCNRAskYf55IQcVesYXOvg98tN78PlekIAhECSDz+cHOznWxgmahKOHM9/nuYvvy+aIE6ViUcPbp39dIEjSJRIl3/hyxgiAcJb7ef7S4WXWdCEHz3cW2X1+q+x3zc072bt2163bYjQ5Ow//SRwlnjgJvrf3Q9b0I4jT8x0iU8OPVVIKSD/+hZlfiorhT301H70H2eJSCdCRKeHlN7uM/Bj0+RQeK5a6EM4dN7+UXUr+gXiys3T09zhz59VFxjxJcOvbBmDEorE3HPgiaR2GtOnYlpTBo2bErCYVNA8N/37GjM/f6roFtYbHhP5B93ncNraLEUFnpfzv23kCyB53KaZGVuujYewMSR4GuOvaNFISRuU+XHXtvYL9ZadW6Y08ZJYbISjFBfsh2/obkFiX6Yh1BTDp2toImHDp2toKAQcfOVtCUQcfOVlDJNUpwEYSBKIFkPrLYwkklqMn3iNTYwRoBTb9HNHqwdm1hHiWGAtfssIca/m+mIDfCKNGtoBFGiQ4FjTNKxGgoZ7xRIkZ0UR57lIgRf2uNPErEiLzS0+1KcAGlR4m2w//kuxJcwIrhv/9TgdR1sUFfHv47e+L/jsL/piN1XZlMJpPJqNHwC4ZptsDb5a4/AAAAAElFTkSuQmCC" alt=""/></div><div class="cell-text"><div class="cell-v"><span class="num">3</span><span class="u">次</span></div><div class="cell-l">运动 · 126 分钟</div></div></div>
       </div>
     </div>
 
-    <div class="footer" data-page-node-id="fLtIVLu0ZWhYg79qa4qckr">记录不间断，变化看得见</div>
+    <div class="advice">
+      <div class="block" style="background:#def3e7"><div class="block-head"><div class="block-icon" style="background:var(--brand)"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAACXBIWXMAADsOAAA7DgHMtqGDAAAC4UlEQVR4nO2bvWsUQRjGB5WzUpKUop2nf4Igek1ORAs/amOlaJXLX6LxgxQxZbQXBUkgfgQRG7GLia2KhXgpEotoID8ZbgSNN7O3uzN37ybvDw6WY2+eZ5/beXdm7sYYRVEURVEURUkJUANuA6sMjlXnoWakAUwih0kjDaCNHNpGGgjDSANhGGkgDCMNBmRUA8pAA6pSQMAZYAZYAX64lz1+IK2LBXw2U5g4Diz2XiJFBBTCXks9loFGmelDFBNhf0Wx19QoK36s7NwqWhJ+j2Vol7qTgBclDUgPyLJYVLgZQbwKAVlGiwjPeBrbAMaBIfdqufekBZTH53QR4Y+exsa7nNsSGFAen8tFhNc9jQ11OXdYYEB5fK4VEV7LITxSkYBGYga04mms1eXcCYEB5fG5HLtIT7jbddgdSy3SvfosVKSbRCBJKv/6HMxj3ok/L6scPZH/PZblVRnx+i6Yahwta6CxQyerNpzTsUzU7a24gwJ6WfrO8ZgZdYtOH9xAct0dTwsMyOezWEGOYPSnx2iyn4GB/R7NDSMN4LvH7KGEmoc9mt+MNID3HrNnE2qe92i+M9IAHnnM3k+oOeXRnDXSAK56zH4C9ibQ2wd88WiOGWnQmSlvegxfS6B306P1y869jETwr2Hbb/pARJ2DwFeP1oKRCnAZP89idDVgD/AkoHPBSAZ4EzB/115gyXDuBdp/baQDnCLM4yLdzXWrp4F2t4CTpgoAdzJCsjXpun0S9fi0uhGoOX+4ZaoCnYuaJ5vPbixzzo2Ka276cMS9NxV4lP/NXIqhRFLoLHMukZ6lbgv0VQppPmE4c5UNZ1t3y6pJedlyfxivVrcKAZwo+h+jbbyNthIoEeCSHe0GpiXd2HSfuWh2C3Tq0xjwMBDMLHBF7NyqX/jS6ZsB6aABhdGAMtCAMtCAMth1AdHf7Zlyt2EK254pbxumsO2Z8rZh+tCAMtAuloEWaUVRFEUxAvgN89zuYghdjG0AAAAASUVORK5CYII=" alt=""/></div><div class="bt" style="color:var(--brand)">本周做得最好</div></div><div class="bi">本周减了 0.7 kg，稳步往下走</div><div class="bi">热量预算达标 5 天</div></div>
+      <div class="block" style="background:#fff4dc"><div class="block-head"><div class="block-icon" style="background:var(--amber)"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAACXBIWXMAADsOAAA7DgHMtqGDAAAEF0lEQVR4nO2ax4sUURCHy4iYdQ2oR/FgXgMYUY/qVQRzXFBc410F/wHXhIo5HQRvejdgDqti9mwOu2YF0ycP32GRftXR2ek3/cHAMEz9XlV1z6+re55IQUFBQUGBC2AEsAuoBxrs64b9bIRUKkBP4BThnAR6SCUBDAKeEp0nwECpBICuwGPi8wjoIr4DHCU5x8RngMnA7xQNMrFTxEeA1sBdpfD1QJUxZGCj0kij0Vp8A1innBl1Ad+vU76/TnwC6AN8cBT7HOgcENMJeOaIMVp9xBeAY8rZMEeJm6vEHRUfACYqfnIeaBESf1pp0hQfjPm2o7gfwPAIGoOB7w6Ne0AbySvAWuXob46hoxn2WskjQG/gnaOol3Gm4hDD/gj0Fc8m5nkJ9OYpekckTwAT0hizQ7MFcCb3EzbQSjHmn1GM2WvDBtbEmZgT6G9R9FdLzo25awZrdLbTd/4mbOCwcnTnK3FtzWUfaLQv876t8v35yjqHxbeJmeA5py7EsI1mECaHiZKziXlYSLx5UP8vDSExw6x2ELfL6pEIsBo3WyPEBxIhbquy7iopB4BeaY05RYPK37CBQ8pRXBBRI1GDbOxCZf2D0pwA4xVjvhB1Yk7ZIGPYZx0SJrdJ0owT8y1lYq6OoZW4QTZ+iGLYd5rFsIGVrsKAbTG1UjXIamxX8qmVZjDmRkcyr+JOzBk1qHwMGzioHK2FCfRSN8jqLFLyOiClABinGPPFhI8ysmqQMexzDjmT87i4mnETaAlcU4w50XaVrBpktYYqhn3TXFyS6EZdvNZVjDHJFLqZNcjq7VDyXJFUN2zRKuCtY1HzeVUZNaibvVgEYS4uPZNqa4vuV47K4pTasW9WI2guVvLdn0Y7aLGxwC/HYpeSGHOaxx0xDNvkFoSpZWwa/X8n5nrFmEdmsEasB2YxdEfaHIOoz8SwgRXKqbpDyhxgp5L/8rI15lJhDfv1fzFsYJ/S/SWSE4ClSh17k4qOUYz5shkaMyygqQe9tzee7TIecE3OQZgaxyQRvOEQNKY3KqvklavYrozXGKUY9vVYB9yYl3JK7swycWUO+px2fAhYx+zed7EsqkgPR8KGN0D3LJMucYO62xqCaIi0ox/Yg5uaLBMu5U+syVo1Sn17woL7KXfCV7I05lKadIC/XnXU+EPdawRsUpx+tHiCqUW5Qm/QAl33LrvFM0xNjlrPa0EvHEH9xTOAAY5an2lBXxxB7cUz7L7HID5pQQ8dQbPEM4DZjlrvakEnHEGNpklAB8k5QEezu1/ZT3BcC57uCKokpobNCK6fWSXwIHTWs3+bfKXy+Bb5bytgZoU16QswI1JzmjSp2p5yvnM/8d5t/nrSNOPsdhuJD2fVV1uLqWnq/7q/LCgoKCgoKCgoEL/5A4kU11vFot6YAAAAAElFTkSuQmCC" alt=""/></div><div class="bt" style="color:var(--amber)">可以改进</div></div><div class="bi">蛋白质平均只有 68g，建议提到 86g</div><div class="bi">日均步数 7227，离 8000 步还差 773 步</div></div>
+      <div class="block" style="background:#e5f0fa"><div class="block-head"><div class="block-icon" style="background:var(--blue)"><img src="data:image/png;base64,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" alt=""/></div><div class="bt" style="color:var(--blue)">下周目标</div></div><div class="goal-item"><div class="goal-num" style="background:var(--blue)">1</div><div class="goal-txt">每天 8000 步</div></div><div class="goal-item"><div class="goal-num" style="background:var(--blue)">2</div><div class="goal-txt">完成 3 次运动</div></div><div class="goal-item"><div class="goal-num" style="background:var(--blue)">3</div><div class="goal-txt">体重目标 71.4 kg</div></div></div>
+    </div>
+
+    <div class="footer">记录不间断，变化看得见</div>
   </div>
 
-  <div class="notes" data-page-node-id="3cV4f2Mj2XAoEl6OfOyKNL">
-    <h1 data-page-node-id="gs9sqJa1UBFmhrMU9406Oa">周报分享图预览</h1>
-    <p data-page-node-id="qSAcGWiuiH6TKMoLPNARA3">这是用示例数据渲染的效果，实际保存时按你自己的数据生成，并按设备像素比（2x / 3x）导出高清 PNG。</p>
+  <div class="notes">
+    <h1>周报分享图 v2</h1>
+    <div class="chg"><s>头部 150px</s><ins>头部 176px · 标题/头像间距从 10px 拉到 16px</ins></div>
+    <div class="chg"><s>体重主数字 32px</s><ins>体重主数字 40px · 主次层级更清晰</ins></div>
+    <div class="chg"><s>2×2 纯文字</s><ins>2×2 彩色方块 + 图标 + 数字 + 标签 · 扫读更快</ins></div>
+    <div class="chg"><s>点评图标 18px</s><ins>实心圆 + 白图标 22px · 与数据格视觉呼应</ins></div>
+    <div class="chg"><s>目标无编号</s><ins>下周目标加编号圆点 · 待办结构感</ins></div>
+    <div class="chg"><s>主卡悬浮 36px</s><ins>主卡悬浮 28px · 头部呼吸感更强</ins></div>
 
-    <h2 data-page-node-id="6GTxKe72oGDEk8ZWG0DY7F">周区间怎么算</h2>
-    <ul data-page-node-id="He7pWqEFHIPnOAWqBGdMV2">
-      <li data-page-node-id="Zh6HsT5my9OGmHpiREOLUC">周一 ~ 周日为一个自然周</li>
-      <li data-page-node-id="OhiQA14tZ5VozC41qy1DEs"><strong data-page-node-id="fWH3keACKgtUCBqNxmtA3h">周日</strong>当天本周即视为完整 → 生成的就是这一周</li>
-      <li data-page-node-id="P7TXxHGeJsfT0Cstw9RQrb">其余日子展示最近一个已结束的周</li>
+    <h2>配色与图标</h2>
+    <ul>
+      <li>数据格配色：连续=品牌绿 / 摄入=琥珀 / 步数=蓝 / 运动=中性灰</li>
+      <li>点评块配色：亮点=品牌绿 / 改进=琥珀 / 目标=蓝</li>
+      <li>图标来自 Tabler，由 <code>scripts/gen_icons.py</code> 按需生成</li>
     </ul>
 
-    <h2 data-page-node-id="HZykpiYzDtGljasGiKOfvM">数据来源</h2>
-    <ul data-page-node-id="XQo4kRdOR8rBiDwIJ5JC4o">
-      <li data-page-node-id="deYipuvQAyFfwLzJqAgqB1">体重：周内第一条 → 最后一条</li>
-      <li data-page-node-id="ciHDsKULeDmNX3lIuTNLnF">摄入 / 蛋白：有饮食记录的天取平均</li>
-      <li data-page-node-id="CnorKXqqxEXtkivTZTjHGo">步数：微信运动同步的日均值</li>
-      <li data-page-node-id="azOADoH8lUdlTeyaDGyXfb">运动：次数与总时长</li>
-    </ul>
-
-    <h2 data-page-node-id="fVoHGB1wnuZNMhdt4jAWP6">点评规则（本地规则，不调 AI）</h2>
-    <ul data-page-node-id="qGsavau868o5ba7CgVNRMP">
-      <li data-page-node-id="hAV4wTF0D0F7krBdMifVq5">亮点最多 2 条：减重、预算达标、连续记录、运动、步数、蛋白</li>
-      <li data-page-node-id="I88lMG0djl7OrRaevMHNdF">改进最多 2 条：只挑最值得改的</li>
-      <li data-page-node-id="rGjSaqE7pJN8WGTaXkuaxA">下周目标 3 条：步数 / 运动 / 体重，按本周表现上抬一档</li>
-    </ul>
-
-    <div class="note-box" data-page-node-id="mYGrNCzUJkHZXgj5t0DBqe">
-      入口：首页「我的减肥周报」卡片、我的 → 我的周报。<br  data-page-node-id="J3iLzB0FnHyutaPcwBpjXS"/>
-      页面内可往前翻 8 周，点「保存周报图片」存进相册。
+    <div class="note-box">
+      实际保存按 dpr 2x/3x 导出高清 PNG。Canvas 代码：<code>src/utils/share-card.js</code>，预览仅作设计参考。
     </div>
   </div>
 </body>

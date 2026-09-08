@@ -34,30 +34,35 @@ TABBAR_ICONS = {
 # 页面图标：输出文件名 -> (Tabler 图标名, 实际需要的颜色变体)。
 # 只声明代码中使用到的图标和变体，避免下载完整图标库。
 PAGE_ICONS = {
-    "alert-triangle": ("alert-triangle", ("amber", "amber_dark")),
+    "alert-triangle": ("alert-triangle", ("amber", "amber_dark", "white")),
     "arrow-right": ("arrow-right", ("default", "default_dark")),
     "bell": ("bell", ("brand", "brand_dark")),
-    "bolt": ("bolt", ("default", "default_dark")),
+    "bolt": ("bolt", ("default", "default_dark", "white")),
     "calendar-stats": ("calendar-stats", ("blue", "blue_dark")),
-    "calendar-week": ("calendar-week", ("brand", "brand_dark")),
-    "chart-line": ("chart-line", ("default", "default_dark", "brand", "brand_dark")),
+    "calendar-week": ("calendar-week", ("brand", "brand_dark", "white")),
+    "chart-line": ("chart-line", ("default", "default_dark", "brand", "brand_dark", "white")),
     "check": ("check", ("brand", "brand_dark", "white")),
     "chevron-left": ("chevron-left", ("default", "default_dark")),
     "chevron-right": ("chevron-right", ("default", "default_dark")),
     "database-export": ("database-export", ("blue", "blue_dark")),
-    "flame": ("flame", ("amber", "amber_dark")),
+    "flame": ("flame", ("amber", "amber_dark", "white")),
     "gender-female": ("gender-female", ("default", "default_dark", "brand", "brand_dark")),
     "gender-male": ("gender-male", ("default", "default_dark", "brand", "brand_dark")),
     "help-circle": ("help-circle", ("default", "default_dark")),
-    "run": ("run", ("blue", "blue_dark")),
+    "run": ("run", ("blue", "blue_dark", "white")),
     "search": ("search", ("default", "default_dark")),
     "sparkles": ("sparkles", ("white",)),
     "star": ("star", ("default", "default_dark", "amber", "amber_dark")),
-    "target": ("target", ("brand", "brand_dark", "blue", "blue_dark")),
+    "target": ("target", ("brand", "brand_dark", "blue", "blue_dark", "white")),
     "tools-kitchen-2": ("tools-kitchen-2", ("amber", "amber_dark")),
-    "trophy": ("trophy", ("brand", "brand_dark")),
+    "trophy": ("trophy", ("brand", "brand_dark", "white")),
     "bulb": ("bulb", ("amber", "amber_dark")),
     "user-edit": ("user-edit", ("default", "default_dark")),
+    # 餐次图标：与 record 页 mt1~mt4 的配色一一对应（早=琥珀 / 午=品牌绿 / 晚=蓝 / 加餐=中性）
+    "meal-sunrise": ("sunrise", ("amber", "amber_dark")),
+    "meal-sun": ("sun", ("brand", "brand_dark")),
+    "meal-moon": ("moon", ("blue", "blue_dark")),
+    "meal-cookie": ("cookie", ("default", "default_dark")),
 }
 
 COLORS = {

@@ -114,7 +114,9 @@
             :class="{ on: mealForm.meal_type === m.value }"
             @click="switchMeal(m.value)"
           >
-            <text class="meal-ico" :class="'mt' + m.value">{{ m.short }}</text>
+            <view class="meal-ico" :class="'mt' + m.value">
+              <AppIcon :name="m.icon" size="34" :variant="m.variant" />
+            </view>
             <text class="meal-name">{{ m.label }}</text>
           </view>
         </view>
@@ -251,6 +253,7 @@
         </view>
         <view class="row" v-for="m in mealList" :key="m.id">
           <view class="meal-badge" :class="'mt' + m.meal_type">
+            <AppIcon :name="mealMeta(m.meal_type).icon" size="22" :variant="mealMeta(m.meal_type).variant" />
             <text>{{ mealLabel(m.meal_type) }}</text>
           </view>
           <text class="row-main">{{ m.title }}</text>
@@ -423,11 +426,12 @@ async function delWeight(id) {
 }
 
 // ---------------- 饮食 ----------------
+// icon/variant 与下方 mt1~mt4 配色一一对应：早=琥珀 / 午=品牌绿 / 晚=蓝 / 加餐=中性
 const mealTypes = [
-  { value: 1, label: "早餐", short: "早" },
-  { value: 2, label: "午餐", short: "午" },
-  { value: 3, label: "晚餐", short: "晚" },
-  { value: 4, label: "加餐", short: "加" },
+  { value: 1, label: "早餐", short: "早", icon: "meal-sunrise", variant: "amber" },
+  { value: 2, label: "午餐", short: "午", icon: "meal-sun", variant: "brand" },
+  { value: 3, label: "晚餐", short: "晚", icon: "meal-moon", variant: "blue" },
+  { value: 4, label: "加餐", short: "加", icon: "meal-cookie", variant: "default" },
 ];
 const mealMode = ref("quick");
 const mealForm = ref({ meal_type: 2, title: "" });
@@ -493,9 +497,13 @@ async function delMeal(id) {
   loadDay();
 }
 
+/** 取餐次配置；meal_type 异常时兜底到早餐，避免模板里取 .icon 报错 */
+function mealMeta(v) {
+  return mealTypes.find((i) => i.value === v) || mealTypes[0];
+}
+
 function mealLabel(v) {
-  const m = mealTypes.find((i) => i.value === v);
-  return m ? m.label : "";
+  return mealMeta(v).label;
 }
 
 function goCustom() {
@@ -1103,9 +1111,12 @@ button.btn {
   }
 }
 .meal-badge {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   font-size: 20rpx;
   font-weight: 600;
-  padding: 8rpx 16rpx;
+  padding: 6rpx 14rpx;
   border-radius: var(--r-pill);
   margin-right: 16rpx;
   flex-shrink: 0;

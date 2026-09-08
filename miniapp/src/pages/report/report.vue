@@ -258,13 +258,27 @@ async function renderCard() {
 
   if (!user.avatarDataUri) await user.loadAvatarData();
   const avatarImg = await loadAvatarImage(canvas);
-  const [good, warn, goal, arrow] = await Promise.all([
-    loadCanvasImage(canvas, "/static/icons/trophy_brand.png"),
-    loadCanvasImage(canvas, "/static/icons/alert-triangle_amber.png"),
-    loadCanvasImage(canvas, "/static/icons/target_blue.png"),
+  const [good, warn, goal, arrow, cal, flame, run, bolt] = await Promise.all([
+    loadCanvasImage(canvas, "/static/icons/trophy_white.png"),
+    loadCanvasImage(canvas, "/static/icons/alert-triangle_white.png"),
+    loadCanvasImage(canvas, "/static/icons/target_white.png"),
     loadCanvasImage(canvas, "/static/icons/arrow-right_default.png"),
+    loadCanvasImage(canvas, "/static/icons/calendar-week_brand.png"),
+    loadCanvasImage(canvas, "/static/icons/flame_amber.png"),
+    loadCanvasImage(canvas, "/static/icons/run_blue.png"),
+    loadCanvasImage(canvas, "/static/icons/bolt_default.png"),
   ]);
-  const icons = { good, warn, goal, arrow };
+  const icons = {
+    arrow,
+    "calendar-week": cal,
+    flame,
+    run,
+    bolt,
+    // 点评块图标走 _white 后缀，落在实心彩色圆上
+    trophy_white: good,
+    "alert-triangle_white": warn,
+    target_white: goal,
+  };
 
   // 先用足够高的画布量出布局；改 canvas 尺寸会重置变换，定稿后要重新 scale
   canvas.width = CARD_W * dpr;
