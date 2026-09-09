@@ -1,5 +1,6 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="我的周报" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <!-- ============ 头部：周报区间 + 翻周 ============ -->
     <view class="hero">
       <view class="hero-inner">
@@ -35,7 +36,7 @@
         <text class="w-from num">{{ startWeightText }}</text>
         <AppIcon name="arrow-right" size="30" />
         <text class="w-big num">{{ endWeightText }}</text>
-        <text class="w-unit">kg</text>
+        <text class="w-unit">{{ weightUnitLabel }}</text>
       </view>
       <view class="w-note" v-if="!hasWeight">这一周还没有记录体重</view>
 
@@ -131,10 +132,12 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { onLoad, onShareAppMessage } from "@dcloudio/uni-app";
+import { onLoad, onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import { weeklyApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { CARD_W, buildLayout, drawCard } from "@/utils/share-card";
+import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
+import { applyTheme, theme } from "@/utils/theme";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
@@ -149,16 +152,16 @@ const hasWeight = computed(
   () => m.value.start_weight != null || m.value.end_weight != null
 );
 const startWeightText = computed(() =>
-  m.value.start_weight != null ? Number(m.value.start_weight).toFixed(1) : "--"
+  formatWeight(m.value.start_weight)
 );
 const endWeightText = computed(() =>
-  m.value.end_weight != null ? Number(m.value.end_weight).toFixed(1) : "--"
+  formatWeight(m.value.end_weight)
 );
 const deltaText = computed(() => {
   const c = m.value.change;
   if (c == null) return "";
   if (Math.abs(c) < 0.05) return "持平";
-  return `${c < 0 ? "减少" : "增加"} ${Math.abs(c).toFixed(1)} kg`;
+  return `${c < 0 ? "减少" : "增加"} ${Math.abs(weightFromKg(c)).toFixed(1)} ${weightUnitLabel.value}`;
 });
 const deltaClass = computed(() => {
   const c = m.value.change;
@@ -466,6 +469,7 @@ async function saveImage() {
 }
 
 onLoad(() => load());
+onShow(() => applyTheme());
 
 onShareAppMessage(() => ({
   title: `我的减肥周报 ${report.value?.date_range_text || ""}`,
@@ -475,7 +479,10 @@ onShareAppMessage(() => ({
 
 <style scoped>
 .page {
+  min-height: 100vh;
   padding-bottom: 48rpx;
+  background: var(--bg);
+  box-sizing: border-box;
 }
 
 /* ---------- 头部 ---------- */

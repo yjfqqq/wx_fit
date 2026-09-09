@@ -1,5 +1,6 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="记录" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <!-- ============ 分段切换 ============ -->
     <view class="tabs" role="tablist" aria-label="记录类型">
       <view
@@ -41,16 +42,16 @@
         </view>
 
         <view class="field big">
-          <text class="label">体重（kg）</text>
+          <text class="label">体重（{{ weightUnitLabel }}）</text>
           <view class="input-wrap">
           <input
             class="input big-input"
             type="digit"
             inputmode="decimal"
             v-model="weightForm.weight_kg"
-            placeholder="例如 65.5"
+            :placeholder="weightPlaceholder"
           />
-            <text class="unit-suffix" v-if="weightForm.weight_kg">kg</text>
+            <text class="unit-suffix" v-if="weightForm.weight_kg">{{ weightUnitLabel }}</text>
           </view>
         </view>
 
@@ -86,8 +87,8 @@
             <text class="rd-sub">{{ w.record_date.slice(0, 4) }}</text>
           </view>
           <view class="row-main">
-            <text class="rm-num">{{ w.weight_kg }}</text>
-            <text class="rm-unit"> kg</text>
+            <text class="rm-num">{{ formatWeight(w.weight_kg) }}</text>
+            <text class="rm-unit"> {{ weightUnitLabel }}</text>
             <text class="chip blue" v-if="w.body_fat">体脂 {{ w.body_fat }}%</text>
             <text class="chip green" v-if="w.waist_cm">腰围 {{ w.waist_cm }}cm</text>
           </view>
@@ -378,13 +379,21 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays } from "@/utils/date";
-import { applyTheme } from "@/utils/theme";
+import { applyTheme, theme } from "@/utils/theme";
 import { consumeIntent } from "@/utils/record-intent";
+import {
+  WEIGHT_UNIT_JIN,
+  formatWeight,
+  isJin,
+  weightToKg,
+  weightUnit,
+  weightUnitLabel,
+} from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 import FoodPhotoRecorder from "@/components/FoodPhotoRecorder.vue";
 
@@ -399,6 +408,7 @@ const dateFull = computed(() => {
   const [y, m, d] = curDate.value.split("-");
   return `${y}年${Number(m)}月${Number(d)}日`;
 });
+const weightPlaceholder = computed(() => (isJin.value ? "例如 131.0" : "例如 65.5"));
 
 function shiftDay(n) {
   const next = addDays(curDate.value, n);
@@ -411,8 +421,17 @@ function shiftDay(n) {
 const weightForm = ref({ weight_kg: "", body_fat: "", waist_cm: "", note: "" });
 const weightList = ref([]);
 
+// 记录页是 tabBar 页面，会被保活。用户带着未提交数字去「我的」切换单位后，
+// 同步换算草稿，避免原来的 65.5 公斤被误当成 65.5 斤保存。
+watch(weightUnit, (next, previous) => {
+  const value = Number(weightForm.value.weight_kg);
+  if (!weightForm.value.weight_kg || !Number.isFinite(value) || next === previous) return;
+  const converted = next === WEIGHT_UNIT_JIN ? value * 2 : value / 2;
+  weightForm.value.weight_kg = String(Number(converted.toFixed(2)));
+});
+
 async function saveWeight() {
-  const w = Number(weightForm.value.weight_kg);
+  const w = weightToKg(weightForm.value.weight_kg);
   if (!w || w <= 0) return uni.showToast({ title: "请输入体重", icon: "none" });
   const payload = {
     record_date: curDate.value,
@@ -771,7 +790,10 @@ onShow(() => {
   margin-top: 4rpx;
 }
 .page {
+  min-height: 100vh;
   padding: 24rpx 0 64rpx;
+  background: var(--bg);
+  box-sizing: border-box;
 }
 
 /* ============ 分段切换（sticky 吸顶，为表单省高度） ============ */

@@ -1,5 +1,6 @@
 <template>
-  <view class="detail-page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`" />
+  <view class="detail-page" :class="{ dark: theme === 'dark' }">
     <view class="topbar" :style="{ paddingRight: menuInset + 'px' }">
       <view class="topbar-left">
         <view class="back-btn hit" role="button" aria-label="返回趋势页" @click="goBack">
@@ -101,6 +102,7 @@ import uCharts from "@qiun/ucharts";
 import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { applyTheme, theme } from "@/utils/theme";
+import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 
 // 日视图与概览页同一口径：轴上的点 = 真实记录（不按自然日补空桶）。
@@ -114,7 +116,7 @@ const modes = [
 
 const user = useUserStore();
 const instance = getCurrentInstance();
-const bodyMetrics = ref([]);
+const rawBodyMetrics = ref([]);
 const activeKey = ref("weight");
 const mode = ref("day");
 const loading = ref(false);
@@ -123,18 +125,33 @@ const menuInset = ref(0);
 const dataCache = new Map();
 let loadSeq = 0;
 
-const FALLBACK_METRIC = {
+const bodyMetrics = computed(() =>
+  rawBodyMetrics.value.map((metric) => {
+    if (metric.key !== "weight") return metric;
+    return {
+      ...metric,
+      unit: weightUnitLabel.value,
+      latest: weightFromKg(metric.latest),
+      points: (metric.points || []).map((point) => ({
+        ...point,
+        value: weightFromKg(point.value),
+        avg7: weightFromKg(point.avg7),
+      })),
+    };
+  })
+);
+const FALLBACK_METRIC = computed(() => ({
   key: "weight",
   label: "体重",
-  unit: "kg",
+  unit: weightUnitLabel.value,
   decimals: 1,
   points: [],
   has_data: false,
-};
+}));
 
 const activeMode = computed(() => modes.find((item) => item.key === mode.value) || modes[0]);
 const activeMetric = computed(
-  () => bodyMetrics.value.find((item) => item.key === activeKey.value) || FALLBACK_METRIC
+  () => bodyMetrics.value.find((item) => item.key === activeKey.value) || FALLBACK_METRIC.value
 );
 const activeLabel = computed(() => activeMetric.value.label || "体重");
 const activeUnit = computed(() => activeMetric.value.unit || "");
@@ -370,7 +387,7 @@ async function load() {
       dataCache.set(requestedDays, result);
     }
     if (seq !== loadSeq) return;
-    bodyMetrics.value = result?.metrics || [];
+    rawBodyMetrics.value = result?.metrics || [];
   } catch (error) {
     if (seq === loadSeq) {
       console.error(error);
@@ -579,7 +596,7 @@ onLoad((options) => {
 
 onShow(() => {
   applyTheme();
-  if (!bodyMetrics.value.length) load();
+  if (!rawBodyMetrics.value.length) load();
 });
 
 onResize(() => {

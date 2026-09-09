@@ -1,5 +1,6 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="趋势" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <!-- 趋势 / 日历 二级切换（日历归属「数据」模块，不新增底部 Tab） -->
     <view class="subtabs" role="tablist" aria-label="趋势与日历切换">
       <view
@@ -106,7 +107,7 @@
       <!-- 周均变化只对体重有意义，单独一行脚注 -->
       <view class="rate-note" v-if="activeKey === 'weight' && weeklyRate != null">
         <text class="rn-t">周均变化</text>
-        <text class="rn-v num" :class="Number(weeklyRate) > 0 ? 'up' : 'down'">{{ rateText }} kg</text>
+        <text class="rn-v num" :class="Number(weeklyRate) > 0 ? 'up' : 'down'">{{ rateText }} {{ weightUnitLabel }}</text>
       </view>
     </view>
 
@@ -217,6 +218,7 @@ import { onHide, onShow, onUnload } from "@dcloudio/uni-app";
 import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { applyTheme, theme } from "@/utils/theme";
+import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 import WeightCalendar from "@/components/calendar/WeightCalendar.vue";
 import uCharts from "@qiun/ucharts";
@@ -249,14 +251,34 @@ const calories = ref([]);
 const weeklyRate = ref(null);
 
 // === 体型四维趋势：体重 / BMI / 体脂率 / 腰围 ===
-const bodyMetrics = ref([]);
+const rawBodyMetrics = ref([]);
 const activeKey = ref("weight");
 const bodyHeight = ref(null);
 
-const METRIC_FALLBACK = { key: "weight", label: "体重", unit: "kg", points: [] };
+const bodyMetrics = computed(() =>
+  rawBodyMetrics.value.map((metric) => {
+    if (metric.key !== "weight") return metric;
+    return {
+      ...metric,
+      unit: weightUnitLabel.value,
+      latest: weightFromKg(metric.latest),
+      points: (metric.points || []).map((point) => ({
+        ...point,
+        value: weightFromKg(point.value),
+        avg7: weightFromKg(point.avg7),
+      })),
+    };
+  })
+);
+const METRIC_FALLBACK = computed(() => ({
+  key: "weight",
+  label: "体重",
+  unit: weightUnitLabel.value,
+  points: [],
+}));
 const activeMetric = computed(
   () =>
-    bodyMetrics.value.find((m) => m.key === activeKey.value) || METRIC_FALLBACK
+    bodyMetrics.value.find((m) => m.key === activeKey.value) || METRIC_FALLBACK.value
 );
 const bodyPoints = computed(() => activeMetric.value.points || []);
 const activeLabel = computed(() => activeMetric.value.label || "体重");
@@ -305,7 +327,8 @@ const changeClass = computed(() => {
 const rateText = computed(() => {
   const r = weeklyRate.value;
   if (r == null) return "--";
-  return (Number(r) > 0 ? "+" : "") + Number(r).toFixed(2);
+  const shown = weightFromKg(r);
+  return (shown > 0 ? "+" : "") + shown.toFixed(2);
 });
 
 function openTrendDetail() {
@@ -824,7 +847,7 @@ async function load() {
     if (seq !== loadSeq) return;
     weeklyRate.value = w?.weekly_rate ?? null;
     // 每个指标都只保留末尾 7 条记录：图表 X 轴就是「最后一次 + 前面 6 次」的日期
-    bodyMetrics.value = (b?.metrics || []).map((m) => ({
+    rawBodyMetrics.value = (b?.metrics || []).map((m) => ({
       ...m,
       points: (m.points || []).slice(-TREND_POINTS),
     }));
@@ -888,7 +911,10 @@ defineExpose({ load });
 
 <style scoped lang="scss">
 .page {
+  min-height: 100vh;
   padding: 24rpx 0 40rpx;
+  background: var(--bg);
+  box-sizing: border-box;
 }
 
 /* 趋势 / 日历 二级切换 */

@@ -1,5 +1,6 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="首页" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <!-- ============ 顶部问候（浅色头部，去掉全幅渐变） ============ -->
     <view class="hero">
       <view class="hero-inner">
@@ -83,13 +84,13 @@
       <view class="w-line">
         <view class="w-big">
           <text class="big num">{{ currentWeight ?? "--" }}</text>
-          <text class="big-unit">kg</text>
+          <text class="big-unit">{{ weightUnitLabel }}</text>
         </view>
         <text
           class="w-gap num"
           :class="{ good: gap != null && gap <= 0 }"
           v-if="targetWeight && gap != null"
-        >{{ gap > 0 ? "距目标 " + gap.toFixed(1) + " kg" : "已达成" }}</text>
+        >{{ gap > 0 ? "距目标 " + gap.toFixed(1) + " " + weightUnitLabel : "已达成" }}</text>
       </view>
 
       <!-- 体型胶囊：最近体脂/腰围（记体重时选填的字段），没有就整行不占位 -->
@@ -100,8 +101,8 @@
       <view class="progress" v-if="progress !== null">
         <view class="bar"><view class="fill" :style="{ width: progress * 100 + '%' }" /></view>
         <view class="bar-ends">
-          <text>{{ startWeight ?? "?" }} kg 起</text>
-          <text>目标 {{ targetWeight }} kg</text>
+          <text>{{ startWeight ?? "?" }} {{ weightUnitLabel }}起</text>
+          <text>目标 {{ targetWeight }} {{ weightUnitLabel }}</text>
         </view>
       </view>
       <view class="nogoal" v-else-if="!targetWeight">
@@ -196,7 +197,8 @@ import { onShow } from "@dcloudio/uni-app";
 import { recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays, weekdayCN } from "@/utils/date";
-import { applyTheme } from "@/utils/theme";
+import { applyTheme, theme } from "@/utils/theme";
+import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import {
   isWerunAutoSyncEnabled,
   resumeWerunAutoSync,
@@ -236,16 +238,16 @@ const reportEntrySub = computed(() => {
 
 // 优先显示今天称的体重；今天没称则回退到最近一次记录（overview.current_weight）
 const currentWeight = computed(() => {
-  if (summary.value?.weight_kg != null) return Number(summary.value.weight_kg);
+  if (summary.value?.weight_kg != null) return weightFromKg(summary.value.weight_kg);
   if (overview.value?.current_weight != null)
-    return Number(overview.value.current_weight);
+    return weightFromKg(overview.value.current_weight);
   return null;
 });
 const targetWeight = computed(() =>
-  overview.value?.target_weight != null ? Number(overview.value.target_weight) : null
+  overview.value?.target_weight != null ? weightFromKg(overview.value.target_weight) : null
 );
 const startWeight = computed(() =>
-  overview.value?.start_weight != null ? Number(overview.value.start_weight) : null
+  overview.value?.start_weight != null ? weightFromKg(overview.value.start_weight) : null
 );
 const gap = computed(() =>
   currentWeight.value != null && targetWeight.value != null
@@ -337,7 +339,8 @@ const weekChangeText = computed(() => {
   if (r == null) return "数据不足";
   const v = Number(r);
   if (Math.abs(v) < 0.1) return "基本持平";
-  return (v > 0 ? "+" : "") + v.toFixed(2) + " kg/周";
+  const shown = weightFromKg(v);
+  return (shown > 0 ? "+" : "") + shown.toFixed(2) + ` ${weightUnitLabel.value}/周`;
 });
 
 function goRecord(tab) {

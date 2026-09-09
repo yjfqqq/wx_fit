@@ -1,5 +1,6 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="我的" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <!-- ============ 顶部个人主页（横向排布，170px 级 → 190rpx 级） ============ -->
     <view class="profile-hero">
       <!-- #ifdef MP-WEIXIN -->
@@ -68,13 +69,15 @@
     <view class="grp">目标与测算</view>
     <view class="card menu-list-card">
       <view class="menu" @click="goInfo"><view class="menu-left"><view class="menu-ico profile"><AppIcon name="user-edit" size="38" /></view><view class="menu-txt"><text class="menu-title">个人资料</text><text class="menu-sub">{{ profileSummary }}</text></view></view><text class="status-pill" v-if="!profileDone">去完善</text><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="target" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ hasGoal ? `${goal.start_weight} 至 ${goal.target_weight} kg` : "设置你的目标体重" }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="target" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="goPlan"><view class="menu-left"><view class="menu-ico calorie"><AppIcon name="flame" size="38" variant="amber" /></view><view class="menu-txt"><text class="menu-title">我的热量测算</text><text class="menu-sub">{{ planSub }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="calendar-stats" size="38" variant="blue" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
     </view>
 
     <view class="grp">数据与设置</view>
     <view class="card menu-list-card">
+      <view class="menu" @click="toggleTheme" role="button" aria-label="浅色和深色主题切换"><view class="menu-left"><view class="menu-ico theme"><AppIcon name="star" size="38" /></view><view class="menu-txt"><text class="menu-title">主题模式</text><text class="menu-sub">{{ themeText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: theme === 'dark' }" role="switch" :aria-checked="theme === 'dark'"><view class="knob" /></view></view></view>
+      <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico data"><AppIcon name="scale" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
       <!-- 「我的健康档案」暂未实现，提审前先隐藏：审核员遍历页面看到「即将上线」会判功能不完整 -->
       <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" variant="blue" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
@@ -100,6 +103,14 @@ import { BASE_URL } from "@/api/request";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
 import { theme, setTheme, applyTheme } from "@/utils/theme";
+import {
+  WEIGHT_UNIT_JIN,
+  WEIGHT_UNIT_KG,
+  formatWeight,
+  setWeightUnit,
+  weightUnit,
+  weightUnitLabel,
+} from "@/utils/weight-unit";
 import { pauseWerunAutoSync } from "@/utils/werun";
 import { ICP_NUMBER, ICP_QUERY_URL } from "@/config";
 import AppIcon from "@/components/AppIcon.vue";
@@ -129,11 +140,19 @@ const clearingData = ref(false);
 const avatarBroken = ref(false);
 
 const hasGoal = computed(() => !!(goal.value && goal.value.target_weight));
+const goalSummary = computed(() =>
+  hasGoal.value
+    ? `${formatWeight(goal.value.start_weight)} 至 ${formatWeight(goal.value.target_weight)} ${weightUnitLabel.value}`
+    : "设置你的目标体重"
+);
 const genderClass = computed(() => (form.value.gender === 2 ? "girl" : "boy"));
 const remindText = computed(() =>
   remind.value.enabled
     ? `已开启 · 每天 ${remind.value.remind_time}`
     : "未开启"
+);
+const themeText = computed(() =>
+  theme.value === "dark" ? "深色模式 · 减少夜间亮度" : "浅色模式 · 清爽明亮"
 );
 // 「个人资料」菜单项摘要：性别 · 年龄 · 身高 · 活动量
 const profileDone = computed(() => !!(form.value.gender && form.value.height_cm));
@@ -319,6 +338,11 @@ function goInfo() {
 }
 function goPlan() {
   uni.navigateTo({ url: "/pages/profile/plan" });
+}
+function changeWeightUnit(unit) {
+  if (weightUnit.value === unit) return;
+  setWeightUnit(unit);
+  uni.showToast({ title: `已切换为${weightUnitLabel.value}`, icon: "none" });
 }
 function goCustom() {
   uni.navigateTo({ url: "/pages/record/food-custom" });
@@ -563,7 +587,10 @@ function copyIcp() {
 
 <style scoped lang="scss">
 .page {
+  min-height: 100vh;
   padding: 24rpx 0 64rpx;
+  background: var(--bg);
+  box-sizing: border-box;
 }
 
 /* ============ 顶部个人主页（横向，压缩头部高度） ============ */
@@ -1054,6 +1081,7 @@ button.btn {
   &.calorie { background: var(--amber-tint); }
   &.week { background: var(--blue-tint); }
   &.health { background: var(--blue-tint); }
+  &.theme { background: var(--surface-2); }
   &.help { background: var(--surface-2); }
   &.clear { background: var(--red-tint); }
 }
@@ -1114,6 +1142,34 @@ button.btn {
     &.on .knob {
       transform: translateX(36rpx);
     }
+  }
+}
+.unit-switch {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 5rpx;
+  margin-left: 16rpx;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1rpx solid var(--line);
+}
+.unit-option {
+  min-width: 64rpx;
+  height: 44rpx;
+  padding: 0 10rpx;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-size: 22rpx;
+  transition: color 0.2s, background 0.2s;
+  &.on {
+    color: var(--on-brand);
+    background: var(--brand);
+    font-weight: 600;
   }
 }
 .status-pill {

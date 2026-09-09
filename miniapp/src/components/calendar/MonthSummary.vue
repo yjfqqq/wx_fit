@@ -24,6 +24,7 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 
 const props = defineProps({
   /** 归一化后的月度统计；没有数据的字段为 null，前端直接隐藏整项 */
@@ -46,7 +47,7 @@ function changeMeta(value, unit, decimals = 1) {
 
 const items = computed(() => {
   const s = props.summary || {};
-  const weight = changeMeta(s.weightChange, "kg");
+  const weight = changeMeta(weightFromKg(s.weightChange), weightUnitLabel.value);
   const waist = changeMeta(s.waistChange, "cm");
 
   const list = [

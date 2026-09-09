@@ -40,6 +40,7 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import { formatWeight } from "@/utils/weight-unit";
 
 const props = defineProps({
   /** 归一化后的单日数据；null 表示占位空格 */
@@ -57,7 +58,7 @@ const dayNum = computed(() => {
 const weightText = computed(() => {
   const w = props.day && props.day.weight;
   if (w == null) return "";
-  return Number(w).toFixed(1);
+  return formatWeight(w);
 });
 
 const levelClass = computed(() => {

@@ -1,3 +1,5 @@
+import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
+
 /**
  * 周报分享图绘制（Canvas 2D，微信小程序）
  *
@@ -307,10 +309,6 @@ function wrapText(ctx, text, maxW) {
   return lines;
 }
 
-function fmtWeight(v) {
-  return v == null ? "--" : Number(v).toFixed(1);
-}
-
 /** 2×2 数据格配置：图标名 + 浅底色 + 标签文字 */
 function gridItems(m) {
   return [
@@ -446,7 +444,7 @@ export function buildLayout(ctx, report, hasAvatar = false) {
     adviceH,
     blocks,
     footerY,
-    weight: { start: fmtWeight(m.start_weight), end: fmtWeight(m.end_weight), change: m.change },
+    weight: { start: formatWeight(m.start_weight), end: formatWeight(m.end_weight), change: m.change },
     body,
     bodyH,
     grid: gridItems(m),
@@ -567,7 +565,7 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
     const flat = Math.abs(change) < 0.05;
     const down = change < 0;
     const arrow = flat ? "" : down ? "↓" : "↑";
-    const txt = flat ? "持平" : `${arrow} ${Math.abs(change).toFixed(1)} kg`;
+    const txt = flat ? "持平" : `${arrow} ${Math.abs(weightFromKg(change)).toFixed(1)} ${weightUnitLabel.value}`;
     font(ctx, 13, true);
     const bw = ctx.measureText(txt).width + 24;
     const bh = 24;
@@ -603,7 +601,7 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
 
   font(ctx, 14);
   ctx.fillStyle = C.ink3;
-  ctx.fillText("kg", cx + w1 + 8 + w2 + 8 + w3 + 6, rowBase + 22);
+  ctx.fillText(weightUnitLabel.value, cx + w1 + 8 + w2 + 8 + w3 + 6, rowBase + 22);
 
   // 体型行：体脂 / 腰围（有数据才有，两列并排）
   if (layout.body && layout.body.length) {

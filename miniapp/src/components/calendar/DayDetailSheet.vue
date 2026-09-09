@@ -146,6 +146,7 @@
 import { computed, ref, watch, nextTick } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import { weekdayCN } from "@/utils/date";
+import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -209,14 +210,14 @@ function num(v, decimals = 1) {
 
 const weightText = computed(() => {
   const v = props.detail?.weight?.value;
-  return v == null ? "" : `${num(v)} kg`;
+  return v == null ? "" : `${formatWeight(v)} ${weightUnitLabel.value}`;
 });
 const weightChangeText = computed(() => {
   const v = props.detail?.weight?.change;
   if (v == null) return "";
   const n = Number(v);
   if (Math.abs(n) < 0.05) return "";
-  return `${n < 0 ? "↓" : "↑"} ${Math.abs(n).toFixed(1)} kg`;
+  return `${n < 0 ? "↓" : "↑"} ${Math.abs(weightFromKg(n)).toFixed(1)} ${weightUnitLabel.value}`;
 });
 const weightChangeClass = computed(() => {
   const v = props.detail?.weight?.change;

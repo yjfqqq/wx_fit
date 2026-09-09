@@ -1,5 +1,6 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="自定义食物" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <view class="card">
       <view class="card-head">
         <view class="head-l">
@@ -86,7 +87,7 @@ import { ref } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { foodApi } from "@/api";
 import { useUserStore } from "@/store/user";
-import { applyTheme } from "@/utils/theme";
+import { applyTheme, theme } from "@/utils/theme";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();

@@ -101,7 +101,10 @@ page {
   --d-base: 240ms;
   --d-slow: 420ms;
 
-  background: var(--bg);
+  /* 背景不写死：交给窗口底色（theme.json 静态配置 / setBackgroundColor 运行时设置）。
+     小程序里 .dark 加不到 page 根节点上，若这里写 background: var(--bg)，
+     page 会恒为浅色，新页面 Vue 渲染出深色内容前就会露出白底 → 切页白闪。 */
+  background: transparent;
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
     "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -156,6 +159,30 @@ page.dark,
 
   background: var(--bg);
   color: var(--ink);
+}
+
+/* ============================================================
+   窗口底色兜底（H5 / 非小程序端）
+   page 背景已置为 transparent，实际底色由 html/body 提供；
+   同时跟随手动偏好（.dark / .light）与系统偏好（媒体查询）。
+   ============================================================ */
+html body,
+uni-page-body {
+  background: #f6f8f7;
+}
+html.dark body,
+html.dark uni-page-body {
+  background: #0e1512;
+}
+html.light body,
+html.light uni-page-body {
+  background: #f6f8f7;
+}
+@media (prefers-color-scheme: dark) {
+  html:not(.light):not(.dark) body,
+  html:not(.light):not(.dark) uni-page-body {
+    background: #0e1512;
+  }
 }
 
 /* 覆盖 uni-app <button> 的默认边框与内边距 */

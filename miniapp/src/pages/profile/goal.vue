@@ -1,16 +1,17 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="目标设置" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <view class="goal-overview card">
-      <view class="goal-item"><view class="goal-circle"><text>{{ form.start_weight || "--" }}</text></view><text>起始 kg</text></view>
+      <view class="goal-item"><view class="goal-circle"><text>{{ form.start_weight || "--" }}</text></view><text>起始 {{ weightUnitLabel }}</text></view>
       <view class="goal-flow"><AppIcon name="arrow-right" size="34" /><text class="flow-tag">{{ form.daily_deficit }} 千卡/日</text></view>
-      <view class="goal-item"><view class="goal-circle target"><text>{{ form.target_weight || "--" }}</text></view><text>目标 kg</text></view>
+      <view class="goal-item"><view class="goal-circle target"><text>{{ form.target_weight || "--" }}</text></view><text>目标 {{ weightUnitLabel }}</text></view>
     </view>
 
     <view class="card">
       <view class="card-head"><view class="head-l"><text class="head-dot c-amber" /><text class="card-title">目标设置</text></view></view>
       <view class="field">
-        <text class="label">目标体重（kg）</text>
-        <view class="input-wrap"><input class="input input-big" type="digit" inputmode="decimal" v-model="form.target_weight" placeholder="例如 62.0" /><text class="unit-suffix" v-if="form.target_weight">kg</text></view>
+        <text class="label">目标体重（{{ weightUnitLabel }}）</text>
+        <view class="input-wrap"><input class="input input-big" type="digit" inputmode="decimal" v-model="form.target_weight" :placeholder="targetPlaceholder" /><text class="unit-suffix" v-if="form.target_weight">{{ weightUnitLabel }}</text></view>
       </view>
       <view class="field">
         <text class="label">每日热量缺口</text>
@@ -28,8 +29,8 @@
     <view class="card">
       <view class="card-head"><view class="head-l"><text class="head-dot c-blue" /><text class="card-title">身体数据</text></view></view>
       <view class="field-row">
-        <view class="field flex1"><text class="label">起始体重（kg）</text><view class="input-wrap"><input class="input" type="digit" inputmode="decimal" v-model="form.start_weight" placeholder="例如 68.0" /><text class="unit-suffix" v-if="form.start_weight">kg</text></view></view>
-        <view class="field flex1"><text class="label">当前体重（kg）</text><view class="current-weight">以最新体重记录为准</view></view>
+        <view class="field flex1"><text class="label">起始体重（{{ weightUnitLabel }}）</text><view class="input-wrap"><input class="input" type="digit" inputmode="decimal" v-model="form.start_weight" :placeholder="startPlaceholder" /><text class="unit-suffix" v-if="form.start_weight">{{ weightUnitLabel }}</text></view></view>
+        <view class="field flex1"><text class="label">当前体重（{{ weightUnitLabel }}）</text><view class="current-weight">以最新体重记录为准</view></view>
       </view>
     </view>
 
@@ -44,19 +45,22 @@ import { onShow } from "@dcloudio/uni-app";
 import { authApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
-import { applyTheme } from "@/utils/theme";
+import { applyTheme, theme } from "@/utils/theme";
+import { formatWeight, isJin, weightToKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const todayStr = today();
 const deficitOptions = [{ value: 200, label: "200" }, { value: 300, label: "300" }, { value: 500, label: "500" }];
 const form = ref({ start_weight: "", target_weight: "", target_date: "", daily_deficit: 300 });
-const deficitHelp = computed(() => form.value.daily_deficit === 200 ? "稳一点：进度较慢，但对日常影响更小。" : form.value.daily_deficit === 500 ? "快一点：需要更稳定的饮食和运动配合。" : "推荐：约每周 0.3 kg，兼顾速度与可持续性。 ");
+const targetPlaceholder = computed(() => (isJin.value ? "例如 124.0" : "例如 62.0"));
+const startPlaceholder = computed(() => (isJin.value ? "例如 136.0" : "例如 68.0"));
+const deficitHelp = computed(() => form.value.daily_deficit === 200 ? "稳一点：进度较慢，但对日常影响更小。" : form.value.daily_deficit === 500 ? "快一点：需要更稳定的饮食和运动配合。" : `推荐：约每周 ${formatWeight(0.3)} ${weightUnitLabel.value}，兼顾速度与可持续性。`);
 function onDate(e) { form.value.target_date = e.detail.value; }
 async function save() {
   const payload = { daily_deficit: Number(form.value.daily_deficit) };
-  if (form.value.start_weight) payload.start_weight = Number(form.value.start_weight);
-  if (form.value.target_weight) payload.target_weight = Number(form.value.target_weight);
+  if (form.value.start_weight) payload.start_weight = weightToKg(form.value.start_weight);
+  if (form.value.target_weight) payload.target_weight = weightToKg(form.value.target_weight);
   if (form.value.target_date) payload.target_date = form.value.target_date;
   await user.saveGoal(payload);
   uni.showToast({ title: "已保存", icon: "success" });
@@ -68,7 +72,7 @@ onMounted(async () => {
     const g = await authApi.getGoal();
     if (g) {
       const deficit = Number(g.daily_deficit);
-      form.value = { start_weight: g.start_weight ? String(g.start_weight) : "", target_weight: g.target_weight ? String(g.target_weight) : "", target_date: g.target_date || "", daily_deficit: [200, 300, 500].includes(deficit) ? deficit : 300 };
+      form.value = { start_weight: g.start_weight ? formatWeight(g.start_weight) : "", target_weight: g.target_weight ? formatWeight(g.target_weight) : "", target_date: g.target_date || "", daily_deficit: [200, 300, 500].includes(deficit) ? deficit : 300 };
     }
   } catch (e) { console.error(e); }
 });

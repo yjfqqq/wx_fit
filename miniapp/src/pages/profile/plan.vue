@@ -1,5 +1,6 @@
 <template>
-  <view class="page">
+  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="我的热量测算" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
+  <view class="page" :class="{ dark: theme === 'dark' }">
     <!-- ============ 每日预算（结论） ============ -->
     <view class="card hero-card">
       <view class="card-head">
@@ -92,7 +93,7 @@
       </view>
       <view class="kv">
         <text class="k">当前体重</text>
-        <text class="v num">{{ plan.current_weight != null ? plan.current_weight + " kg" : "--" }}</text>
+        <text class="v num">{{ plan.current_weight != null ? formatWeight(plan.current_weight) + " " + weightUnitLabel : "--" }}</text>
       </view>
       <view class="kv">
         <text class="k">周均变化</text>
@@ -125,7 +126,8 @@ import { ref, computed, onMounted } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { authApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
-import { applyTheme } from "@/utils/theme";
+import { applyTheme, theme } from "@/utils/theme";
+import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
@@ -181,7 +183,8 @@ const weeklyText = computed(() => {
   if (r == null) return "数据不足";
   const v = Number(r);
   if (Math.abs(v) < 0.1) return "基本持平";
-  return (v > 0 ? "+" : "") + v.toFixed(2) + " kg/周";
+  const shown = weightFromKg(v);
+  return (shown > 0 ? "+" : "") + shown.toFixed(2) + ` ${weightUnitLabel.value}/周`;
 });
 const bmiClass = computed(() => {
   const l = plan.value?.bmi_level || "";

@@ -4,24 +4,24 @@
       "path": "pages/index/index",
       "style": {
         "navigationBarTitleText": "首页",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
       "path": "pages/record/record",
       "style": {
         "navigationBarTitleText": "记录",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
       "path": "pages/trend/trend",
       "style": {
         "navigationBarTitleText": "趋势",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
@@ -29,70 +29,69 @@
       "style": {
         "navigationStyle": "custom",
         "pageOrientation": "landscape",
-        "disableScroll": true,
-        "backgroundColor": "#F6F8F7"
+        "disableScroll": true
       }
     },
     {
       "path": "pages/profile/profile",
       "style": {
         "navigationBarTitleText": "我的",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
       "path": "pages/record/food-custom",
       "style": {
         "navigationBarTitleText": "自定义食物",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
       "path": "pages/profile/plan",
       "style": {
         "navigationBarTitleText": "我的热量测算",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
       "path": "pages/profile/info",
       "style": {
         "navigationBarTitleText": "个人资料",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
       "path": "pages/profile/goal",
       "style": {
         "navigationBarTitleText": "目标设置",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     },
     {
       "path": "pages/report/report",
       "style": {
         "navigationBarTitleText": "我的周报",
-        "navigationBarBackgroundColor": "#F2F7F3",
-        "navigationBarTextStyle": "black"
+        "navigationBarBackgroundColor": "@navBg",
+        "navigationBarTextStyle": "@navText"
       }
     }
   ],
   "globalStyle": {
-    "navigationBarTextStyle": "black",
-    "navigationBarBackgroundColor": "#FFFFFF",
-    "backgroundColor": "#F2F7F3",
-    "backgroundTextStyle": "dark"
+    "navigationBarTextStyle": "@navText",
+    "navigationBarBackgroundColor": "@navBg",
+    "backgroundColor": "@bgColor",
+    "backgroundTextStyle": "@bgText"
   },
   "tabBar": {
-    "color": "#9AAEA2",
-    "selectedColor": "#0E9E68",
-    "backgroundColor": "#FFFFFF",
-    "borderStyle": "white",
+    "color": "@tabColor",
+    "selectedColor": "@tabSelected",
+    "backgroundColor": "@tabBg",
+    "borderStyle": "@tabBorder",
     "list": [
       {
         "pagePath": "pages/index/index",
