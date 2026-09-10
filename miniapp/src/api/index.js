@@ -37,6 +37,8 @@ export const recordApi = {
 export const foodApi = {
   photoConfig: () => http.get("/foods/photo/config"),
   recognizePhoto: (image_base64) => http.post("/foods/photo/recognize", { image_base64 }),
+  // 快速记录：按一段口述（如「午饭 一碗麻辣烫」）估算热量与份量
+  estimateText: (text) => http.post("/foods/text/estimate", { text }),
   search: (params) => http.get("/foods", params),
   categories: () => http.get("/foods/categories"),
   listCustom: () => http.get("/foods/custom"),

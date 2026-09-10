@@ -187,6 +187,9 @@ def add_meal(
         )
         if fav is not None:
             fav.use_count = (fav.use_count or 0) + 1
+    elif body.calories is not None:
+        # 快速记录：热量来自 AI 估算或用户手填，没有三大营养素
+        rec.calories = round(body.calories, 1)
 
     db.add(rec)
     db.commit()

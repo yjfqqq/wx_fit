@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="目标设置" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
-  <view class="page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="目标设置" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+  <view class="page">
     <view class="goal-overview card">
       <view class="goal-item"><view class="goal-circle"><text>{{ form.start_weight || "--" }}</text></view><text>起始 {{ weightUnitLabel }}</text></view>
       <view class="goal-flow"><AppIcon name="arrow-right" size="34" /><text class="flow-tag">{{ form.daily_deficit }} 千卡/日</text></view>
@@ -41,11 +41,9 @@
 
 <script setup>
 import { computed, ref, onMounted } from "vue";
-import { onShow } from "@dcloudio/uni-app";
 import { authApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
-import { applyTheme, theme } from "@/utils/theme";
 import { formatWeight, isJin, weightToKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -76,7 +74,6 @@ onMounted(async () => {
     }
   } catch (e) { console.error(e); }
 });
-onShow(() => applyTheme());
 </script>
 
 <style scoped lang="scss">

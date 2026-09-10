@@ -23,7 +23,7 @@ class WeightOut(ORMModel):
 
 
 class MealIn(BaseModel):
-    """快速记录：只传 meal_type + title
+    """快速记录：只传 meal_type + title（可另带 calories，为 AI 估算或手填值）
     查库记录：传 food_id + amount_g + food_source，后端自动算热量与营养素"""
 
     record_date: date
@@ -33,6 +33,8 @@ class MealIn(BaseModel):
     # system / custom：两张食物表 id 各自独立，必须指明查哪张
     food_source: str = Field(default="system", pattern="^(system|custom)$")
     amount_g: float | None = Field(default=None, gt=0, le=5000)
+    # 快速记录的热量：没有 food_id 时直接采用；有 food_id 时以后端算出的为准
+    calories: float | None = Field(default=None, ge=0, le=20000)
     note: str = ""
 
 

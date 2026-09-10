@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="首页" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
-  <view class="page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="首页" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+  <view class="page">
     <!-- ============ 顶部问候（浅色头部，去掉全幅渐变） ============ -->
     <view class="hero">
       <view class="hero-inner">
@@ -197,7 +197,6 @@ import { onShow } from "@dcloudio/uni-app";
 import { recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays, weekdayCN } from "@/utils/date";
-import { applyTheme, theme } from "@/utils/theme";
 import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import {
   isWerunAutoSyncEnabled,
@@ -400,7 +399,6 @@ onShow(() => {
       },
     });
   }
-  applyTheme();
 });
 
 // ---------------- 今日步数（微信运动） ----------------

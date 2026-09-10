@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`" />
-  <view class="detail-page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7" />
+  <view class="detail-page">
     <view class="topbar" :style="{ paddingRight: menuInset + 'px' }">
       <view class="topbar-left">
         <view class="back-btn hit" role="button" aria-label="返回趋势页" @click="goBack">
@@ -101,7 +101,6 @@ import { onLoad, onResize, onShow, onUnload } from "@dcloudio/uni-app";
 import uCharts from "@qiun/ucharts";
 import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
-import { applyTheme, theme } from "@/utils/theme";
 import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -296,7 +295,7 @@ const visibleSeries = computed(() => {
       name: primaryName,
       pointShape: "circle",
       textSize: 9,
-      textColor: theme.value === "dark" ? "#7FDCA9" : "#0A7A4E",
+      textColor: "#0A7A4E",
       // 日视图只有 7 个点，数值直接标在点上；周/月/年点多，标了会糊成一片
       formatter: (value) => (isDay ? Number(value).toFixed(decimals.value) : ""),
       data: displayAxisData.value.map((item) => item.value),
@@ -422,15 +421,14 @@ function computeRange() {
 }
 
 function chartColors() {
-  const dark = theme.value === "dark";
   return {
-    bg: dark ? "#16211C" : "#FFFFFF",
-    axis: dark ? "#87998F" : "#5A7568",
-    grid: dark ? "#26352E" : "#E1E8E4",
-    brand: dark ? "#4ECB8B" : "#078157",
-    ink: dark ? "#E8EFEA" : "#0F2419",
+    bg: "#FFFFFF",
+    axis: "#5A7568",
+    grid: "#E1E8E4",
+    brand: "#078157",
+    ink: "#0F2419",
     // 均线用蓝色系，跟绿色主色区分开
-    avg: dark ? "#7FB8E0" : "#3D8BC9",
+    avg: "#3D8BC9",
   };
 }
 
@@ -497,7 +495,7 @@ function buildOptions() {
         type: "curve",
         opacity: 0.28,
         // 渐变终点 uCharts 写死为 #FFFFFF 0.1，深色底会起白雾，深色模式回落纯色
-        gradient: theme.value !== "dark",
+        gradient: true,
         addLine: false,
         activeType: "hollow",
       },
@@ -604,7 +602,7 @@ onResize(() => {
   nextTick(renderChart);
 });
 
-watch([activeKey, mode, bodyMetrics, theme], renderChart);
+watch([activeKey, mode, bodyMetrics], renderChart);
 onUnload(destroyChart);
 </script>
 

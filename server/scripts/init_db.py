@@ -23,6 +23,7 @@ from app.db.seed_data import (  # noqa: E402
     POPULAR_FOODS,
 )
 from app.models import ExerciseItem, FoodItem  # noqa: E402
+from app.models.food import CustomFood, FavoriteFood  # noqa: E402
 
 
 def create_database_if_missing() -> None:
@@ -55,35 +56,110 @@ def create_tables() -> None:
 
 
 def seed_foods(db) -> int:
-    """增量导入食物库：只插入库里还没有的名字，已有记录不改动。"""
-    existing = {name for (name,) in db.query(FoodItem.name).all()}
-    rows = []
+    """导入/同步食物库。
+
+    没有的插入；**已有的按名字同步份量和营养值**——份量表是逐条维护的，
+    只插不更新的话，改完份量重跑脚本也不会生效（库里的 unit_weight_g 永远是旧的）。
+    更新按 name 匹配，不动 id，因为 meal_records.food_id 指向它。
+    """
+    existing = {row.name: row for row in db.query(FoodItem).all()}
+    inserted = updated = 0
+    missing = []
+
     for name, pinyin, initial, category, cal, protein, fat, carbs in FOODS:
-        if name in existing:
-            continue
         unit, weight = COMMON_UNITS.get(name, ("份", 100))
-        rows.append(
-            FoodItem(
-                name=name,
-                pinyin=pinyin,
-                initial=initial,
-                category=category,
-                calories_per_100g=cal,
-                protein=protein,
-                fat=fat,
-                carbs=carbs,
-                common_unit=unit,
-                unit_weight_g=weight,
-                sort_weight=90 if name in POPULAR_FOODS else 20,
+        if name not in COMMON_UNITS:
+            missing.append(name)
+
+        row = existing.get(name)
+        if row is None:
+            db.add(
+                FoodItem(
+                    name=name,
+                    pinyin=pinyin,
+                    initial=initial,
+                    category=category,
+                    calories_per_100g=cal,
+                    protein=protein,
+                    fat=fat,
+                    carbs=carbs,
+                    common_unit=unit,
+                    unit_weight_g=weight,
+                    sort_weight=90 if name in POPULAR_FOODS else 20,
+                )
             )
+            inserted += 1
+            continue
+
+        # 只在真的不一样时才写，避免每次启动都产生一堆无意义的 UPDATE
+        changed = (
+            row.common_unit != unit
+            or float(row.unit_weight_g or 0) != float(weight)
+            or float(row.calories_per_100g or 0) != float(cal)
+            or row.category != category
+            or row.pinyin != pinyin
+            or row.initial != initial
         )
-    if not rows:
-        print(f"[skip] 食物库已齐全（共 {len(existing)} 条，种子库 {len(FOODS)} 条），无需导入")
+        if changed:
+            row.pinyin = pinyin
+            row.initial = initial
+            row.category = category
+            row.calories_per_100g = cal
+            row.protein = protein
+            row.fat = fat
+            row.carbs = carbs
+            row.common_unit = unit
+            row.unit_weight_g = weight
+            row.sort_weight = 90 if name in POPULAR_FOODS else 20
+            updated += 1
+
+    if missing:
+        print(f"[warn] {len(missing)} 条食物没有份量定义，已退化为「1份=100g」："
+              f"{'、'.join(missing[:10])}{'…' if len(missing) > 10 else ''}")
+
+    if not inserted and not updated:
+        print(f"[skip] 食物库已是最新（共 {len(existing)} 条）")
         return 0
-    db.add_all(rows)
+
     db.commit()
-    print(f"[ok] 增量导入 {len(rows)} 条食物（库中原有 {len(existing)} 条，现共 {len(existing) + len(rows)} 条）")
-    return len(rows)
+    print(f"[ok] 食物库：新增 {inserted} 条，更新 {updated} 条（现共 {len(existing) + inserted} 条）")
+    return inserted + updated
+
+
+def repair_favorite_portions(db) -> int:
+    """修复历史收藏的份量。
+
+    旧版前端收藏时把 amount_g 写死成 100，导致「常吃」一键记录只落 100g——
+    一碗牛肉面记成 130 千卡而不是 520。这里按食物库现在的份量把收藏项纠正回来。
+
+    只动 amount_g == 100 的条目（那是旧 bug 的唯一签名），其余一律不碰。
+    """
+    favorites = db.query(FavoriteFood).filter(FavoriteFood.amount_g == 100).all()
+    if not favorites:
+        print("[skip] 没有需要修复的收藏份量")
+        return 0
+
+    system = {f.id: f for f in db.query(FoodItem).all()}
+    custom = {f.id: f for f in db.query(CustomFood).all()}
+
+    fixed = 0
+    for fav in favorites:
+        ref = (custom if fav.source == "custom" else system).get(fav.ref_id)
+        if ref is None:
+            continue
+        serving = float(ref.unit_weight_g or 0)
+        if serving <= 0 or serving == 100:
+            continue  # 这份食物本来一份就是 100g，没什么好修的
+        fav.amount_g = serving
+        fav.unit_weight_g = serving
+        fav.unit_name = ref.common_unit
+        fav.calories_per_100g = ref.calories_per_100g
+        fixed += 1
+
+    if fixed:
+        db.commit()
+    print(f"[ok] 收藏份量：修复 {fixed} 条（旧数据「常吃」一键记录只会记到 100g）")
+    return fixed
 
 
 def seed_exercises(db) -> int:
@@ -117,6 +193,7 @@ def main() -> None:
     db = SessionLocal()
     try:
         seed_foods(db)
+        repair_favorite_portions(db)
         seed_exercises(db)
     finally:
         db.close()

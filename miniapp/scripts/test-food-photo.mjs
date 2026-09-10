@@ -14,10 +14,12 @@ const utils = utilities();
 const source = readFileSync(new URL("../src/components/FoodPhotoRecorder.vue", import.meta.url), "utf8");
 const { descriptor } = parse(source);
 const script = compileScript(descriptor, { id: "photo-test", genDefaultAs: "component" }).content;
+// 脚本里的 import 全被剥掉了，模板用到的组件要在 globals 里补桩，否则 setup 里引用会 ReferenceError
+const AppIcon = { name: "AppIcon", props: ["name", "size", "variant", "customClass"], render: () => null };
 function recorder({ foodApi, recordApi, wx = {}, props = { recordDate: "2026-01-02", mealType: 2 } }) {
   const events = [];
   const component = vm.runInNewContext(script.replace(/^import .*;$/gm, "") + "\n;component", {
-    ref, computed, foodApi, recordApi, wx, ...utils,
+    ref, computed, foodApi, recordApi, wx, AppIcon, ...utils,
     prepareFoodPhoto: async () => "image-base64",
     uni: { showToast() {} },
   });

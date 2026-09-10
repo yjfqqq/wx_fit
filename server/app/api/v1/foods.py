@@ -11,13 +11,26 @@ from app.core.deps import get_current_user
 from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
 from app.models.record import MealRecord
 from app.models.user import User
+from app.db.food_portions import sizes_for
 from app.schemas.common import Page
-from app.schemas.food import CustomFoodIn, ExerciseItemOut, FavoriteIn, FavoriteOut, FoodOut, QuickFoodOut
+from app.schemas.food import (
+    CustomFoodIn,
+    ExerciseItemOut,
+    FavoriteIn,
+    FavoriteOut,
+    FoodOut,
+    FoodSize,
+    QuickFoodOut,
+)
 
 router = APIRouter(tags=["数据库"])
 
 
 def _food_out(food: FoodItem | CustomFood, is_custom: bool = False) -> FoodOut:
+    # 自定义食物不传名字：用户自己填的克重不该被同名的系统食物覆盖表带偏
+    sizes = sizes_for(
+        float(food.unit_weight_g or 100), None if is_custom else food.name
+    )
     return FoodOut(
         id=food.id,
         name=food.name,
@@ -28,6 +41,7 @@ def _food_out(food: FoodItem | CustomFood, is_custom: bool = False) -> FoodOut:
         carbs=food.carbs,
         common_unit=food.common_unit,
         unit_weight_g=food.unit_weight_g,
+        unit_sizes=[FoodSize(label=label, grams=grams) for label, grams in sizes],
         is_custom=is_custom,
     )
 

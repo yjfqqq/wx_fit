@@ -60,6 +60,8 @@ class Settings(BaseSettings):
 
     # AI 一键分析（OpenAI 兼容接口，DeepSeek/智谱/Kimi 等均可）。
     # AI_API_KEY 留空 = 不调 AI，直接用本地规则分析。
+    # 快速记录的「AI 估算热量」也复用这一组配置（AI_API_BASE / AI_API_KEY / AI_MODEL），
+    # 配了 KEY 就自动可用，没配则接口返回 503、前端隐藏入口。
     # 注意：云托管容器默认无公网出口，调用外部 AI 接口需在云托管控制台开启「公网出口」，
     # 否则自动回退本地规则（接口不会报错）。
     AI_API_BASE: str = "https://api.deepseek.com/v1"

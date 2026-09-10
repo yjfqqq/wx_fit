@@ -3,6 +3,13 @@ from pydantic import BaseModel, Field
 from app.schemas.common import ORMModel
 
 
+class FoodSize(BaseModel):
+    """一份食物的可选大小档，如 小 40g / 中 50g / 大 60g"""
+
+    label: str
+    grams: float
+
+
 class FoodOut(ORMModel):
     id: int
     name: str
@@ -13,6 +20,8 @@ class FoodOut(ORMModel):
     carbs: float
     common_unit: str
     unit_weight_g: float
+    # 小/中/大三档克重，中恒等于 unit_weight_g。没声明的话接口会静默丢掉这个字段。
+    unit_sizes: list[FoodSize] = []
     is_custom: bool = False
 
 

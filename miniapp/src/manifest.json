@@ -15,9 +15,7 @@
       "postcss": true,
       "minified": true
     },
-    "usingComponents": true,
-    "darkmode": true,
-    "themeLocation": "theme.json"
+    "usingComponents": true
   },
   "vueVersion": "3"
 }

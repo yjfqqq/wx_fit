@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="记录" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
-  <view class="page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="记录" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+  <view class="page">
     <!-- ============ 分段切换 ============ -->
     <view class="tabs" role="tablist" aria-label="记录类型">
       <view
@@ -172,9 +172,45 @@
             <input
               class="input"
               v-model="mealForm.title"
+              maxlength="64"
               placeholder="例如 午饭 麻辣烫"
             />
           </view>
+
+          <!-- 热量：可手填，也可让 AI 按菜名估算 -->
+          <view class="field">
+            <view class="label-row">
+              <text class="label">这餐热量</text>
+              <view
+                v-if="aiEstimateAvailable"
+                class="kb-act hit"
+                :class="{ busy: estimating }"
+                @click="estimateQuick"
+              >
+                <AppIcon name="sparkles" size="26" variant="brand" />
+                <text class="kb-act-txt">{{ estimating ? "估算中…" : estimateItems.length ? "重新估算" : "AI 估算" }}</text>
+              </view>
+            </view>
+            <view class="input-wrap">
+              <input
+                class="input kcal-input"
+                type="digit"
+                maxlength="6"
+                v-model="mealForm.calories"
+                placeholder="选填，如 650"
+                @input="onCaloriesInput"
+              />
+              <text class="unit-suffix">千卡</text>
+            </view>
+            <view class="kb-items" v-if="estimateItems.length">
+              <view class="kb-item" v-for="(it, idx) in estimateItems" :key="idx">
+                <text class="kbi-name ellipsis">{{ it.name }}</text>
+                <text class="kbi-amt">{{ it.amount_g }}g · {{ itemKcal(it) }} 千卡</text>
+              </view>
+              <text class="kb-note">AI 按常见份量估算，可以直接改上面的数字</text>
+            </view>
+          </view>
+
           <text class="tip">不填热量也能记,先记下来最重要</text>
         </block>
 
@@ -199,7 +235,7 @@
             >
               <view class="food-main">
                 <text class="food-name">{{ f.name }}</text>
-                <text class="food-cat">{{ f.category }}</text>
+                <text class="food-cat">{{ f.category }} · 1{{ f.common_unit }} ≈ {{ f.unit_weight_g }}g</text>
               </view>
               <view class="food-kcal">
                 <text class="fk-num">{{ f.calories_per_100g }}</text>
@@ -219,14 +255,37 @@
           </text>
 
           <view class="amount-box" v-if="pickedFood">
-            <text class="amount-label">
-              {{ pickedFood.name }} · 每份 {{ pickedFood.unit_weight_g }}g
-            </text>
-            <view class="amount-row">
-              <input class="input amount-input" type="digit" v-model="amountInput" />
-              <text class="amount-unit">{{ pickedFood.common_unit }}</text>
-              <view class="amount-eq">
-                <text class="ae-num">= {{ computedKcal }}</text>
+            <view class="amount-head">
+              <text class="amount-name">{{ pickedFood.name }}</text>
+              <text class="amount-density">{{ pickedFood.calories_per_100g }} 千卡/100g</text>
+            </view>
+            <text class="macro-line" v-if="pickedMacroText">{{ pickedMacroText }}</text>
+
+            <input
+              class="qty-input"
+              type="digit"
+              v-model="amountInput"
+              placeholder="1"
+              placeholder-class="qty-ph"
+            />
+
+            <!-- 克永远兜底；其余是这份食物的量词 × 小/中/大 -->
+            <view class="unit-row">
+              <view
+                v-for="u in unitOptions"
+                :key="u.key"
+                class="unit-chip"
+                :class="{ on: unitKey === u.key }"
+                @click="pickUnit(u.key)"
+              >
+                {{ u.label }}
+              </view>
+            </view>
+
+            <view class="amount-eq">
+              <text class="ae-sub">{{ amountText }}</text>
+              <view class="ae-right">
+                <text class="ae-num">≈ {{ kcalText }}</text>
                 <text class="ae-unit"> 千卡</text>
               </view>
             </view>
@@ -262,7 +321,7 @@
           </view>
           <view class="row-main">
             <text>{{ m.title }}</text>
-            <text v-if="m.note && m.note.startsWith('拍照识别')" class="photo-record-note">拍照估算 · {{ m.amount_g }}g</text>
+            <text v-if="estimateNote(m)" class="photo-record-note">{{ estimateNote(m) }}</text>
           </view>
           <view class="row-kcal" v-if="m.calories != null">
             <text class="rk-num">{{ m.calories }}</text>
@@ -384,8 +443,16 @@ import { onShow } from "@dcloudio/uni-app";
 import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays } from "@/utils/date";
-import { applyTheme, theme } from "@/utils/theme";
 import { consumeIntent } from "@/utils/record-intent";
+import {
+  GRAM_KEY,
+  gramsOfUnit,
+  quantityAfterSwitch,
+  roundGrams,
+  totalGramsOf,
+  unitLabelOf,
+  unitOptionsOf,
+} from "@/utils/portion-unit";
 import {
   WEIGHT_UNIT_JIN,
   formatWeight,
@@ -461,19 +528,137 @@ const mealTypes = [
   { value: 4, label: "加餐", short: "加", icon: "meal-cookie", variant: "default" },
 ];
 const mealMode = ref("quick");
-const mealForm = ref({ meal_type: 2, title: "" });
+const mealForm = ref({ meal_type: 2, title: "", calories: "" });
 const keyword = ref("");
 const foodResults = ref([]);
 const pickedFood = ref(null);
 const amountInput = ref("1");
+// 当前选中的计量单位：g 或 小/中/大（对应 pickedFood.unit_sizes）
+const unitKey = ref("中");
 const mealList = ref([]);
 let searchTimer = null;
 
+// ---------------- 快速记录的热量估算 ----------------
+const estimateItems = ref([]);        // AI 拆出的食物明细，仅作展示
+const estimating = ref(false);
+const aiEstimateAvailable = ref(true); // 后端未配 AI 时置 false，隐藏入口
+const kcalFromAI = ref(false);         // 数字来自 AI 且未被手改，保存时才标「估算」
+
+function itemKcal(item) {
+  return Math.round((Number(item.amount_g) * Number(item.calories_per_100g)) / 100);
+}
+
+async function estimateQuick() {
+  if (estimating.value) return;
+  const text = mealForm.value.title.trim();
+  if (!text) return uni.showToast({ title: "先写吃了什么", icon: "none" });
+  estimating.value = true;
+  try {
+    const res = await foodApi.estimateText(text);
+    const items = res.items || [];
+    if (!items.length) return uni.showToast({ title: "没看懂这餐吃了什么", icon: "none" });
+    estimateItems.value = items;
+    mealForm.value.calories = String(items.reduce((n, it) => n + itemKcal(it), 0));
+    kcalFromAI.value = true;
+  } catch (err) {
+    // 具体原因（未开通 / 超时 / 服务不可用）由请求层统一提示，这里只处理入口收敛
+    if (/暂未开通/.test(err.message || "")) aiEstimateAvailable.value = false;
+  } finally {
+    estimating.value = false;
+  }
+}
+
+/** 手改数字 = 不再算 AI 估算，免得明明是自己填的还标「估算」 */
+function onCaloriesInput() {
+  kcalFromAI.value = false;
+}
+
+// 菜名变了，之前的估算就不再对应，清掉避免留下对不上的明细
+watch(
+  () => mealForm.value.title,
+  () => {
+    if (!estimateItems.value.length) return;
+    estimateItems.value = [];
+    if (kcalFromAI.value) {
+      mealForm.value.calories = "";
+      kcalFromAI.value = false;
+    }
+  }
+);
+
+function resetQuickMeal() {
+  mealForm.value.title = "";
+  mealForm.value.calories = "";
+  estimateItems.value = [];
+  kcalFromAI.value = false;
+}
+
+/** 列表里的来源备注：拍照带克数，AI 估算只需标明是估算值 */
+function estimateNote(m) {
+  const note = m.note || "";
+  if (note.startsWith("拍照识别")) return `拍照估算 · ${m.amount_g}g`;
+  if (note.startsWith("AI 估算")) return "AI 估算 · 热量为估算值";
+  return "";
+}
+
+// 常见份量：单位为 g 时是「克数」，否则是「份数」，乘 gramsPerUnit 得到克数
+const unitOptions = computed(() => unitOptionsOf(pickedFood.value));
+
+const gramsPerUnit = computed(() =>
+  gramsOfUnit(unitOptions.value, unitKey.value, Number(pickedFood.value?.unit_weight_g) || 1)
+);
+
+const totalGrams = computed(() =>
+  totalGramsOf(
+    unitOptions.value,
+    unitKey.value,
+    amountInput.value,
+    Number(pickedFood.value?.unit_weight_g) || 1
+  )
+);
+
 const computedKcal = computed(() => {
   if (!pickedFood.value) return 0;
-  const grams = Number(amountInput.value || 0) * Number(pickedFood.value.unit_weight_g);
-  return Math.round((Number(pickedFood.value.calories_per_100g) * grams) / 100);
+  return Math.round((Number(pickedFood.value.calories_per_100g) * totalGrams.value) / 100);
 });
+
+// 清空输入框时别显示「≈ 0 千卡」，那看着像算错了
+const kcalText = computed(() =>
+  Number(amountInput.value || 0) && pickedFood.value ? String(computedKcal.value) : "—"
+);
+
+const amountText = computed(() => {
+  if (!Number(amountInput.value || 0)) return "填个数看看";
+  const grams = `${roundGrams(totalGrams.value)}g`;
+  if (unitKey.value === GRAM_KEY) return grams;
+  const label = unitLabelOf(unitOptions.value, unitKey.value);
+  return `${amountInput.value} ${label} = ${grams}`;
+});
+
+/** 营养素是「每 100g」的固定值，不随份量变，所以单独一行说明 */
+const pickedMacroText = computed(() => {
+  const f = pickedFood.value;
+  if (!f) return "";
+  const protein = Number(f.protein) || 0;
+  const fat = Number(f.fat) || 0;
+  const carbs = Number(f.carbs) || 0;
+  if (!protein && !fat && !carbs) return "";
+  return `每 100g：蛋白质 ${protein}g · 脂肪 ${fat}g · 碳水 ${carbs}g`;
+});
+
+/** 换单位：量词之间只换档位（数量不变），只有跨到「克」才折算克数 */
+function pickUnit(key) {
+  if (key === unitKey.value || !pickedFood.value) return;
+  const next = quantityAfterSwitch({
+    options: unitOptions.value,
+    from: unitKey.value,
+    to: key,
+    qty: amountInput.value,
+    fallbackGrams: Number(pickedFood.value.unit_weight_g) || 1,
+  });
+  unitKey.value = key;
+  amountInput.value = next || "1";
+}
 
 function onSearch() {
   clearTimeout(searchTimer);
@@ -494,6 +679,7 @@ function onSearch() {
 function pickFood(f) {
   pickedFood.value = f;
   amountInput.value = "1";
+  unitKey.value = "中";
 }
 
 async function saveMeal() {
@@ -502,17 +688,31 @@ async function saveMeal() {
     if (!mealForm.value.title.trim())
       return uni.showToast({ title: "写点什么吧", icon: "none" });
     payload.title = mealForm.value.title.trim();
+    // 热量选填：填了就得是个合法数字，不能把 NaN / 超界值丢给后端
+    const raw = String(mealForm.value.calories).trim();
+    if (raw) {
+      const kcal = Number(raw);
+      if (!Number.isFinite(kcal) || kcal <= 0 || kcal > 20000)
+        return uni.showToast({ title: "热量填 1~20000 的数字", icon: "none" });
+      payload.calories = Math.round(kcal * 10) / 10;
+      if (kcalFromAI.value) payload.note = "AI 估算 · 热量为估算值";
+    }
   } else {
     if (!pickedFood.value) return uni.showToast({ title: "先选个食物", icon: "none" });
+    const grams = roundGrams(totalGrams.value);
+    if (!grams || grams <= 0)
+      return uni.showToast({ title: "填一下吃了多少", icon: "none" });
+    if (grams > 5000)
+      return uni.showToast({ title: "份量超出上限，检查一下数字", icon: "none" });
     payload.food_id = pickedFood.value.id;
     // 系统食物和自定义食物是两张表，必须告诉后端 food_id 指哪张
     payload.food_source = pickedFood.value.is_custom ? "custom" : "system";
-    payload.amount_g =
-      Number(amountInput.value || 0) * Number(pickedFood.value.unit_weight_g);
+    // 不管用户按克还是按份填，入库统一折算成克
+    payload.amount_g = grams;
   }
   await recordApi.addMeal(payload);
   uni.showToast({ title: "已记录", icon: "success" });
-  mealForm.value.title = "";
+  resetQuickMeal();
   pickedFood.value = null;
   keyword.value = "";
   foodResults.value = [];
@@ -609,7 +809,8 @@ async function toggleFav(f) {
         source,
         ref_id: f.id,
         name: f.name,
-        amount_g: 100,
+        // 记的是「一份」不是 100g：收藏后一键记录要落一整碗牛肉面 400g，不能写死成 100g
+        amount_g: Number(f.unit_weight_g) || 100,
         calories_per_100g: Number(f.calories_per_100g) || 0,
         unit_name: f.common_unit || "克",
         unit_weight_g: Number(f.unit_weight_g) || 100,
@@ -763,7 +964,6 @@ async function loadDay() {
 }
 
 onShow(() => {
-  applyTheme();
   // 补记：从减肥日历带着「日期 + 记录类型」进来时，日期必须停在目标日，不能是今天
   const intent = consumeIntent();
   if (intent) {
@@ -1317,6 +1517,74 @@ button.btn {
   font-weight: 500;
 }
 
+/* ============ 快速记录·热量估算 ============ */
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+  .label {
+    margin-bottom: 0;
+  }
+}
+.kb-act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  min-height: 64rpx;
+  padding: 0 22rpx;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  transition: opacity var(--d-fast) var(--e-out);
+  &:active {
+    opacity: 0.6;
+  }
+  &.busy {
+    opacity: 0.5;
+  }
+}
+.kb-act-txt {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--brand);
+}
+/* 右侧有「千卡」后缀，输入区要给它让位 */
+.kcal-input {
+  padding-right: 130rpx;
+  font-variant-numeric: tabular-nums;
+}
+.kb-items {
+  margin-top: 16rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.kb-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 6rpx 0;
+}
+.kbi-name {
+  flex: 1;
+  font-size: 25rpx;
+  color: var(--ink-2);
+}
+.kbi-amt {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.kb-note {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: var(--ink-3);
+}
+
 /* ============ 食物搜索结果 ============ */
 .food-list {
   max-height: 460rpx;
@@ -1390,39 +1658,92 @@ button.btn {
 .amount-box {
   background: var(--surface-2);
   border-radius: var(--r-md);
-  padding: 20rpx 24rpx;
+  padding: 24rpx;
   margin-bottom: 20rpx;
 }
-.amount-label {
-  display: block;
-  font-size: 22rpx;
-  color: var(--ink-2);
-  margin-bottom: 12rpx;
-}
-.amount-row {
+.amount-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
 }
-.amount-input {
-  width: 200rpx;
-  height: 84rpx;
-  padding: 0 20rpx;
-  font-size: 34rpx;
+.amount-name {
+  font-size: 28rpx;
   font-weight: 600;
-  background: var(--card);
+  color: var(--ink);
 }
-.amount-unit {
-  font-size: 26rpx;
-  color: var(--ink-2);
-  margin-left: 16rpx;
+.amount-density {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+.macro-line {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: var(--ink-3);
+}
+/* 一屏唯一的重心：大数字 + 下划线，跟常见记食 App 的手感一致 */
+.qty-input {
+  width: 100%;
+  height: 112rpx;
+  margin-top: 12rpx;
+  padding: 0;
+  text-align: center;
+  font-size: 56rpx;
+  font-weight: 700;
+  letter-spacing: -1rpx;
+  color: var(--ink);
+  background: transparent;
+  border-bottom: 2rpx solid var(--line-strong);
+  font-variant-numeric: tabular-nums;
+}
+.qty-ph {
+  font-size: 40rpx;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.unit-row {
+  display: flex;
+  gap: 10rpx;
+  margin-top: 24rpx;
+}
+.unit-chip {
+  flex: 1;
+  min-width: 0;
+  padding: 14rpx 4rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  background: var(--card);
+  border: 1rpx solid var(--line-strong);
+  border-radius: var(--r-md);
+  transition: all var(--d-fast) var(--e-out);
+  &.on {
+    background: var(--brand-tint);
+    border-color: var(--brand);
+    color: var(--brand-deep);
+    font-weight: 600;
+  }
 }
 .amount-eq {
-  margin-left: auto;
-  text-align: right;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 18rpx;
+  .ae-sub {
+    font-size: 22rpx;
+    color: var(--ink-3);
+  }
+  .ae-right {
+    flex-shrink: 0;
+  }
   .ae-num {
     font-size: 32rpx;
     font-weight: 700;
     color: var(--brand-deep);
+    font-variant-numeric: tabular-nums;
   }
   .ae-unit {
     font-size: 20rpx;

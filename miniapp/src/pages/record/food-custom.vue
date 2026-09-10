@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="自定义食物" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
-  <view class="page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="自定义食物" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+  <view class="page">
     <view class="card">
       <view class="card-head">
         <view class="head-l">
@@ -8,7 +8,7 @@
           <text class="card-title">新增自定义食物</text>
         </view>
       </view>
-      <text class="sub">用于记录食物库里没有的菜,数值按每 100g 填</text>
+      <text class="sub">按你平时怎么吃来填就行,记的时候选份数</text>
 
       <view class="field">
         <text class="label">名称</text>
@@ -17,13 +17,45 @@
 
       <view class="field-row">
         <view class="field flex1">
-          <text class="label">热量（千卡/100g）</text>
-          <input class="input" type="digit" v-model="form.calories_per_100g" placeholder="0" />
+          <text class="label">份量单位</text>
+          <input class="input" v-model="form.common_unit" placeholder="碗" />
         </view>
         <view class="field flex1">
-          <text class="label">每份克重（g）</text>
-          <input class="input" type="digit" v-model="form.unit_weight_g" placeholder="100" />
+          <text class="label">1{{ form.common_unit || "份" }}多少克</text>
+          <input class="input" type="digit" v-model="form.unit_weight_g" placeholder="400" />
         </view>
+      </view>
+
+      <view class="field">
+        <view class="kcal-head">
+          <text class="label">热量</text>
+          <view class="km-switch">
+            <view
+              class="km"
+              :class="{ on: kcalMode === 'serving' }"
+              @click="kcalMode = 'serving'"
+            >
+              按一份填
+            </view>
+            <view
+              class="km"
+              :class="{ on: kcalMode === 'per100' }"
+              @click="kcalMode = 'per100'"
+            >
+              按 100g 填
+            </view>
+          </view>
+        </view>
+        <view class="input-wrap">
+          <input
+            class="input"
+            type="digit"
+            v-model="form.kcal"
+            :placeholder="kcalMode === 'serving' ? '例如 520' : '例如 130'"
+          />
+          <text class="unit-suffix">{{ kcalMode === "serving" ? "千卡/份" : "千卡/100g" }}</text>
+        </view>
+        <text class="kcal-eq" v-if="kcalEq">{{ kcalEq }}</text>
       </view>
 
       <view class="macro-head">
@@ -51,11 +83,6 @@
         </view>
       </view>
 
-      <view class="field">
-        <text class="label">份量单位</text>
-        <input class="input" v-model="form.common_unit" placeholder="份" />
-      </view>
-
       <button class="btn" @click="save">保存</button>
       <text class="hint">只填热量也能用,三大营养素可以留空</text>
     </view>
@@ -72,9 +99,8 @@
         <view class="row-ico"><AppIcon name="tools-kitchen-2" size="38" variant="amber" /></view>
         <view class="row-main">
           <text class="fname">{{ f.name }}</text>
-          <text class="fsub">
-            {{ f.calories_per_100g }} 千卡/100g · 1{{ f.common_unit }} = {{ f.unit_weight_g }}g
-          </text>
+          <text class="fsub">1{{ f.common_unit }} {{ f.unit_weight_g }}g · {{ f.calories_per_100g }} 千卡/100g</text>
+          <text class="fsub2">≈ {{ servingKcal(f) }} 千卡/{{ f.common_unit }}</text>
         </view>
         <text class="del" @click="remove(f.id)">删除</text>
       </view>
@@ -83,49 +109,77 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { foodApi } from "@/api";
 import { useUserStore } from "@/store/user";
-import { applyTheme, theme } from "@/utils/theme";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const list = ref([]);
-const form = ref({
+// 用户手上通常只有「一份的热量」（菜单/经验），不该逼他先除以克重再乘 100
+const kcalMode = ref("serving");
+const emptyForm = () => ({
   name: "",
-  calories_per_100g: "",
+  kcal: "",
   protein: "0",
   fat: "0",
   carbs: "0",
-  common_unit: "份",
-  unit_weight_g: "100",
+  common_unit: "碗",
+  unit_weight_g: "400",
 });
+const form = ref(emptyForm());
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+const kcalEq = computed(() => {
+  const value = Number(form.value.kcal);
+  const grams = Number(form.value.unit_weight_g);
+  if (!form.value.kcal || !Number.isFinite(value) || value <= 0) return "";
+  if (!Number.isFinite(grams) || grams <= 0) {
+    return kcalMode.value === "serving" ? "填一下「1 份多少克」才能换算" : "";
+  }
+  const unit = form.value.common_unit || "份";
+  return kcalMode.value === "serving"
+    ? `≈ ${round1((value * 100) / grams)} 千卡/100g`
+    : `1${unit} ${grams}g ≈ ${round1((value * grams) / 100)} 千卡`;
+});
+
+function servingKcal(f) {
+  return Math.round((Number(f.calories_per_100g) * Number(f.unit_weight_g)) / 100);
+}
 
 async function save() {
   if (!form.value.name.trim()) {
     return uni.showToast({ title: "填个名字吧", icon: "none" });
   }
-  const payload = {
+  const grams = Number(form.value.unit_weight_g);
+  const raw = Number(form.value.kcal);
+  let per100 = 0;
+  if (kcalMode.value === "serving") {
+    if (raw > 0 && (!Number.isFinite(grams) || grams <= 0)) {
+      return uni.showToast({ title: "先填 1 份多少克", icon: "none" });
+    }
+    per100 = raw > 0 ? (raw * 100) / grams : 0;
+  } else {
+    per100 = Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }
+  // 后端 calories_per_100g 上限 1000，超了会被 422 挡回来
+  if (per100 > 1000) {
+    return uni.showToast({ title: "换算后超过 1000 千卡/100g，检查一下数字", icon: "none" });
+  }
+
+  await foodApi.addCustom({
     name: form.value.name.trim(),
-    calories_per_100g: Number(form.value.calories_per_100g) || 0,
+    calories_per_100g: round1(per100),
     protein: Number(form.value.protein) || 0,
     fat: Number(form.value.fat) || 0,
     carbs: Number(form.value.carbs) || 0,
     common_unit: form.value.common_unit || "份",
-    unit_weight_g: Number(form.value.unit_weight_g) || 100,
-  };
-  await foodApi.addCustom(payload);
+    unit_weight_g: Number.isFinite(grams) && grams > 0 ? grams : 100,
+  });
   uni.showToast({ title: "已添加", icon: "success" });
-  form.value = {
-    name: "",
-    calories_per_100g: "",
-    protein: "0",
-    fat: "0",
-    carbs: "0",
-    common_unit: "份",
-    unit_weight_g: "100",
-  };
+  form.value = emptyForm();
   load();
 }
 
@@ -145,7 +199,6 @@ async function load() {
 
 onShow(() => {
   load();
-  applyTheme();
 });
 </script>
 
@@ -230,6 +283,56 @@ onShow(() => {
   font-size: 30rpx;
   color: var(--ink);
   box-sizing: border-box;
+}
+.input-wrap {
+  position: relative;
+}
+.input-wrap .input {
+  padding-right: 170rpx;
+}
+.unit-suffix {
+  position: absolute;
+  right: 24rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 24rpx;
+  color: var(--ink-3);
+}
+
+/* 热量：按一份填 / 按 100g 填 */
+.kcal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+  .label {
+    margin-bottom: 0;
+  }
+}
+.km-switch {
+  display: flex;
+  background: var(--surface-2);
+  border-radius: var(--r-pill);
+  padding: 4rpx;
+}
+.km {
+  padding: 8rpx 20rpx;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  border-radius: var(--r-pill);
+  transition: all var(--d-fast) var(--e-out);
+  &.on {
+    background: var(--card);
+    color: var(--brand);
+    font-weight: 600;
+    box-shadow: var(--shadow-card);
+  }
+}
+.kcal-eq {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: var(--brand-deep);
 }
 
 /* 三大营养素 */
@@ -357,6 +460,13 @@ button.btn {
   font-size: 20rpx;
   color: var(--ink-3);
   margin-top: 6rpx;
+}
+.fsub2 {
+  display: block;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--brand-deep);
+  margin-top: 4rpx;
 }
 .del {
   font-size: 24rpx;

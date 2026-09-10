@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="我的周报" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
-  <view class="page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="我的周报" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+  <view class="page">
     <!-- ============ 头部：周报区间 + 翻周 ============ -->
     <view class="hero">
       <view class="hero-inner">
@@ -132,12 +132,11 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { onLoad, onShareAppMessage, onShow } from "@dcloudio/uni-app";
+import { onLoad, onShareAppMessage } from "@dcloudio/uni-app";
 import { weeklyApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { CARD_W, buildLayout, drawCard } from "@/utils/share-card";
 import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
-import { applyTheme, theme } from "@/utils/theme";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
@@ -469,7 +468,6 @@ async function saveImage() {
 }
 
 onLoad(() => load());
-onShow(() => applyTheme());
 
 onShareAppMessage(() => ({
   title: `我的减肥周报 ${report.value?.date_range_text || ""}`,

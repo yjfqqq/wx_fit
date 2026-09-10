@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="趋势" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
-  <view class="page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="趋势" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+  <view class="page">
     <!-- 趋势 / 日历 二级切换（日历归属「数据」模块，不新增底部 Tab） -->
     <view class="subtabs" role="tablist" aria-label="趋势与日历切换">
       <view
@@ -217,7 +217,6 @@ import { ref, computed, getCurrentInstance, watch, nextTick } from "vue";
 import { onHide, onShow, onUnload } from "@dcloudio/uni-app";
 import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
-import { applyTheme, theme } from "@/utils/theme";
 import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 import WeightCalendar from "@/components/calendar/WeightCalendar.vue";
@@ -448,7 +447,7 @@ const chartSeries = computed(() => {
       name: "实测" + activeLabel.value,
       pointShape: "circle",
       textSize: 9,
-      textColor: theme.value === "dark" ? "#7FDCA9" : "#0A7A4E",
+      textColor: "#0A7A4E",
       formatter: (v) => Number(v).toFixed(dec),
       data: bodyPoints.value.map((p) => (p.value == null ? null : Number(p.value))),
     },
@@ -537,15 +536,14 @@ function computeRange() {
 function buildOpts() {
   const { min, max, split, decimals } = computeRange();
   // 主题感知：深色模式下把图表字面量配色切到暗色板（canvas 不支持 CSS 变量）
-  const dark = theme.value === "dark";
   const c = {
-    bg: dark ? "#16211C" : "#FFFFFF",
-    axis: dark ? "#87998F" : "#5A7568",
-    line: dark ? "#26352E" : "#E1E8E4",
-    brand: dark ? "#4ECB8B" : "#078157",
-    ink: dark ? "#E8EFEA" : "#0F2419",
+    bg: "#FFFFFF",
+    axis: "#5A7568",
+    line: "#E1E8E4",
+    brand: "#078157",
+    ink: "#0F2419",
     // 均线换成蓝色系，跟绿色主色区分开（浅色 #3D8BC9 / 深色 #7FB8E0）
-    avg: dark ? "#7FB8E0" : "#3D8BC9",
+    avg: "#3D8BC9",
   };
   const display = centerSparseChart(chartCats.value, chartSeries.value);
   return {
@@ -695,13 +693,12 @@ function niceCalMax() {
 }
 
 function buildCalOpts() {
-  const dark = theme.value === "dark";
   const c = {
-    bg: dark ? "#16211C" : "#FFFFFF",
-    axis: dark ? "#87998F" : "#5A7568",
-    line: dark ? "#26352E" : "#E1E8E4",
-    intake: dark ? "#4ECB8B" : "#06794C",
-    burn: dark ? "#7FB8E0" : "#3D8BC9",
+    bg: "#FFFFFF",
+    axis: "#5A7568",
+    line: "#E1E8E4",
+    intake: "#06794C",
+    burn: "#3D8BC9",
   };
   const display = centerSparseChart(
     calories.value.map((item, index, list) =>
@@ -779,7 +776,7 @@ function buildCalOpts() {
         borderWidth: 1,
         borderColor: c.intake,
         bgColor: c.bg,
-        fontColor: dark ? "#E8EFEA" : "#0F2419",
+        fontColor: "#0F2419",
       },
     },
   };
@@ -892,11 +889,6 @@ watch(tab, (v) => {
   });
 });
 
-// 主题切换时重绘图表（canvas 用字面量配色，需主动重建）
-watch(theme, () => {
-  render();
-  renderCalChart();
-});
 onHide(() => {
   destroyChart();
   destroyCalChart();

@@ -1,6 +1,6 @@
 <template>
-  <page-meta :background-text-style="theme === 'dark' ? 'light' : 'dark'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-top="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :background-color-bottom="theme === 'dark' ? '#0E1512' : '#F6F8F7'" :page-style="`background-color:${theme === 'dark' ? '#0E1512' : '#F6F8F7'}`"><navigation-bar title="我的" :front-color="theme === 'dark' ? '#ffffff' : '#000000'" :background-color="theme === 'dark' ? '#0E1512' : '#F6F8F7'" /></page-meta>
-  <view class="page" :class="{ dark: theme === 'dark' }">
+<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="我的" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+  <view class="page">
     <!-- ============ 顶部个人主页（横向排布，170px 级 → 190rpx 级） ============ -->
     <view class="profile-hero">
       <!-- #ifdef MP-WEIXIN -->
@@ -76,9 +76,8 @@
 
     <view class="grp">数据与设置</view>
     <view class="card menu-list-card">
-      <view class="menu" @click="toggleTheme" role="button" aria-label="浅色和深色主题切换"><view class="menu-left"><view class="menu-ico theme"><AppIcon name="star" size="38" /></view><view class="menu-txt"><text class="menu-title">主题模式</text><text class="menu-sub">{{ themeText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: theme === 'dark' }" role="switch" :aria-checked="theme === 'dark'"><view class="knob" /></view></view></view>
       <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico data"><AppIcon name="scale" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
-      <!-- 「我的健康档案」暂未实现，提审前先隐藏：审核员遍历页面看到「即将上线」会判功能不完整 -->
+      <view class="menu" @click="goHealth"><view class="menu-left"><view class="menu-ico health"><AppIcon name="heartbeat" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ healthSummary }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" variant="blue" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" variant="brand" /></view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
       <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help"><AppIcon name="help-circle" size="38" /></view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><AppIcon name="chevron-right" size="36" /></view>
@@ -102,7 +101,6 @@ import { authApi, recordApi, statsApi, subscribeApi } from "@/api";
 import { BASE_URL } from "@/api/request";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
-import { theme, setTheme, applyTheme } from "@/utils/theme";
 import {
   WEIGHT_UNIT_JIN,
   WEIGHT_UNIT_KG,
@@ -151,9 +149,6 @@ const remindText = computed(() =>
     ? `已开启 · 每天 ${remind.value.remind_time}`
     : "未开启"
 );
-const themeText = computed(() =>
-  theme.value === "dark" ? "深色模式 · 减少夜间亮度" : "浅色模式 · 清爽明亮"
-);
 // 「个人资料」菜单项摘要：性别 · 年龄 · 身高 · 活动量
 const profileDone = computed(() => !!(form.value.gender && form.value.height_cm));
 const profileSummary = computed(() => {
@@ -176,6 +171,12 @@ const planSub = computed(() => {
   const p = plan.value;
   if (!p || p.bmr == null || p.tdee == null) return "补全资料后自动测算每日预算";
   return `BMR ${Math.round(p.bmr)} · TDEE ${Math.round(p.tdee)} 千卡`;
+});
+// 「我的健康档案」菜单摘要：BMI 是档案的主指标，缺资料时退化成引导文案
+const healthSummary = computed(() => {
+  const p = plan.value;
+  if (!p || p.bmi == null) return "补全身高体重后生成";
+  return `BMI ${p.bmi}${p.bmi_level ? " · " + p.bmi_level : ""}`;
 });
 const lostText = computed(() => {
   const v = overview.value?.total_lost;
@@ -347,10 +348,8 @@ function changeWeightUnit(unit) {
 function goCustom() {
   uni.navigateTo({ url: "/pages/record/food-custom" });
 }
-// 提审前已隐藏「我的健康档案」入口（占位功能会被判不完整）。
-// 功能做完时：把 template 里菜单项的注释解开、恢复 @click="showHealthTip" 即可。
-function showHealthTip() {
-  uni.showToast({ title: "健康档案功能即将上线", icon: "none" });
+function goHealth() {
+  uni.navigateTo({ url: "/pages/profile/health" });
 }
 function showHelp() {
   uni.showModal({
@@ -556,12 +555,7 @@ async function load() {
 
 onShow(() => {
   load();
-  applyTheme(); // 进入本页时同步深色类（导航回来也保持）
 });
-
-function toggleTheme() {
-  setTheme(theme.value === "dark" ? "light" : "dark");
-}
 
 /**
  * 复制备案号到剪贴板
@@ -1081,7 +1075,6 @@ button.btn {
   &.calorie { background: var(--amber-tint); }
   &.week { background: var(--blue-tint); }
   &.health { background: var(--blue-tint); }
-  &.theme { background: var(--surface-2); }
   &.help { background: var(--surface-2); }
   &.clear { background: var(--red-tint); }
 }
