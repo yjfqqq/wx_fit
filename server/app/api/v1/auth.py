@@ -2,7 +2,6 @@ import base64
 import binascii
 import os
 import re
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
 from sqlalchemy import select
@@ -12,6 +11,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.security import create_access_token
+from app.core.time import now_cn_naive
 from app.models.user import Goal, User, UserProfile
 from app.schemas.auth import (
     AvatarBase64In,
@@ -51,7 +51,8 @@ def _save_avatar_file(user_id: int, data: bytes, ext: str) -> str:
     """写入 {UPLOAD_DIR}/avatars，返回供前端使用的相对地址"""
     avatars_dir = os.path.join(settings.UPLOAD_DIR, "avatars")
     os.makedirs(avatars_dir, exist_ok=True)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    # 北京时间时间戳：文件名要能对照运维日志看，别落成 UTC
+    ts = now_cn_naive().strftime("%Y%m%d%H%M%S")
     filename = f"u{user_id}_{ts}{ext}"
     with open(os.path.join(avatars_dir, filename), "wb") as f:
         f.write(data)
@@ -71,7 +72,6 @@ def _avatar_local_path(avatar_url: str) -> str | None:
 def _profile_out(user: User, profile: UserProfile | None) -> ProfileOut:
     return ProfileOut(
         id=user.id,
-        openid=user.openid,
         nickname=user.nickname,
         avatar_url=user.avatar_url,
         gender=profile.gender if profile else 0,
@@ -79,6 +79,27 @@ def _profile_out(user: User, profile: UserProfile | None) -> ProfileOut:
         height_cm=profile.height_cm if profile else None,
         activity_level=profile.activity_level if profile else 1,
     )
+
+
+def _read_limited(stream, limit: int) -> bytes:
+    """边读边判大小，超限立刻停。
+
+    不能用 `stream.read()`：那是先把整个请求体读进内存再判断，
+    攻击者发 1GB 请求体就能打满内存。
+    """
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = stream.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise HTTPException(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "头像不能超过 2MB"
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 @router.post(
@@ -105,9 +126,13 @@ def test_login(db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=LoginOut, summary="微信小程序静默登录")
 async def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
-    # 微信云托管场景：小程序经 callContainer/安全网关调用时，网关会注入 x-wx-openid，
-    # 此时无需再外呼 jscode2session（也绕开了容器无公网出口的问题）
-    wx_openid = request.headers.get("x-wx-openid")
+    # 微信云托管场景：请求经 callContainer 网关进入时，网关会用真实 openid 注入
+    # （并覆盖客户端伪造的同名头），此时无需外呼 jscode2session。
+    # 但这层安全完全依赖网关存在：公网直连部署下任何人都能伪造该头登录他人账号，
+    # 因此必须显式开启 TRUST_OPENID_HEADER，默认关闭。
+    wx_openid = (
+        request.headers.get("x-wx-openid") if settings.TRUST_OPENID_HEADER else None
+    )
     if wx_openid:
         openid = wx_openid
     else:
@@ -142,9 +167,8 @@ def upload_avatar(
     db: Session = Depends(get_db),
 ):
     ext = _ALLOWED_AVATAR_TYPES.get((file.content_type or "").split(";")[0].strip())
-    data = file.file.read()
-    if len(data) > _MAX_AVATAR_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "头像不能超过 2MB")
+    # 边读边判大小，超限即 413；不能先 read() 再判断，那会把整个请求体读进内存
+    data = _read_limited(file.file, _MAX_AVATAR_BYTES)
     # content-type 缺失或不常见时（微信临时文件常为 octet-stream）按文件头兜底
     if ext is None:
         ext = _sniff_ext(data)
@@ -244,16 +268,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
         db.add(profile)
         db.commit()
         db.refresh(profile)
-    return ProfileOut(
-        id=user.id,
-        openid=user.openid,
-        nickname=user.nickname,
-        avatar_url=user.avatar_url,
-        gender=profile.gender,
-        birthday=profile.birthday,
-        height_cm=profile.height_cm,
-        activity_level=profile.activity_level,
-    )
+    return _profile_out(user, profile)
 
 
 @router.put("/profile", response_model=ProfileOut, summary="更新用户资料")
@@ -273,22 +288,12 @@ def update_profile(
         if value is not None:
             setattr(profile, field, value)
     if body.nickname is not None:
+        # avatar_url 不接受客户端写入，改头像走 /auth/avatar-base64
         user.nickname = body.nickname
-    if body.avatar_url is not None:
-        user.avatar_url = body.avatar_url
 
     db.commit()
     db.refresh(profile)
-    return ProfileOut(
-        id=user.id,
-        openid=user.openid,
-        nickname=user.nickname,
-        avatar_url=user.avatar_url,
-        gender=profile.gender,
-        birthday=profile.birthday,
-        height_cm=profile.height_cm,
-        activity_level=profile.activity_level,
-    )
+    return _profile_out(user, profile)
 
 
 @router.get("/goal", response_model=GoalOut, summary="读取减重目标")

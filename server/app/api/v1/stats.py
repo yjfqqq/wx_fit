@@ -34,6 +34,7 @@ from app.services.calc import (
 )
 from app.services.summary import get_body_series, get_weight_series
 from app.schemas.auth import PlanOut
+from app.core.time import today_cn
 
 router = APIRouter(prefix="/stats", tags=["统计"])
 
@@ -50,7 +51,7 @@ def weight_stats(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    end = date.today()
+    end = today_cn()
     start = end - timedelta(days=days - 1)
     pairs = get_weight_series(db, user.id, start, end)
     by_date = dict(pairs)
@@ -106,7 +107,7 @@ def body_stats(
     height = float(profile.height_cm) if profile and profile.height_cm else None
     gender = profile.gender if profile else 0
 
-    end = date.today()
+    end = today_cn()
     start = end - timedelta(days=days - 1)
     series = get_body_series(db, user.id, start, end)
     by_date = {s["date"]: s for s in series}
@@ -174,7 +175,7 @@ def calorie_stats(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    end = date.today()
+    end = today_cn()
     start = end - timedelta(days=days - 1)
     rows = db.scalars(
         select(DailySummary)
@@ -206,7 +207,7 @@ def overview(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     profile, goal = _profile_map(db, user.id)
-    end = date.today()
+    end = today_cn()
     pairs = get_weight_series(db, user.id, end - timedelta(days=365), end)
     current = pairs[-1][1] if pairs else None
 
@@ -255,7 +256,7 @@ def overview(
 @router.get("/plan", response_model=PlanOut, summary="BMR / TDEE / 热量预算测算")
 def plan(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile, goal = _profile_map(db, user.id)
-    end = date.today()
+    end = today_cn()
     pairs = get_weight_series(db, user.id, end - timedelta(days=365), end)
     current = pairs[-1][1] if pairs else None
 

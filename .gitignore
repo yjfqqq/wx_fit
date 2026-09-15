@@ -7,7 +7,11 @@ dist/
 *.zip
 
 # 后端敏感配置（含 AppSecret / JWT 密钥，切勿提交或分享）
-server/.env
+# 通配写法：任何目录下的 .env / .env.local / .env.production 都不入库
+.env
+.env.*
+!.env.example
+!.env.production.example
 
 # IDE 本地配置
 .idea/

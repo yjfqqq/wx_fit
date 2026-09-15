@@ -2,27 +2,26 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.core.time import now_cn_naive
 from app.models.notify import RemindLog, RemindSetting, SubscribeGrant
 from app.models.record import WeightRecord
 from app.services.wx_message import send_remind
 
 
 def _now_local() -> datetime:
-    """统一用北京时间判断，不依赖容器时区（镜像未设 TZ 时 datetime.now() 是 UTC）。"""
-    try:
-        from zoneinfo import ZoneInfo
+    """统一用北京时间判断，不依赖容器时区（镜像未设 TZ 时 datetime.now() 是 UTC）。
 
-        return datetime.now(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None)
-    except Exception:
-        # 没有 tzdata 时直接按 UTC+8 偏移，保证小时校验永远按北京时间算
-        return datetime.utcnow() + timedelta(hours=8)
+    过去这里用 zoneinfo + utcnow 偏移自己算了一遍，现在收敛到 app.core.time，
+    和 records / stats / calc 等业务模块共用同一套实现，避免两处漂移。
+    """
+    return now_cn_naive()
 
 
 def send_pending_reminds(

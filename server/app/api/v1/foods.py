@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.time import today_cn
 from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
 from app.models.record import MealRecord
 from app.models.user import User
@@ -241,7 +242,7 @@ def quick_foods(
             )
         )
 
-    start = date.today() - timedelta(days=days - 1)
+    start = today_cn() - timedelta(days=days - 1)
     rows = db.execute(
         select(
             MealRecord.food_source,

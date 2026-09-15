@@ -1,5 +1,13 @@
 # 把 your-domain.com 换成你的备案域名（不要带 https:// 前缀）
 # Caddy 会自动申请并续期 Let's Encrypt 证书，无需手动操作
+#
+# ⚠️ 安全说明：这条路由是**公网直连**，没有微信云托管网关替你校验身份。
+# 后端 auth.login 若开了 TRUST_OPENID_HEADER（默认关闭），任何人都能靠
+#   curl -H "x-wx-openid: 受害者openid" .../api/v1/auth/login
+# 登录任意账号。所以这里必须在网关层把客户端传来的该头剥掉。
 your-domain.com {
-    reverse_proxy server:8000
+    reverse_proxy server:8000 {
+        # 丢弃外部伪造的云托管身份头，只信任网关注入的那一份
+        header_up -x-wx-openid
+    }
 }

@@ -1,6 +1,4 @@
 import hashlib
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -8,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.time import today_cn
 from app.models.food_photo import PhotoMealSubmission
 from app.models.record import MealRecord
 from app.models.user import User
@@ -34,7 +33,7 @@ def save_photo_meal(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if body.record_date > datetime.now(ZoneInfo("Asia/Shanghai")).date():
+    if body.record_date > today_cn():
         raise HTTPException(422, "不能记录未来日期的饮食")
     key = (user.id, str(body.request_id))
     digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()

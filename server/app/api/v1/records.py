@@ -34,6 +34,7 @@ from app.services.calc import estimate_exercise_calories
 from app.services.summary import recalc_daily_summary
 from app.services.wechat import WeChatLoginError, code2session_ex
 from app.services.werun import _TZ_CN, decrypt_werun
+from app.core.time import today_cn
 
 router = APIRouter(prefix="/records", tags=["记录"])
 
@@ -112,7 +113,7 @@ def list_weight(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    end = end or date.today()
+    end = end or today_cn()
     start = start or (end - timedelta(days=89))
     rows = db.scalars(
         select(WeightRecord)
@@ -207,7 +208,7 @@ def last_meal(
     db: Session = Depends(get_db),
 ):
     """用于「复制 9月6日 午餐」这类按钮文案。没有历史时 count 为 0。"""
-    day = before or date.today()
+    day = before or today_cn()
     from_date = db.scalar(
         select(MealRecord.record_date)
         .where(
@@ -295,7 +296,7 @@ def list_meal(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    day = date_ or date.today()
+    day = date_ or today_cn()
     rows = db.scalars(
         select(MealRecord)
         .where(MealRecord.user_id == user.id, MealRecord.record_date == day)
@@ -371,7 +372,7 @@ def list_steps(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    start = date.today() - timedelta(days=days - 1)
+    start = today_cn() - timedelta(days=days - 1)
     rows = db.scalars(
         select(StepRecord)
         .where(StepRecord.user_id == user.id, StepRecord.record_date >= start)
@@ -427,7 +428,7 @@ def list_exercise(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    day = date_ or date.today()
+    day = date_ or today_cn()
     rows = db.scalars(
         select(ExerciseRecord)
         .where(ExerciseRecord.user_id == user.id, ExerciseRecord.record_date == day)

@@ -1,32 +1,36 @@
-# 减肥记录小程序（fit-app）
+# 减肥记录小程序（wx_fit）
 
 > uni-app (Vue3) + FastAPI + MySQL ｜ 微信静默登录 ｜ 活力青绿「治愈自然」UI
-> 设计规范(v2):`docs/ui-design-v2.html`(六屏高保真 + Design Tokens)| 旧清爽风设计稿:`../docs/ui-design.html` ｜ 计划文档:`../docs/PLAN.md`
+> 设计规范最新稿:`docs/ui-design-v4.html`（「晨蓝」配色）｜ 历史稿:v3 `docs/ui-design-v3.html`、v2 `docs/ui-design-v2.html`
+> 富态组件稿:`docs/ui-richness.html` ｜ 可交互预览:`docs/weekly-report-preview.html`、`docs/share-card-icon-preview.html`
+> CI：`.github/workflows/ci.yml`（push/PR 自动跑后端编译 + 单测、前端单测 + 构建）
 
 ## 项目结构
 
 ```
-fit-app/
+wx_fit/
 ├── server/          FastAPI 后端
 │   ├── app/
-│   │   ├── api/v1/        接口层（auth/records/foods/summary/stats）
-│   │   ├── core/          配置、数据库、JWT、鉴权依赖
-│   │   ├── models/        SQLAlchemy 模型（10 张表）
+│   │   ├── api/v1/        接口层（auth/records/foods/summary/stats/weekly/export/subscribe/food_*）
+│   │   ├── core/          配置、数据库、JWT、鉴权依赖、time（统一业务时区）
+│   │   ├── models/        SQLAlchemy 模型（16 张表）
 │   │   ├── schemas/       Pydantic 请求/响应模型
 │   │   ├── services/      calc（BMR/TDEE/MET 算法）、wechat、summary 重算、
 │   │   │                  daily_score（每日评分）、budget（热量预算）、
-│   │   │                  calendar_service（减肥日历聚合）
-│   │   └── db/seed_data.py  预置食物 150+ / 运动 53 条
+│   │   │                  calendar_service（减肥日历聚合）、remind（打卡提醒）
+│   │   └── db/seed_data.py  预置食物 697 条 / 运动若干
 │   ├── scripts/
-│   │   ├── init_db.py     建库建表 + 导入种子数据
-│   │   └── smoke_test.py  端到端冒烟测试（18 项）
+│   │   ├── init_db.py     建库建表 + 导入种子数据（幂等）
+│   │   └── smoke_test.py  端到端冒烟测试
+│   ├── tests/             unittest 单测（算法 / 安全配置 / 份量表 / 拍照 / 文本估算）
 │   ├── requirements.txt
 │   └── .env.example
 └── miniapp/         uni-app 前端（Vue3 + Vite）
     └── src/
-        ├── pages/           index / record / trend / profile + goal、food-custom
-        ├── components/      AppIcon + calendar/（减肥日历 4 组件）
-        ├── api/             request.js（自动带 token、401 重登）+ 接口封装
+        ├── pages/           index / record / trend / profile + goal、plan、info、health、report、detail、food-custom
+        ├── components/      AppIcon、FoodPhotoRecorder + calendar/（减肥日历 4 组件）
+        ├── api/             request.js（自动带 token、401 自动重登）+ 接口封装
+        ├── utils/           portion-unit / weight-unit / date / share-card / record-intent
         └── store/           Pinia 用户状态
 ```
 
@@ -41,8 +45,9 @@ venv\Scripts\pip install -r requirements.txt
 
 # 2. 配置环境变量
 copy .env.example .env
-#   没装 MySQL：改 .env 里 DB_ENGINE=sqlite，可立即体验
-#   装了 MySQL：保持 DB_ENGINE=mysql，填 DB_PASSWORD
+#   没装 MySQL：保持 .env 里 DB_ENGINE=sqlite，可立即体验
+#   装了 MySQL：改成 DB_ENGINE=mysql 并填 DB_PASSWORD
+#   本地开发 DEBUG=true 即可（默认值是 false——生产更安全，见下方「上线前必读」）
 
 # 3. 初始化数据库（建表 + 导入食物库/运动库）
 venv\Scripts\python scripts\init_db.py
@@ -51,8 +56,18 @@ venv\Scripts\python scripts\init_db.py
 venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 ```
 
-打开 http://127.0.0.1:8000/docs 可看到全部 27 个接口的交互式文档。
-跑 `scripts/smoke_test.py` 可一键验证 18 项端到端流程（需先启动服务）。
+`DEBUG=true` 时打开 http://127.0.0.1:8000/docs 可看到全部接口的交互式文档；
+生产默认关闭（`ENABLE_DOCS=true` 可单独开启），避免把接口清单暴露到公网。
+跑 `scripts/smoke_test.py` 可端到端验证全流程（需先启动服务）。
+
+测试：
+
+```bash
+cd server
+python -m unittest discover -s tests -v     # 算法 / 安全配置 / 份量表 / 拍照识别
+cd ../miniapp
+npm test                                    # 份量换算 / 体重单位 / 拍照
+```
 
 ## 前端启动
 
@@ -72,18 +87,47 @@ npm run dev:mp-weixin
 
 **微信开发者工具**：详情 → 本地设置 → 勾选「不校验合法域名」（本地调试必须）。
 
+## 上线前必读（安全）
+
+**后端地址、云环境 ID 这类值可以写在源码里，但下面三处配错会直接导致账号被接管：**
+
+| 配置 | 默认值 | 风险 |
+|---|---|---|
+| `TRUST_OPENID_HEADER` | `false` | 设为 true 却**不是**跑在微信云托管网关后面时，任何人都能用 `curl -H "x-wx-openid: 他人openid"` 登录任意账号。只有请求必经 callContainer 网关时才开 |
+| `JWT_SECRET` | 空 | 留空或用占位串 → 任何人可自签 token 绕过全部鉴权 |
+| `DEBUG` | `false` | 连锁开关：开启后会暴露 `/auth/test-login` 后门、把含用户数据的 SQL 全量打进日志、并打开 uvicorn 自动重载 |
+
+`DEBUG=false` 时应用会做**启动自检**：JWT 密钥是占位值、没配 AppID（等于全员共享账号）、CORS 通配、
+公网部署却信任 openid 头 —— 任一命中就直接拒绝启动，而不是悄悄带病上线。
+
+部署到 **Docker Compose + Caddy** 时，除了保持 `TRUST_OPENID_HEADER=false`，
+`deploy/Caddyfile` 里还要在网关层剥掉客户端伪造的身份头：`header_up -x-wx-openid`。
+
 ## 上线部署
 
 见 [`deploy/DEPLOY.md`](deploy/DEPLOY.md)：Docker Compose 一键起 MySQL + 后端 + Caddy 自动 HTTPS，
-含备案、DNS、备份、提审注意事项的完整 runbook。
+含备案、DNS、备份、提审注意事项的完整 runbook。环境变量模板见 `deploy/.env.production.example`。
 
 ## 关键配置（server/.env）
 
 | 配置 | 说明 |
 |---|---|
 | `DB_ENGINE` | `mysql`（正式）或 `sqlite`（本机无 MySQL 时体验用） |
-| `WX_MOCK_LOGIN` | `true`：不需要 AppID/AppSecret 即可跑通全部业务（返回固定 openid） |
-| `WX_APPID` / `WX_SECRET` | 小程序后台拿到后填入，并把上面开关改为 `false` |
+| `WX_MOCK_LOGIN` | `true`：跳过真实微信登录，返回固定 openid。**没配 AppID 时后端本就会自动走 mock**，所以本地一般不用显式开；生产必须为 `false` |
+| `WX_APPID` / `WX_SECRET` | 小程序后台拿到后填入 |
+| `TRUST_OPENID_HEADER` | 仅「部署在微信云托管、请求必经网关」时设为 `true`，其余情况一律 `false`（详见上方「上线前必读」） |
+| `DEBUG` | 本地 `true`；生产 `false`（默认），详见上方表格 |
+| `ENABLE_DOCS` | 生产想开交互式文档时设为 `true` |
+
+## 业务时区
+
+**业务日期一律按北京时间（UTC+8）计算，代码里不要再用 `date.today()`。**
+统一入口是 `server/app/core/time.py` 的 `today_cn()` / `now_cn()` / `now_cn_naive()`。
+
+原因：过去 `remind.py` / `calendar_service.py` / `werun.py` 各自写了 UTC+8，
+而 records / stats / export / calc 等十余处直接用 `date.today()` 依赖容器时区，
+只靠 Dockerfile 的 `ENV TZ=Asia/Shanghai` 兜着。一旦换镜像或走云托管自建链路丢掉这个 ENV，
+凌晨 0–8 点的记录就会串到前一天且难以修复。现在这些模块已全部收敛。
 
 ## 已实现
 
@@ -175,4 +219,16 @@ npm run build:mp-weixin
 
 ## 待办
 
-- [ ] 上线部署（需备案域名 + HTTPS，见 PLAN.md 第十一节）
+- [ ] 上线部署（需备案域名 + HTTPS，见 `deploy/DEPLOY.md`）
+- [ ] 上线前核对 `miniapp/src/config.js` 里的 `ICP_NUMBER` 与工信部备案号逐字一致
+- [ ] `Dockerfile` 的 CMD 每次容器启动都会跑 `init_db.py`；量大之后建议把种子导入改成可选开关
+- [ ] 巨型组件拆分：`record.vue`（1846 行）、`trend.vue`（1374 行）、`profile.vue`（1207 行），
+      建议按「纯逻辑抽 Composable + 展示抽子组件」的方式增量拆，不要一次重写
+- [ ] `miniapp/` 下同时存在 `package-lock.json` 与 `pnpm-lock.yaml`，选一个包管理器并删掉另一份锁文件
+
+## 已知取舍
+
+- 登录有两个通道：云托管走 `wx.cloud.callContainer`（网关注入 openid），本地走 `code2session`。
+  前者依赖网关存在，所以信任该头需要显式开关，默认关闭。
+- 头像主存数据库而非磁盘（云托管容器不持久化文件系统），落盘那份只是本地调试的兼容路径。
+- 体重单位换算在前端做，接口一律收 kg，避免单位在库里混存。

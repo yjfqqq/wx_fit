@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_router
-from app.core.config import settings
+from app.core.config import settings, validate_production_settings
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -115,22 +115,41 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    # 放在最前面：带危险默认值（弱 JWT 密钥、mock 登录等）时直接拒绝启动，
+    # 宁可起不来，也不要带着「任何人可登录任意账号」的配置上线
+    validate_production_settings()
+
+    origins = settings.cors_origins
+    # 留空 = 不挂 CORS 中间件：小程序走 callContainer 不经过浏览器，
+    # 没有跨域需求；不下发任何跨域头也是最安全的默认。
+    # CORS 规范禁止 `*` 与 credentials 同时出现（浏览器会直接拒绝响应），
+    # 所以仅当显式配置了具体域名时才挂载中间件。
+    if origins:
+        allow_creds = "*" not in origins
+        if not allow_creds:
+            logger.warning(
+                "CORS_ORIGINS=*，已自动关闭 allow_credentials；"
+                "生产请显式列出域名以获得正确行为"
+            )
+
     app = FastAPI(
         title=settings.APP_NAME,
         description="减肥记录小程序后端 API",
         version="1.0.0",
-        docs_url="/docs",
+        # 交互式文档默认关闭：它会把全部接口清单与参数结构暴露到公网
+        docs_url="/docs" if (settings.DEBUG or settings.ENABLE_DOCS) else None,
         redoc_url=None,
         lifespan=lifespan,
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials="*" not in origins,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     app.include_router(api_router)
 

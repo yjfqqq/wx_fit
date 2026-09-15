@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -11,6 +13,19 @@ from app.models.user import User
 from app.services.remind import send_pending_reminds
 
 router = APIRouter(prefix="/subscribe", tags=["订阅提醒"])
+
+
+def _cron_token_ok(provided: str | None, expected: str) -> bool:
+    """常量时间比较：普通 `!=` 会在第一个不同字符处提前返回，可被计时攻击利用。
+
+    compare_digest 只接受 ASCII str，所以统一编码成 bytes 再比。
+    """
+    if not expected:
+        return False
+    try:
+        return secrets.compare_digest((provided or "").encode(), expected.encode())
+    except (UnicodeEncodeError, AttributeError):
+        return False
 
 
 def _status(db: Session, user: User) -> dict:
@@ -60,7 +75,7 @@ def remind_cron(request: Request, force: bool = False):
     """
     if not settings.CRON_TOKEN:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "CRON_TOKEN 未配置，已禁用该入口")
-    if request.headers.get("X-Cron-Token") != settings.CRON_TOKEN:
+    if not _cron_token_ok(request.headers.get("X-Cron-Token"), settings.CRON_TOKEN):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "token 无效")
     return send_pending_reminds(force=force)
 

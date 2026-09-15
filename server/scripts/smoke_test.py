@@ -2,6 +2,12 @@
 
 用法（后端已启动）：
     python scripts/smoke_test.py
+
+注意（DEBUG 默认值改成 false 之后）：
+这套用例会用假 code 登录，因此需要满足以下任一条件：
+  - .env 里留空 WX_APPID / WX_SECRET —— 后端自动走 mock 一路通过；
+  - 或 DEBUG=true 启动后端 —— 会开放 /auth/test-login 作为降级入口。
+配了真实 AppID 又用 DEBUG=false 跑时，假 code 过不了真实微信校验，属预期行为。
 """
 
 import json
@@ -52,7 +58,11 @@ def main():
         s, login = call("POST", "/auth/test-login")
         results.append(show("微信登录（降级为 DEBUG 测试登录）", s, login))
     if not (200 <= s < 300):
-        print("登录失败，无法继续后续测试（请检查 .env 或启动 DEBUG 模式）")
+        print("登录失败，无法继续后续测试。按可能性排查：")
+        print("  1) 后端没启动 —— curl " + ROOT + "/health 先看看通不通")
+        print("  2) 已填真实 WX_APPID/WX_SECRET —— 假 code 过不了真实微信校验，")
+        print("     这时请用 DEBUG=true 启动后端以开放 /auth/test-login")
+        print("  3) 想完全离线跑 —— .env 里留空 WX_APPID/WX_SECRET，登录会自动走 mock")
         raise SystemExit(1)
     token = login["token"]
 

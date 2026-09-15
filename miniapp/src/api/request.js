@@ -6,7 +6,19 @@
  */
 import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE } from "../config";
 
-let refreshing = false;
+// token 过期时，所有并发请求共享同一个「重新登录」Promise。
+// 之前用布尔锁，第一个请求去登录、其余的直接 reject("未登录")，
+// 首页同时发好几个请求时会大面积失败。
+let loginPromise = null;
+
+function relogin() {
+  if (!loginPromise) {
+    loginPromise = doLogin().finally(() => {
+      loginPromise = null;
+    });
+  }
+  return loginPromise;
+}
 
 export function getToken() {
   return uni.getStorageSync("token") || "";
@@ -43,6 +55,7 @@ function request(method, url, data = {}, _retry = true) {
       return;
     }
 
+    const token = getToken();
     wx.cloud.callContainer({
       config: { env: CLOUD_ENV_ID },
       path: cloudPath(url, method, data),
@@ -51,28 +64,19 @@ function request(method, url, data = {}, _retry = true) {
       header: {
         "X-WX-SERVICE": CLOUD_SERVICE,
         "Content-Type": "application/json",
-        Authorization: getToken() ? `Bearer ${getToken()}` : "",
+        Authorization: token ? `Bearer ${token}` : "",
       },
-      success: async (res) => {
+      success: (res) => {
         const status = res.statusCode;
         if (status === 401) {
-          // _retry=false 的二次请求仍 401 时直接失败，避免 无限重登循环
+          // 二次请求仍 401 就直接失败，避免无限重登循环
           if (!_retry) return reject(new Error("未登录"));
-          if (!refreshing) {
-            refreshing = true;
-            clearToken();
-            try {
-              await doLogin();
-              refreshing = false;
-              // 登录成功后用新 token 重试一次（不再二次重试）
-              const retry = await request(method, url, data, false);
-              return resolve(retry);
-            } catch (e) {
-              refreshing = false;
-              return reject(new Error("登录失败"));
-            }
-          }
-          return reject(new Error("未登录"));
+          clearToken();
+          relogin()
+            .then(() => request(method, url, data, false))
+            .then(resolve)
+            .catch(() => reject(new Error("登录失败")));
+          return;
         }
 
         if (status >= 200 && status < 300) {

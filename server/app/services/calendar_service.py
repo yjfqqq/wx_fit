@@ -16,11 +16,12 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.time import today_cn  # noqa: F401  # 对外 re-export，勿删
 from app.models.record import ExerciseRecord, MealRecord, StepRecord, WeightRecord
 from app.services.budget import BudgetCalculator
 from app.services.daily_score import (
@@ -31,16 +32,8 @@ from app.services.daily_score import (
     is_steps_target_met,
 )
 
-# 容器默认 UTC，日期一律按 UTC+8 划分自然日
-_TZ_CN = timezone(timedelta(hours=8))
-
 # 连续记录 / 预算回溯最多往前看多少天（够覆盖一整年）
 LOOKBACK_DAYS = 400
-
-
-def today_cn() -> date:
-    """用户所在时区（UTC+8）的今天"""
-    return datetime.now(_TZ_CN).date()
 
 
 def month_range(year: int, month: int) -> tuple[date, date]:

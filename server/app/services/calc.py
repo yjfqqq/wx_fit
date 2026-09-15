@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import date
+from app.core.time import today_cn
 
 # 活动系数：1 久坐 2 轻度 3 中度 4 高度 5 极高
 ACTIVITY_FACTORS = {1: 1.2, 2: 1.375, 3: 1.55, 4: 1.725, 5: 1.9}
@@ -17,7 +18,7 @@ MIN_CALORIE_FLOOR = {1: 1500, 2: 1200}  # 男 / 女
 def calc_age(birthday: date | None, today: date | None = None) -> int | None:
     if birthday is None:
         return None
-    today = today or date.today()
+    today = today or today_cn()
     age = today.year - birthday.year
     if (today.month, today.day) < (birthday.month, birthday.day):
         age -= 1
@@ -169,7 +170,7 @@ def predict_goal_date(
         return None
     gap = float(current_weight) - float(target_weight)
     if gap <= 0:
-        return date.today()
+        return today_cn()
     from datetime import timedelta
 
-    return date.today() + timedelta(days=int(gap / weekly_rate * 7))
+    return today_cn() + timedelta(days=int(gap / weekly_rate * 7))

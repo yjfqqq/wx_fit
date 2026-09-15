@@ -27,6 +27,7 @@ from app.services.calc import (
     weekly_change_rate,
 )
 from app.services.summary import get_body_series, get_weight_series
+from app.core.time import today_cn
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ _MAX_LIST = 4
 # ---------------------------------------------------------------- 数据采集
 def gather_stats(db: Session, user_id: int, days: int) -> dict:
     """采集指定区间的体重 / 饮食 / 运动 / 步数 / 目标数据，供规则与 AI 共用。"""
-    end = date.today()
+    end = today_cn()
     start = end - timedelta(days=days - 1)
 
     pairs = get_weight_series(db, user_id, start, end)

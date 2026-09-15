@@ -38,8 +38,9 @@ class AvatarDataOut(BaseModel):
 
 
 class ProfileOut(ORMModel):
+    """对外资料。不含 openid——它是账号的唯一凭证，一旦拿到即可配合网关漏洞登录他人工号"""
+
     id: int
-    openid: str
     nickname: str
     avatar_url: str
     gender: int
@@ -49,8 +50,13 @@ class ProfileOut(ORMModel):
 
 
 class ProfileIn(BaseModel):
+    """不含 avatar_url：头像只能由服务端在 /auth/avatar-base64 上传后生成。
+
+    开放写入的话，客户端可塞进任意 URL（内网 SSRF 探针地址、外部追踪图片等）。
+    pydantic 默认忽略未知字段，旧版前端传了也不会报错。
+    """
+
     nickname: str | None = None
-    avatar_url: str | None = None
     gender: int | None = Field(default=None, ge=0, le=2)
     birthday: date | None = None
     height_cm: float | None = Field(default=None, gt=0, le=250)

@@ -28,6 +28,7 @@ from app.services.calc import (
     calc_waist_level,
 )
 from app.services.summary import get_body_series, get_weight_series
+from app.core.time import today_cn
 
 # ------------------------------------------------------------------ 目标基线
 STEP_GOAL = 8000          # 每日步数目标
@@ -50,7 +51,7 @@ def last_completed_week(
     - 其余日子：本周尚未结束 → 返回上一周
     - offset=1 再往前推一周，用于翻历史周报
     """
-    today = today or date.today()
+    today = today or today_cn()
     this_monday = week_start_of(today)
     start = this_monday if today.weekday() == 6 else this_monday - timedelta(days=7)
     start -= timedelta(days=7 * offset)

@@ -11,10 +11,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pymysql  # noqa: E402
-from sqlalchemy import inspect  # noqa: E402
+from sqlalchemy import inspect, text  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
 from app.core.database import Base, SessionLocal, engine  # noqa: E402
+from app.core.time import now_cn_naive  # noqa: E402
 from app.db.seed_data import (  # noqa: E402
     COMMON_UNITS,
     EXERCISES,
@@ -126,6 +127,45 @@ def seed_foods(db) -> int:
     return inserted + updated
 
 
+_MIGRATION_TABLE = "schema_migrations"
+
+
+def _ensure_migration_table(db) -> None:
+    db.execute(
+        text(
+            f"CREATE TABLE IF NOT EXISTS {_MIGRATION_TABLE} ("
+            " name VARCHAR(64) NOT NULL PRIMARY KEY,"
+            " applied_at DATETIME NOT NULL)"
+        )
+    )
+    db.commit()
+
+
+def migration_applied(db, name: str) -> bool:
+    """一次性迁移是否已执行过。
+
+    Dockerfile 的 CMD 每次容器启动都会跑 init_db.py，所以凡是「改写存量用户数据」
+    的动作都必须先过这一关，否则用户每次重启都会发现自己改过的东西被改回去。
+    """
+    _ensure_migration_table(db)
+    return (
+        db.execute(
+            text(f"SELECT 1 FROM {_MIGRATION_TABLE} WHERE name = :name"), {"name": name}
+        ).first()
+        is not None
+    )
+
+
+def mark_migration(db, name: str) -> None:
+    db.execute(
+        text(
+            f"INSERT INTO {_MIGRATION_TABLE} (name, applied_at) VALUES (:name, :ts)"
+        ),
+        {"name": name, "ts": now_cn_naive()},
+    )
+    db.commit()
+
+
 def repair_favorite_portions(db) -> int:
     """修复历史收藏的份量。
 
@@ -133,9 +173,18 @@ def repair_favorite_portions(db) -> int:
     一碗牛肉面记成 130 千卡而不是 520。这里按食物库现在的份量把收藏项纠正回来。
 
     只动 amount_g == 100 的条目（那是旧 bug 的唯一签名），其余一律不碰。
+
+    **只执行一次**：100g 本身是合法的用户选择（新版 UI 里手动输入 100g 也会被选中），
+    每次启动都跑的话会把用户后来的修改反复覆盖回去。
     """
+    mig = "repair_favorite_portions"
+    if migration_applied(db, mig):
+        print(f"[skip] 收藏份量修复已执行过，跳过")
+        return 0
+
     favorites = db.query(FavoriteFood).filter(FavoriteFood.amount_g == 100).all()
     if not favorites:
+        mark_migration(db, mig)
         print("[skip] 没有需要修复的收藏份量")
         return 0
 
@@ -158,7 +207,11 @@ def repair_favorite_portions(db) -> int:
 
     if fixed:
         db.commit()
-    print(f"[ok] 收藏份量：修复 {fixed} 条（旧数据「常吃」一键记录只会记到 100g）")
+    mark_migration(db, mig)
+    print(
+        f"[ok] 收藏份量：修复 {fixed} 条（旧数据「常吃」一键记录只会记到 100g）；"
+        "已标记完成，后续启动不再重复执行"
+    )
     return fixed
 
 
@@ -193,7 +246,11 @@ def main() -> None:
     db = SessionLocal()
     try:
         seed_foods(db)
-        repair_favorite_portions(db)
+        # 迁移要建标记表，只读库账号下会失败；不能让它阻断容器启动
+        try:
+            repair_favorite_portions(db)
+        except Exception as e:
+            print(f"[warn] 收藏份量修复跳过（{e.__class__.__name__}: {e}）")
         seed_exercises(db)
     finally:
         db.close()

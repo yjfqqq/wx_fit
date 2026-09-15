@@ -14,6 +14,7 @@ from app.core.deps import get_current_user
 from app.models.record import DailySummary
 from app.models.user import User
 from app.services.summary import get_body_series
+from app.core.time import today_cn
 
 router = APIRouter(prefix="/export", tags=["导出"])
 
@@ -24,7 +25,7 @@ def export_records(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    end = date.today()
+    end = today_cn()
     start = end - timedelta(days=days - 1)
     rows = db.scalars(
         select(DailySummary)

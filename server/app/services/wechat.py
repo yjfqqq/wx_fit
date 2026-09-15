@@ -6,9 +6,13 @@
 
 from __future__ import annotations
 
+import logging
+
 import httpx
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 CODE2SESSION_PATH = "/sns/jscode2session"
 
@@ -41,12 +45,21 @@ async def code2session_ex(code: str) -> tuple[str, str]:
         # 云托管环境可能注入 HTTPS 代理并替换证书；忽略代理变量，仍保留 HTTPS 证书校验。
         async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
             resp = await client.get(code2session_url(), params=params)
-            data = resp.json()
     except httpx.HTTPError as e:
         # 连接不上微信服务器（DNS/超时/无公网出口等），转成业务错误避免 500
         raise WeChatLoginError(
             f"无法连接微信服务器（{e.__class__.__name__}），请检查部署环境的公网出口配置"
         )
+
+    try:
+        data = resp.json()
+    except ValueError:
+        # 网关错误页 / HTML 提示等会让 .json() 抛 ValueError（不是 httpx.HTTPError），
+        # 不接住就会变成 500，用户只看到「服务器错误」
+        logger.warning(
+            "jscode2session 返回非 JSON（HTTP %s）：%s", resp.status_code, resp.text[:200]
+        )
+        raise WeChatLoginError("微信登录返回格式异常，请稍后重试")
 
     errcode = data.get("errcode")
     if errcode:

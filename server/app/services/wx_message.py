@@ -10,6 +10,7 @@ from datetime import date, datetime
 import httpx
 
 from app.core.config import settings
+from app.core.time import now_cn_naive
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -66,7 +67,8 @@ def build_remind_data(
         WX_REMIND_DATE_FIELD    上次记录时间（date，可选）
     哪个字段留空就不下发——多发一个模板里没有的字段会被微信拒收（errcode 40037）。
     """
-    now = now or datetime.now()
+    # 兜底日期也是业务日期，必须按北京时间取（否则凌晨发的提醒日期会差一天）
+    now = now or now_cn_naive()
     data: dict[str, dict] = {}
 
     if settings.WX_REMIND_TEXT_FIELD:
