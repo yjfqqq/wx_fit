@@ -1,27 +1,19 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="首页" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="首页" front-color="#000000" background-color="#F1F3F9" /></page-meta>
   <view class="page">
-    <!-- ============ 顶部问候（浅色头部，去掉全幅渐变） ============ -->
+    <!-- ============ 顶部问候（v4：日期一行，周记录数并入记录卡汇总） ============ -->
     <view class="hero">
-      <view class="hero-inner">
-        <text class="title">{{ greetTitle }}</text>
-        <view class="greet-sub">
-          <text class="slogan">本周已记录 {{ weekCount }} 天</text>
-          <text class="date-chip">{{ dateText }}</text>
-        </view>
-      </view>
+      <text class="title">{{ greetTitle }}</text>
+      <text class="date-chip num">{{ dateText }}</text>
     </view>
 
-    <!-- ============ 今日热量（首屏第一位：一天要查好几次） ============ -->
-    <view class="card">
+    <!-- ============ 卡 1 · 今日热量（强调卡：白卡 + 主色阴影） ============ -->
+    <view class="card card-hero">
       <view class="card-head">
         <view class="head-l">
-          <text class="head-dot c-amber" />
           <text class="card-title">今日热量</text>
         </view>
-        <text class="tag amber" v-if="unknownCount">
-          {{ unknownCount }} 条未计热量
-        </text>
+        <text class="tag amber" v-if="unknownCount">{{ unknownCount }} 条未计</text>
       </view>
 
       <view class="ring-row">
@@ -39,21 +31,30 @@
 
         <view class="ring-info">
           <view class="info-line">
-            <view class="kpi"><view class="dot in" /><text>摄入</text></view>
-            <text class="info-num">{{ intake }} kcal</text>
+            <view class="kpi">
+              <view class="kpi-ico"><AppIcon name="tools-kitchen-2" size="34" variant="brand" /></view>
+              <text>摄入</text>
+            </view>
+            <text class="info-num num">{{ intake }}</text>
           </view>
           <view class="info-line">
-            <view class="kpi"><view class="dot out" /><text>消耗</text></view>
-            <text class="info-num">{{ burn }} kcal</text>
+            <view class="kpi">
+              <view class="kpi-ico"><AppIcon name="flame" size="34" variant="amber" /></view>
+              <text>消耗</text>
+            </view>
+            <text class="info-num num">{{ burn }}</text>
           </view>
           <view class="info-line">
-            <view class="kpi"><view class="dot budget" /><text>预算</text></view>
-            <text class="info-num">{{ budgetText }}</text>
+            <view class="kpi">
+              <view class="kpi-ico"><AppIcon name="target" size="34" variant="blue" /></view>
+              <text>预算</text>
+            </view>
+            <text class="info-num num">{{ budgetText }}</text>
           </view>
         </view>
       </view>
 
-      <!-- 供能比：按蛋白×4 / 碳水×4 / 脂肪×9 计算，替代三条各自为政的进度条 -->
+      <!-- 供能比：按蛋白×4 / 碳水×4 / 脂肪×9 计算 -->
       <view
         class="mbar"
         v-if="macroPct"
@@ -71,122 +72,86 @@
       </view>
     </view>
 
-    <!-- ============ 体重（第二位，横向压缩：200rpx 级 → 290rpx 级） ============ -->
-    <view class="card">
-      <view class="card-head">
-        <view class="head-l">
-          <text class="head-dot c-green" />
-          <text class="card-title">体重</text>
+    <!-- ============ 卡 2+3 · 体重 / 今日步数 并排双卡 ============ -->
+    <view class="pair">
+      <view class="pair-card">
+        <view class="pair-head">
+          <view class="pair-label">
+            <view class="lbl-ico"><AppIcon name="scale" size="34" variant="brand" /></view>
+            <text>体重</text>
+          </view>
+          <view v-if="lastDelta" class="trend" :class="lastDelta.cls" role="img" :aria-label="lastDelta.aria">
+            <view class="arw" />
+            <text>{{ lastDelta.text }}</text>
+          </view>
         </view>
-        <text class="pill" :class="bmiPillClass" v-if="bmi">BMI {{ bmi }} · {{ bmiLevel }}</text>
-      </view>
-
-      <view class="w-line">
-        <view class="w-big">
-          <text class="big num">{{ currentWeight ?? "--" }}</text>
-          <text class="big-unit">{{ weightUnitLabel }}</text>
+        <view class="pair-num">
+          <text class="num">{{ currentWeight ?? "--" }}</text>
+          <text class="pair-unit">{{ weightUnitLabel }}</text>
         </view>
-        <text
-          class="w-gap num"
-          :class="{ good: gap != null && gap <= 0 }"
-          v-if="targetWeight && gap != null"
-        >{{ gap > 0 ? "距目标 " + gap.toFixed(1) + " " + weightUnitLabel : "已达成" }}</text>
-      </view>
-
-      <!-- 体型胶囊：最近体脂/腰围（记体重时选填的字段），没有就整行不占位 -->
-      <view class="body-pills" v-if="bodyPills.length">
-        <text class="pill" :class="p.cls" v-for="p in bodyPills" :key="p.text">{{ p.text }}</text>
-      </view>
-
-      <view class="progress" v-if="progress !== null">
-        <view class="bar"><view class="fill" :style="{ width: progress * 100 + '%' }" /></view>
-        <view class="bar-ends">
-          <text>{{ startWeight ?? "?" }} {{ weightUnitLabel }}起</text>
-          <text>目标 {{ targetWeight }} {{ weightUnitLabel }}</text>
+        <view class="pair-foot">
+          <view class="pair-progress" v-if="progress !== null">
+            <view class="bar"><view class="fill" :style="{ width: progress * 100 + '%' }" /></view>
+            <view class="bar-ends">
+              <text>{{ startWeight ?? "?" }} {{ weightUnitLabel }}起</text>
+              <text>目标 {{ targetWeight }} {{ weightUnitLabel }}</text>
+            </view>
+          </view>
+          <navigator v-else-if="!targetWeight" url="/pages/profile/goal" class="pair-goal hit">
+            还没设目标 · 去设置
+          </navigator>
         </view>
       </view>
-      <view class="nogoal" v-else-if="!targetWeight">
-        <text class="nogoal-txt">还没设目标</text>
-        <navigator url="/pages/profile/goal" class="link-btn hit">去设置</navigator>
+
+      <view class="pair-card hit pair-tap" hover-class="pair-hover" @click="onStepsTap">
+        <view class="pair-head">
+          <view class="pair-label">
+            <view class="lbl-ico"><AppIcon name="shoe" size="34" variant="blue" /></view>
+            <text>步数</text>
+          </view>
+        </view>
+        <view class="pair-num">
+          <text class="num">{{ steps !== null ? steps : "--" }}</text>
+          <text class="pair-unit">步</text>
+        </view>
+        <view class="pair-foot">
+          <text class="pair-note">{{ stepsFoot }}</text>
+        </view>
       </view>
     </view>
 
-    <!-- ============ 今日步数（微信运动，点击同步） ============ -->
-    <view class="card hit" @click="onStepsTap">
-      <view class="card-head">
-        <view class="head-l">
-          <view class="head-dot c-blue" />
-          <text class="card-title">今日步数</text>
-        </view>
-        <text class="pill g" v-if="stepsAvg7 !== null">7 天日均 {{ stepsAvg7 }}</text>
-      </view>
-      <view class="w-line">
-        <view class="w-big">
-          <text class="big num">{{ steps !== null ? steps : "--" }}</text>
-          <text class="big-unit"> 步</text>
-        </view>
-        <text class="steps-sync" v-if="stepsSyncing">同步中…</text>
-      </view>
-      <view class="nogoal" v-if="steps === null && !stepsSyncing">
-        <text class="nogoal-txt">{{ stepsTip }}</text>
-      </view>
-    </view>
-
-    <!-- ============ 今日任务 ============ -->
+    <!-- ============ 卡 4 · 今日记录（任务 + 本周打卡 合并） ============ -->
     <view class="card">
       <view class="card-head">
         <view class="head-l">
-          <text class="head-dot c-amber" />
-          <text class="card-title">今日任务</text>
+          <text class="card-title">今日记录</text>
         </view>
-        <text class="task-count">{{ doneCount }}/{{ tasks.length }} 已完成</text>
+        <text class="task-count num">{{ doneCount }}/{{ tasks.length }}</text>
       </view>
 
       <view class="task" v-for="t in tasks" :key="t.key">
         <view class="task-box" :class="{ done: t.done }">
           <AppIcon v-if="t.done" name="check" size="28" variant="white" />
         </view>
+        <view class="task-ico"><AppIcon :name="t.icon" size="34" :variant="t.iconVar" /></view>
         <text class="task-text" :class="{ done: t.done }">{{ t.text }}</text>
         <view class="task-action hit" v-if="!t.done" @click="goRecord(t.tab)">去记录</view>
       </view>
-    </view>
 
-    <!-- ============ 本周打卡（7 等分，不再 space-between） ============ -->
-    <view class="card">
-      <view class="card-head">
-        <view class="head-l">
-          <text class="head-dot c-blue" />
-          <text class="card-title">本周打卡</text>
-        </view>
-      </view>
-      <view class="week-grid">
-        <view v-for="d in week" :key="d.date" class="week-day">
-          <text class="wd-label" :class="{ on: d.active }">{{ d.label }}</text>
-          <view class="wd-badge" :class="{ on: d.active }">
-            <AppIcon v-if="d.active" name="check" size="30" variant="white" />
+      <view class="week-block">
+        <view class="week-grid">
+          <view v-for="d in week" :key="d.date" class="week-day">
+            <text class="wd-label" :class="{ on: d.active }">{{ d.label }}</text>
+            <view class="wd-badge" :class="{ on: d.active }">
+              <AppIcon v-if="d.active" name="check" size="30" variant="white" />
+            </view>
           </view>
         </view>
+        <view class="week-sum">
+          本周 <text class="hl num">{{ weekCount }}</text> 天 · 体重
+          <text class="delta num" :class="weekDeltaCls">{{ weekChangeText }}</text>
+        </view>
       </view>
-      <view class="week-sum">
-        近 7 天记录了
-        <text class="hl num">{{ weekCount }}</text>
-        天,体重变化
-        <text class="hl num">{{ weekChangeText }}</text>
-      </view>
-    </view>
-
-    <!-- ============ 周报入口（每周日自动结算那一周） ============ -->
-    <navigator url="/pages/report/report" class="card report-entry">
-      <view class="re-ico"><AppIcon name="calendar-week" size="40" variant="brand" /></view>
-      <view class="re-txt">
-        <text class="re-title">我的减肥周报</text>
-        <text class="re-sub">{{ reportEntrySub }}</text>
-      </view>
-      <AppIcon name="chevron-right" size="36" />
-    </navigator>
-
-    <view class="disclaimer">
-      本工具仅用于个人数据记录,食物热量为估算值,不构成医疗建议
     </view>
   </view>
 </template>
@@ -210,6 +175,7 @@ const summary = ref(null);
 const plan = ref(null);
 const overview = ref(null);
 const week = ref([]);
+const weights = ref([]); // 近 30 天体重（升序），用于"较上次"徽章
 
 const dateText = computed(() => niceDate(today()));
 const greetText = computed(() => {
@@ -227,14 +193,6 @@ const greetTitle = computed(() => {
   return isDefault ? greetText.value : `${greetText.value},${n}`;
 });
 
-// 周报以周日为一周最后一天：周日/周一打开时提示「已生成」，其余日子说清规则
-const reportEntrySub = computed(() => {
-  const wd = new Date().getDay();
-  return wd === 0 || wd === 1
-    ? "本周周报已生成 · 点开看看"
-    : "每周日自动结算 · 可保存分享图";
-});
-
 // 优先显示今天称的体重；今天没称则回退到最近一次记录（overview.current_weight）
 const currentWeight = computed(() => {
   if (summary.value?.weight_kg != null) return weightFromKg(summary.value.weight_kg);
@@ -248,40 +206,23 @@ const targetWeight = computed(() =>
 const startWeight = computed(() =>
   overview.value?.start_weight != null ? weightFromKg(overview.value.start_weight) : null
 );
-const gap = computed(() =>
-  currentWeight.value != null && targetWeight.value != null
-    ? currentWeight.value - targetWeight.value
-    : null
-);
 const progress = computed(() => plan.value?.progress ?? null);
-const bmi = computed(() => plan.value?.bmi ?? null);
-const bmiLevel = computed(() => plan.value?.bmi_level ?? "");
-const bmiPillClass = computed(() => {
-  const l = bmiLevel.value;
-  if (l.includes("肥胖")) return "r";
-  if (l.includes("偏胖") || l.includes("超重")) return "a";
-  if (l.includes("偏瘦")) return "b";
-  return "g";
-});
 
-// 体型胶囊：体脂/腰围最近值 + 分级（/stats/plan 顺带返回，90 天内最近一次）
-const toneCls = (t) => (t === "bad" ? "r" : t === "warn" ? "a" : "g");
-const bodyPills = computed(() => {
-  const p = plan.value;
-  const out = [];
-  if (p?.body_fat != null) {
-    out.push({
-      text: `体脂 ${Number(p.body_fat).toFixed(1)}% · ${p.body_fat_level}`,
-      cls: toneCls(p.body_fat_tone),
-    });
+// "较上次"徽章：最近两次体重记录的差值（前端可算，不需要后端改动）
+const lastDelta = computed(() => {
+  const list = weights.value;
+  if (!list || list.length < 2) return null;
+  const latest = Number(list[list.length - 1].weight_kg);
+  const prev = Number(list[list.length - 2].weight_kg);
+  if (!Number.isFinite(latest) || !Number.isFinite(prev)) return null;
+  const d = latest - prev;
+  if (Math.abs(d) < 0.05) {
+    return { cls: "flat", text: "持平", aria: "体重与上次基本持平" };
   }
-  if (p?.waist_cm != null) {
-    out.push({
-      text: `腰围 ${Number(p.waist_cm).toFixed(1)}cm · ${p.waist_level}`,
-      cls: toneCls(p.waist_tone),
-    });
-  }
-  return out;
+  const shown = Math.abs(weightFromKg(d)).toFixed(1);
+  return d < 0
+    ? { cls: "down", text: shown, aria: `体重较上次下降 ${shown} ${weightUnitLabel.value}` }
+    : { cls: "up", text: shown, aria: `体重较上次上升 ${shown} ${weightUnitLabel.value}` };
 });
 
 const intake = computed(() => Math.round(summary.value?.intake_kcal ?? 0));
@@ -293,7 +234,7 @@ const unknownCount = computed(() => summary.value?.unknown_calorie_count ?? 0);
 const budget = computed(() =>
   summary.value?.budget_kcal != null ? Math.round(summary.value.budget_kcal) : null
 );
-const budgetText = computed(() => (budget.value ? budget.value + " kcal" : "先填资料"));
+const budgetText = computed(() => (budget.value ? budget.value : "先填资料"));
 const remainingText = computed(() => {
   if (!budget.value) return "--";
   const rest = budget.value - intake.value;
@@ -305,9 +246,9 @@ const ringStyle = computed(() => {
     ? (Math.min(intake.value / budget.value, 1.5) / 1.5) * 100
     : 0;
   const over = budget.value && intake.value > budget.value;
-  const color = over ? "var(--red-fill)" : "var(--brand)";
+  const color = over ? "var(--red-fill)" : "var(--brand-fill)";
   return {
-    background: `conic-gradient(${color} ${pct}%, var(--surface-2) ${pct}%)`,
+    background: `conic-gradient(${color} ${pct}%, var(--ring-track) ${pct}%)`,
   };
 });
 
@@ -325,21 +266,29 @@ const macroPct = computed(() => {
 const tasks = computed(() => {
   const s = summary.value;
   return [
-    { key: "w", tab: 0, text: "记录今天的体重", done: !!(s && s.weight_kg) },
-    { key: "m", tab: 1, text: "记录今天吃了什么", done: !!(s && s.meal_count > 0) },
-    { key: "e", tab: 2, text: "动一动,记录运动", done: !!(s && s.exercise_count > 0) },
+    { key: "w", tab: 0, text: "体重", icon: "scale", iconVar: "brand", done: !!(s && s.weight_kg) },
+    { key: "m", tab: 1, text: "饮食", icon: "tools-kitchen-2", iconVar: "amber", done: !!(s && s.meal_count > 0) },
+    { key: "e", tab: 2, text: "运动", icon: "run", iconVar: "blue", done: !!(s && s.exercise_count > 0) },
   ];
 });
 const doneCount = computed(() => tasks.value.filter((t) => t.done).length);
 
 const weekCount = computed(() => week.value.filter((d) => d.active).length);
-const weekChangeText = computed(() => {
+const weekChangeNum = computed(() => {
   const r = overview.value?.weekly_rate;
-  if (r == null) return "数据不足";
-  const v = Number(r);
-  if (Math.abs(v) < 0.1) return "基本持平";
+  return r == null ? null : Number(r);
+});
+const weekChangeText = computed(() => {
+  const v = weekChangeNum.value;
+  if (v == null) return "数据不足";
+  if (Math.abs(v) < 0.1) return "持平";
   const shown = weightFromKg(v);
-  return (shown > 0 ? "+" : "") + shown.toFixed(2) + ` ${weightUnitLabel.value}/周`;
+  return (shown > 0 ? "+" : "") + shown.toFixed(2);
+});
+const weekDeltaCls = computed(() => {
+  const v = weekChangeNum.value;
+  if (v == null || Math.abs(v) < 0.1) return "flat";
+  return v < 0 ? "down" : "up";
 });
 
 function goRecord(tab) {
@@ -353,14 +302,17 @@ async function load() {
     // 刷新用户资料，保证头像昵称修改后即时生效
     await user.loadProfile();
     const d = today();
-    const [s, p, o] = await Promise.all([
+    const [s, p, o, w] = await Promise.all([
       statsApi.summary(d),
       statsApi.plan(),
       statsApi.overview(),
+      // 近 30 天体重：给"较上次"徽章用（接口与记录页共用，不新增后端）
+      recordApi.listWeight({ start: addDays(d, -30), end: d }).catch(() => []),
     ]);
     summary.value = s;
     plan.value = p;
     overview.value = o;
+    weights.value = w || [];
 
     // 近 7 天打卡情况（月历接口返回 { year, month, summary, days }）
     const cal = await statsApi.calendar(Number(d.slice(0, 4)), Number(d.slice(5, 7)));
@@ -408,8 +360,14 @@ const stepsSyncing = ref(false);
 const stepsDenied = ref(false);
 
 const stepsTip = computed(() =>
-  stepsDenied.value ? "未授权微信运动，点这里去开启" : "点击同步微信运动步数"
+  stepsDenied.value ? "未授权微信运动，点这里去开启" : "点击同步微信运动"
 );
+// 底部提示三态：同步中 → 引导同步 → 已同步（不再展示日均，信息太挤）
+const stepsFoot = computed(() => {
+  if (stepsSyncing.value) return "同步中…";
+  if (steps.value === null) return stepsTip.value;
+  return "今日已同步";
+});
 
 async function loadSteps() {
   try {
@@ -460,83 +418,29 @@ function onStepsTap() {
   padding-bottom: 48rpx;
   min-height: 100vh;
 }
+.num { font-variant-numeric: tabular-nums; }
 
-/* ============ 顶部问候（浅色，不再用全幅渐变） ============ */
+/* ============ 顶部问候 ============ */
 .hero {
   padding: 32rpx var(--pad-x) 8rpx;
-}
-.hero-inner {
   .title {
     display: block;
     font-size: 50rpx;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ink);
     letter-spacing: -1rpx;
-    line-height: 1.2;
-  }
-  .greet-sub {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 12rpx;
-  }
-  .slogan {
-    font-size: 25rpx;
-    color: var(--brand);
-    font-weight: 600;
-    flex: 1;
-    min-width: 0;
+    line-height: 1.25;
   }
   .date-chip {
-    font-size: 23rpx;
+    display: inline-block;
+    margin-top: 8rpx;
+    font-size: 25rpx;
     color: var(--ink-3);
-    background: var(--card);
-    border: 1rpx solid var(--line);
-    padding: 8rpx 24rpx;
-    border-radius: var(--r-pill);
-    margin-left: 20rpx;
-    flex-shrink: 0;
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* ============ 通用卡片 ============ */
-.card {
-  background: var(--card);
-  border: 1rpx solid var(--line);
-  border-radius: var(--r-lg);
-  padding: var(--pad-card);
-  margin: 0 var(--pad-x) var(--gap-card);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24rpx;
-}
-.head-l {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.head-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  margin-right: 16rpx;
-  flex-shrink: 0;
-  &.c-green { background: var(--brand); }
-  &.c-amber { background: var(--amber-fill); }
-  &.c-blue  { background: var(--blue-fill); }
-}
-.card-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--ink);
-  letter-spacing: -0.4rpx;
-}
+/* ============ 今日热量：图标三色分离（v4：靛蓝 / 深橙 / 深天蓝） ============ */
 .tag {
   font-size: 22rpx;
   padding: 8rpx 20rpx;
@@ -544,26 +448,6 @@ function onStepsTap() {
   flex-shrink: 0;
   &.amber { color: var(--amber); background: var(--amber-tint); }
 }
-.pill {
-  font-size: 21rpx;
-  font-weight: 700;
-  padding: 6rpx 16rpx;
-  border-radius: var(--r-pill);
-  flex-shrink: 0;
-  &.g { color: var(--brand); background: var(--brand-tint); }
-  &.a { color: var(--amber);  background: var(--amber-tint); }
-  &.r { color: var(--red);    background: var(--red-tint); }
-  &.b { color: var(--blue);   background: var(--blue-tint); }
-}
-.body-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-  margin-top: 16rpx;
-}
-.num { font-variant-numeric: tabular-nums; }
-
-/* ============ 今日热量 ============ */
 .ring-row {
   display: flex;
   align-items: center;
@@ -612,23 +496,18 @@ function onStepsTap() {
   color: var(--ink-2);
   margin-bottom: 20rpx;
   &:last-child { margin-bottom: 0; }
-  .kpi { display: flex; align-items: center; }
+}
+.kpi { display: flex; align-items: center; }
+.kpi-ico {
+  display: flex;
+  align-items: center;
+  margin-right: 14rpx;
 }
 .info-num {
   font-size: 30rpx;
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-.dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  margin-right: 12rpx;
-  flex-shrink: 0;
-  &.in { background: var(--brand); }
-  &.out { background: var(--blue-fill); }
-  &.budget { background: var(--line-strong); }
 }
 
 /* 供能比分段条 */
@@ -642,7 +521,7 @@ function onStepsTap() {
 }
 .mseg {
   height: 100%;
-  &.p { background: var(--brand); }
+  &.p { background: var(--brand-fill); }
   &.c { background: var(--amber-fill); }
   &.f { background: var(--blue-fill); }
 }
@@ -665,7 +544,7 @@ function onStepsTap() {
   height: 14rpx;
   border-radius: 4rpx;
   flex-shrink: 0;
-  &.p { background: var(--brand); }
+  &.p { background: var(--brand-fill); }
   &.c { background: var(--amber-fill); }
   &.f { background: var(--blue-fill); }
 }
@@ -674,90 +553,25 @@ function onStepsTap() {
   font-weight: 600;
 }
 
-/* ============ 体重卡（横向压缩） ============ */
-.w-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 20rpx;
-}
-.w-big {
-  display: flex;
-  align-items: baseline;
-  gap: 6rpx;
-  min-width: 0;
-  .big {
-    font-size: 64rpx;
-    font-weight: 700;
-    color: var(--ink);
-    letter-spacing: -2rpx;
-    line-height: 1.1;
-  }
-  .big-unit {
-    font-size: 26rpx;
-    font-weight: 600;
-    color: var(--ink-3);
-  }
-}
-.w-gap {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: var(--amber);
-  flex-shrink: 0;
-  &.good { color: var(--brand); }
-}
-.progress {
-  margin-top: 24rpx;
-  padding-top: 24rpx;
-  border-top: 1rpx solid var(--line);
-}
-.bar {
-  height: 16rpx;
-  background: var(--surface-2);
-  border-radius: var(--r-pill);
-  overflow: hidden;
-}
-.fill {
-  height: 100%;
-  background: var(--grad-brand);
-  border-radius: var(--r-pill);
-  transition: width var(--d-slow) var(--e-out);
-}
-.bar-ends {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 12rpx;
-  font-size: 22rpx;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.nogoal {
+/* ============ 并排双卡 ============ */
+.pair-tap .pair-label,
+.pair-tap .pair-num { transition: opacity var(--d-fast) var(--e-out); }
+.pair-hover { opacity: 0.82; }
+.lbl-ico {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 24rpx;
-  padding-top: 24rpx;
-  border-top: 1rpx solid var(--line);
-  .nogoal-txt { font-size: 25rpx; color: var(--ink-3); }
-  .link-btn {
-    font-size: 25rpx;
-    font-weight: 600;
-    color: var(--on-brand);
-    background: var(--grad-brand);
-    padding: 16rpx 32rpx;
-    border-radius: var(--r-pill);
-    box-shadow: var(--shadow-btn);
-  }
 }
-
-/* ============ 今日步数 ============ */
-.steps-sync {
+.pair-goal {
+  align-self: flex-start;
   font-size: 22rpx;
-  color: var(--ink-3);
-  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-tint);
+  padding: 10rpx 20rpx;
+  border-radius: var(--r-pill);
 }
 
-/* ============ 今日任务 ============ */
+/* ============ 今日记录（任务 + 打卡） ============ */
 .task-count {
   font-size: 22rpx;
   color: var(--ink-3);
@@ -781,13 +595,19 @@ function onStepsTap() {
   background: var(--card);
   &.done { background: var(--grad-brand); border-color: transparent; }
 }
+.task-ico {
+  display: flex;
+  align-items: center;
+  margin-left: 20rpx;
+  flex-shrink: 0;
+}
 .task-text {
   font-size: 28rpx;
   color: var(--ink-2);
-  margin-left: 20rpx;
+  margin-left: 16rpx;
   flex: 1;
   min-width: 0;
-  &.done { color: var(--ink-3); text-decoration: line-through; }
+  &.done { color: var(--ink-4); }
 }
 .task-action {
   font-size: 24rpx;
@@ -799,7 +619,12 @@ function onStepsTap() {
   flex-shrink: 0;
 }
 
-/* ============ 本周打卡（7 等分） ============ */
+/* 本周打卡（7 等分） */
+.week-block {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--line);
+}
 .week-grid {
   display: flex;
   gap: 8rpx;
@@ -821,70 +646,26 @@ function onStepsTap() {
   width: 56rpx;
   height: 56rpx;
   max-width: 100%;
-  border-radius: 20rpx;
+  border-radius: 18rpx;
   background: var(--surface-2);
   display: flex;
   align-items: center;
   justify-content: center;
   &.on {
     background: var(--grad-brand);
-    box-shadow: 0 6rpx 14rpx rgba(6, 121, 76, 0.28);
   }
 }
 .week-sum {
-  margin-top: 32rpx;
-  padding-top: 24rpx;
-  border-top: 1rpx solid var(--line);
+  margin-top: 28rpx;
   font-size: 24rpx;
   color: var(--ink-2);
   line-height: 1.7;
+  display: flex;
+  align-items: center;
 }
 .hl {
   color: var(--brand);
   font-weight: 700;
   padding: 0 4rpx;
-}
-
-/* ============ 页脚 ============ */
-/* ---------- 周报入口 ---------- */
-.report-entry {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  padding: 28rpx var(--pad-card);
-}
-.re-ico {
-  width: 76rpx;
-  height: 76rpx;
-  flex-shrink: 0;
-  border-radius: 22rpx;
-  background: var(--brand-tint);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 36rpx;
-}
-.re-txt {
-  flex: 1;
-  min-width: 0;
-}
-.re-title {
-  display: block;
-  font-size: 30rpx;
-  font-weight: 600;
-  color: var(--ink);
-}
-.re-sub {
-  display: block;
-  font-size: 23rpx;
-  color: var(--ink-3);
-  margin-top: 4rpx;
-}
-.disclaimer {
-  margin: 8rpx var(--pad-x) 0;
-  font-size: 20rpx;
-  color: var(--ink-3);
-  text-align: center;
-  line-height: 1.7;
 }
 </style>

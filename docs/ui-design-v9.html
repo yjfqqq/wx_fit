@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wx_fit v9 · 记录体重（定稿 + 趋势折线）</title>
+<style>
+:root{
+  --bg:#F1F3F9; --card:#FFFFFF; --surface-2:#ECEEF6;
+  --line:#DFE3EE; --line-strong:#C3CAD9;
+  --ink:#141A33; --ink-2:#3A4363; --ink-3:#5A6485; --ink-4:#656E8C;
+  --brand:#3B49B8; --brand-fill:#4A5BD6; --brand-deep:#2C378F; --brand-press:#232C73;
+  --brand-tint:#E9EBFC; --on-brand:#FFFFFF;
+  --grad-brand:linear-gradient(135deg,#4A5BD6 0%,#2C378F 100%);
+  --amber:#8A5300; --amber-fill:#A8620A; --amber-tint:#FFF3DC;
+  --red:#A8322A; --red-fill:#D04538; --red-tint:#FDECEA;
+  --blue:#0B6A99; --blue-fill:#1187C0; --blue-tint:#E3F1FA;
+  --down:#0F7A4A; --down-tint:#E6F4EC;
+  --r-lg:14px; --r-md:10px; --r-sm:7px; --r-pill:999px;
+  --shadow-card:0 1px 3px rgba(20,26,51,.05);
+  --shadow-btn:0 5px 12px rgba(59,73,184,.26);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E9EBF2;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1100px;margin:0 auto;padding:32px 24px 80px}
+.hero-doc{background:var(--grad-brand);color:#fff;border-radius:var(--r-lg);padding:28px 28px 26px;margin-bottom:28px}
+.hero-doc h1{font-size:22px;font-weight:600}
+.hero-doc p{font-size:13px;opacity:.92;margin-top:6px;line-height:1.8}
+.hero-meta{display:flex;gap:24px;margin-top:18px;flex-wrap:wrap}
+.hero-meta div{font-size:12px;opacity:.85}
+.hero-meta b{display:block;font-size:15px;font-weight:600;opacity:1;margin-top:2px}
+section{margin-bottom:36px}
+h2{font-size:16px;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+h2 .idx{width:20px;height:20px;border-radius:6px;background:var(--brand-tint);color:var(--brand);font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.sub{font-size:12px;color:var(--ink-3);margin-bottom:16px;line-height:1.75}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:18px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;line-height:1.65}
+th{background:var(--surface-2);font-weight:600;color:var(--ink-2)}
+code{background:var(--surface-2);border-radius:4px;padding:1px 5px;color:var(--brand);font-size:11.5px}
+.note{font-size:12px;color:var(--ink-3);line-height:1.85;background:var(--surface-2);border-radius:var(--r-md);padding:12px 14px}
+.warn-note{background:var(--amber-tint);color:#4A2E00}
+.demo-label{font-size:11px;color:var(--ink-4);margin-bottom:8px;font-weight:600}
+.ok{color:var(--down);font-weight:600}
+.bad{color:var(--red);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+pre{background:#141A33;color:#E8EBF5;border-radius:var(--r-md);padding:14px 16px;font-size:11.5px;line-height:1.75;overflow-x:auto;font-family:"SFMono-Regular",Consolas,monospace}
+pre .c{color:#8A93AD}
+pre .k{color:#8FB4FF}
+pre .s{color:#C7D2FE}
+
+.phones{display:flex;gap:26px;flex-wrap:wrap;justify-content:center}
+.phone{width:375px;background:var(--bg);border-radius:22px;overflow:hidden;flex:none;border:1px solid var(--line-strong);box-shadow:0 12px 32px rgba(20,26,51,.14);display:flex;flex-direction:column}
+.phone-bar{height:38px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--ink);border-bottom:1px solid var(--line)}
+.phone-body{flex:1;display:flex;flex-direction:column}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px;margin:0 16px 10px;box-shadow:var(--shadow-card)}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.card-title{font-size:16px;font-weight:600;color:var(--ink)}
+.card-note{font-size:11px;color:var(--ink-3)}
+.tabs-p{display:flex;background:var(--card);border:1px solid var(--line);border-radius:var(--r-pill);padding:4px;box-shadow:var(--shadow-card);margin:12px 16px 0}
+.tab-p{flex:1;text-align:center;font-size:14px;font-weight:600;color:var(--ink-3);padding:9px 0;border-radius:var(--r-pill)}
+.tab-p.on{background:var(--grad-brand);color:#fff;box-shadow:var(--shadow-btn)}
+.date-line{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px 0}
+.date-line .dm{font-size:14px;font-weight:650;color:var(--ink)}
+.date-line .ds{font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.d-arrow{width:28px;height:28px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.d-arrow.off{opacity:.35}
+
+.wrow{display:flex;align-items:center;gap:10px}
+.stepbtn{width:36px;height:36px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--brand);flex:none}
+.winput-wrap{flex:1;min-width:0;border:1px solid var(--line-strong);border-radius:var(--r-md);background:#fff;height:56px;display:flex;align-items:center;justify-content:center;gap:4px}
+.winput-wrap.focus{border-color:var(--brand-fill);box-shadow:0 0 0 3px rgba(74,91,214,.12)}
+.winput{width:110px;text-align:center;border:0;background:transparent;font-family:inherit;font-size:26px;font-weight:700;letter-spacing:-.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.wunit{font-size:13px;font-weight:600;color:var(--ink-3)}
+
+.delta{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:12px;color:var(--ink-3)}
+.delta-l{display:flex;align-items:center;gap:4px}
+.delta .down{color:var(--down)}
+.delta b{font-variant-numeric:tabular-nums}
+
+/* 趋势区 */
+.trend{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.trend-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.trend-t{font-size:12px;font-weight:600;color:var(--ink-3)}
+.trend-tap{font-size:11px;color:var(--brand);display:flex;align-items:center;gap:3px}
+.trend-canvas{width:100%;height:80px;display:block;position:relative}
+.trend-canvas.tall{height:120px}
+.trend-foot{display:flex;align-items:baseline;justify-content:space-between;margin-top:8px}
+.tf-l{font-size:11.5px;color:var(--ink-3)}
+.tf-l b{font-variant-numeric:tabular-nums}
+.tf-l b.down{color:var(--down)}
+.tf-l b.up{color:var(--red)}
+.tf-r{font-size:11px;color:var(--ink-4);display:flex;align-items:center;gap:4px}
+.axis{display:flex;justify-content:space-between;font-size:10px;color:var(--ink-4);margin-top:4px;font-variant-numeric:tabular-nums}
+.empty-trend{height:80px;border-radius:var(--r-md);background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:11.5px;color:var(--ink-4);text-align:center;line-height:1.7;padding:0 24px}
+
+.fold{display:flex;align-items:center;justify-content:space-between;height:44px;border-top:1px solid var(--line);margin-top:12px}
+.fold-txt{font-size:13px;color:var(--ink-2)}
+.fold-sub{font-size:11px;color:var(--ink-4);display:flex;align-items:center;gap:5px}
+.fold-sub.ghost{color:var(--brand)}
+
+.action-bar{position:sticky;bottom:0;margin-top:10px;display:flex;gap:12px;padding:8px 16px calc(8px + 4px);background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 12px rgba(20,26,51,.06)}
+.ab-btn{flex:1;height:44px;border-radius:var(--r-md);background:var(--grad-brand);color:#fff;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-btn)}
+.ab-btn[disabled]{opacity:.45;box-shadow:none}
+.tabbar{display:flex;border-top:1px solid var(--line);background:#fff}
+.tabbar .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 7px;font-size:10px;color:var(--ink-4)}
+.tabbar .tab.on{color:var(--brand)}
+
+.states{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.st{border:1px solid var(--line);border-radius:var(--r-md);padding:12px;background:#fff}
+.st-t{font-size:11px;font-weight:700;color:var(--ink-4);margin-bottom:8px}
+.tag{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--brand);color:#fff;font-size:10px;font-weight:700;flex:none;vertical-align:middle}
+.sw-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--ink-3)}
+.sw{width:26px;height:26px;border-radius:6px;display:inline-block;flex:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero-doc">
+    <h1>记录体重 · 定稿 + 趋势折线 v9</h1>
+    <p>基准是你确认的变体 A（对比优先）。这一版只加一件事：<strong>体重趋势折线</strong>。<br>它在卡内的位置很关键 —— 放在「较上次」下面、折叠行上面，这样视线从「今天」自然滑到「这一个月」。</p>
+    <div class="hero-meta">
+      <div>新增区块<b>1 个（趋势）</b></div>
+      <div>卡内总高<b>约 618rpx</b></div>
+      <div>SE 一屏核对<b>435px / 454px 可用</b></div>
+      <div>新增接口<b>0 个</b></div>
+    </div>
+  </div>
+
+  <!-- ============ 1. 插入位置 ============ -->
+  <section>
+    <h2><span class="idx">1</span>趋势放在卡内的哪一格</h2>
+    <div class="panel">
+      <table>
+        <tr><th style="width:26%">位置</th><th>判断</th></tr>
+        <tr>
+          <td><strong>输入框上方</strong></td>
+          <td><span class="bad">不行。</span>卡片第一屏必须是"输入 → 保存"，图会把主任务推下去。趋势是参考信息，不该挡在输入前面。</td>
+        </tr>
+        <tr>
+          <td><strong>「较上次」下面（选定）</strong></td>
+          <td>视线顺序变成：今天填多少 → 比上次如何 → 这一个月怎么走的。三个层次从近到远，正好是记录的思考顺序。而且这一格紧邻输入框，改数字时图会跟着眼睛走。</td>
+        </tr>
+        <tr>
+          <td>「最近记录」里面</td>
+          <td>要展开才看得到，等于把趋势藏起来。而且折叠行本身已经承载"列表 + 删除"，再塞图会变成两个不相干的东西挤一处。</td>
+        </tr>
+        <tr>
+          <td>独立第二张卡</td>
+          <td>体重 tab 就会出现两张卡、两条分隔线。这个 tab 的内容量不值得两张卡，且卡间距 20rpx 会把"近 30 天"和输入拆成两件事。</td>
+        </tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 2. 两个变体 ============ -->
+  <section>
+    <h2><span class="idx">2</span>两个变体：迷你走势 / 带刻度</h2>
+    <p class="sub">差别在"图自己讲多少话"。T1 只讲方向，T2 连数值也讲。两张都是 375px 宽。</p>
+    <div class="phones">
+
+      <!-- T1 -->
+      <div class="phone">
+        <div class="phone-bar">变体 T1 · 迷你走势（推荐）</div>
+        <div class="phone-body">
+          <div class="tabs-p"><div class="tab-p on">体重</div><div class="tab-p">饮食</div><div class="tab-p">运动</div></div>
+          <div class="date-line">
+            <span class="d-arrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5A6485" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg></span>
+            <span class="dm">9月15日</span><span class="ds">周二</span>
+            <span class="d-arrow off"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C3CAD9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg></span>
+          </div>
+
+          <div class="card" style="margin-top:10px">
+            <div class="card-head"><span class="card-title">今日体重</span><span class="card-note">单位：我的 → 设置</span></div>
+
+            <div class="wrow">
+              <span class="stepbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg></span>
+              <span class="winput-wrap focus"><input class="winput" value="65.2"><span class="wunit">kg</span></span>
+              <span class="stepbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            </div>
+
+            <div class="delta">
+              <span class="delta-l">
+                较 9月14日
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#0F7A4A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M6 13l6 6 6-6"/></svg>
+                <b class="down">0.2 kg</b>
+              </span>
+              <span>本周已记 3 天</span>
+            </div>
+
+            <!-- 趋势区 T1 -->
+            <div class="trend">
+              <div class="trend-head">
+                <span class="trend-t">近 30 天</span>
+                <span class="trend-tap">详情
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg>
+                </span>
+              </div>
+              <svg class="trend-canvas" viewBox="0 0 287 80" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#4A5BD6" stop-opacity="0.18"/>
+                    <stop offset="100%" stop-color="#4A5BD6" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0,8 L35.9,21 L71.8,14 L107.6,34 L143.5,27 L179.4,46 L215.3,53 L251.1,59 L287,72 L287,80 L0,80 Z" fill="url(#g1)"/>
+                <polyline points="0,8 35.9,21 71.8,14 107.6,34 143.5,27 179.4,46 215.3,53 251.1,59 287,72"
+                          fill="none" stroke="#3B49B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="0" cy="8" r="2.5" fill="#F1F3F9" stroke="#3B49B8" stroke-width="1.6"/>
+                <circle cx="287" cy="72" r="3.5" fill="#3B49B8" stroke="#FFFFFF" stroke-width="1.6"/>
+              </svg>
+              <div class="trend-foot">
+                <span class="tf-l">近 30 天 <b class="down">−1.0 kg</b> · 最低 65.2</span>
+                <span class="tf-r">9 次记录</span>
+              </div>
+            </div>
+
+            <div class="fold">
+              <span class="fold-txt">更多指标</span>
+              <span class="fold-sub ghost">+ 体脂 · 腰围 · 备注
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </div>
+          </div>
+
+          <div style="flex:1"></div>
+          <div class="action-bar"><div class="ab-btn">保存体重</div></div>
+          <div class="tabbar">
+            <div class="tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>首页</div>
+            <div class="tab on"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#3B49B8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>记录</div>
+            <div class="tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-6 4 3 5-7"/></svg>趋势</div>
+            <div class="tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>我的</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- T2 -->
+      <div class="phone">
+        <div class="phone-bar">变体 T2 · 带刻度与网格</div>
+        <div class="phone-body">
+          <div class="tabs-p"><div class="tab-p on">体重</div><div class="tab-p">饮食</div><div class="tab-p">运动</div></div>
+          <div class="date-line">
+            <span class="d-arrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5A6485" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg></span>
+            <span class="dm">9月15日</span><span class="ds">周二</span>
+            <span class="d-arrow off"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C3CAD9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg></span>
+          </div>
+
+          <div class="card" style="margin-top:10px">
+            <div class="card-head"><span class="card-title">今日体重</span><span class="card-note">单位：我的 → 设置</span></div>
+
+            <div class="wrow">
+              <span class="stepbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg></span>
+              <span class="winput-wrap"><input class="winput" value="65.2"><span class="wunit">kg</span></span>
+              <span class="stepbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            </div>
+
+            <div class="delta"><span class="delta-l">较 9月14日 <b class="down">↓ 0.2 kg</b></span><span>本周已记 3 天</span></div>
+
+            <div class="trend">
+              <div class="trend-head">
+                <span class="trend-t">体重趋势</span>
+                <span class="trend-tap">详情
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg>
+                </span>
+              </div>
+              <svg class="trend-canvas tall" viewBox="0 0 287 120" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#4A5BD6" stop-opacity="0.16"/>
+                    <stop offset="100%" stop-color="#4A5BD6" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <line x1="0" y1="12" x2="287" y2="12" stroke="#DFE3EE" stroke-width="1"/>
+                <line x1="0" y1="40" x2="287" y2="40" stroke="#DFE3EE" stroke-width="1"/>
+                <line x1="0" y1="70" x2="287" y2="70" stroke="#DFE3EE" stroke-width="1"/>
+                <line x1="0" y1="100" x2="287" y2="100" stroke="#DFE3EE" stroke-width="1"/>
+                <text x="2" y="10" font-size="8" fill="#656E8C">66.2</text>
+                <text x="2" y="38" font-size="8" fill="#656E8C">65.8</text>
+                <text x="2" y="68" font-size="8" fill="#656E8C">65.4</text>
+                <text x="2" y="98" font-size="8" fill="#656E8C">65.0</text>
+                <path d="M0,12 L35.9,30 L71.8,21 L107.6,49 L143.5,40 L179.4,67 L215.3,76 L251.1,86 L287,104 L287,120 L0,120 Z" fill="url(#g2)"/>
+                <polyline points="0,12 35.9,30 71.8,21 107.6,49 143.5,40 179.4,67 215.3,76 251.1,86 287,104"
+                          fill="none" stroke="#3B49B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="287" cy="104" r="3.5" fill="#3B49B8" stroke="#FFFFFF" stroke-width="1.6"/>
+              </svg>
+              <div class="axis"><span>8月17日</span><span>9月1日</span><span>9月15日</span></div>
+              <div class="trend-foot">
+                <span class="tf-l">近 30 天 <b class="down">−1.0 kg</b> · 最低 65.2</span>
+                <span class="tf-r">9 次记录</span>
+              </div>
+            </div>
+
+            <div class="fold">
+              <span class="fold-txt">更多指标</span>
+              <span class="fold-sub ghost">+ 体脂 · 腰围 · 备注
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </div>
+          </div>
+
+          <div style="flex:1"></div>
+          <div class="action-bar"><div class="ab-btn">保存体重</div></div>
+          <div class="tabbar">
+            <div class="tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>首页</div>
+            <div class="tab on"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#3B49B8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>记录</div>
+            <div class="tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-6 4 3 5-7"/></svg>趋势</div>
+            <div class="tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>我的</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:16px">
+      <strong>推荐 T1。</strong>记录页是"写"的页面，图在这里只需要回答一句「我在往下走吗」。30 天的刻度、网格、日期轴属于"读"，趋势页（<code>/pages/trend/trend</code>）已经有完整版，而且那边还能切到 90 天与全部。T1 比 T2 矮 40px，正好给 SE 留出余量。<br>
+      <span style="color:var(--ink-4)">（图里的折线是用同一份模拟数据手绘的静态 SVG，不是真实渲染结果。）</span>
+    </div>
+  </section>
+
+  <!-- ============ 3. 图表规范 ============ -->
+  <section>
+    <h2><span class="idx">3</span>折线的画法规格</h2>
+    <div class="grid">
+      <div>
+        <div class="demo-label">元素与取值</div>
+        <table>
+          <tr><th style="width:40%">元素</th><th>规格</th></tr>
+          <tr><td>画布</td><td>287 × 80 px（T1）／ 287 × 120 px（T2）</td></tr>
+          <tr><td>折线</td><td>2px，<code>--brand #3B49B8</code>，圆角连接</td></tr>
+          <tr><td>面积</td><td>垂直线性渐变 <code>rgba(74,91,214,.18)</code> → <code>rgba(74,91,214,0)</code></td></tr>
+          <tr><td>起始点</td><td>2.5px 空心：填充 <code>--bg</code>，描边 <code>--brand</code> 1.6px</td></tr>
+          <tr><td>最新点</td><td>3.5px 实心 <code>--brand</code> + 1.6px 白色描边（唯一被强调的点）</td></tr>
+          <tr><td>上下留白</td><td>各 8px，折线不贴边（体重波动小，贴边会放大焦虑）</td></tr>
+          <tr><td>Y 轴范围</td><td>区间内 min/max 各向外留 10% 余量，不强制从 0 起</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="demo-label">配色取舍</div>
+        <div class="note" style="line-height:1.9">
+          折线<strong>不用绿色或红色</strong>。v4 已经定过一条规则：绿色只作为「体重下降」这一个语义信号出现。<br><br>
+          所以趋势线保持品牌靛蓝（它表达"这是你的数据"，不表达方向），<strong>方向由下面那行文字承担</strong>：<code>近 30 天 −1.0 kg</code> 用 <code>--down #0F7A4A</code>；如果是上升就是 <code>--red #A8322A</code>。<br><br>
+          一条线不该有自己的情绪，这样用户换到上升区间时，图的观感不会突然变得刺眼。
+        </div>
+        <div class="sw-row" style="margin-top:12px">
+          <span class="sw" style="background:#3B49B8"></span>折线 / 最新点 <code>--brand</code>
+          <span class="sw" style="background:#0F7A4A"></span>下降文字 <code>--down</code>
+          <span class="sw" style="background:#A8322A"></span>上升文字 <code>--red</code>
+          <span class="sw" style="background:#DFE3EE"></span>网格（仅 T2）
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. 状态 ============ -->
+  <section>
+    <h2><span class="idx">4</span>趋势区的四种状态</h2>
+    <p class="sub">体重是隔几天记一次的数据，点数少是常态，不能只在"理想数据"下成立。</p>
+    <div class="states">
+      <div class="st">
+        <div class="st-t">① 点数不足（少于 3 条）</div>
+        <div class="empty-trend">记满 3 天就会出现在这里</div>
+        <div class="trend-foot"><span class="tf-l">已有 2 次记录</span></div>
+      </div>
+      <div class="st">
+        <div class="st-t">② 只有 2 个点</div>
+        <svg class="trend-canvas" viewBox="0 0 287 80" preserveAspectRatio="none" style="height:60px">
+          <line x1="0" y1="22" x2="287" y2="58" stroke="#3B49B8" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="0" cy="22" r="2.5" fill="#F1F3F9" stroke="#3B49B8" stroke-width="1.6"/>
+          <circle cx="287" cy="58" r="3.5" fill="#3B49B8" stroke="#FFFFFF" stroke-width="1.6"/>
+        </svg>
+        <div class="trend-foot"><span class="tf-l">近 30 天 <b class="down">−1.2 kg</b></span></div>
+        <div class="note" style="margin-top:8px;font-size:11px">两点直连即可，不要为了好看去插值造中间点。</div>
+      </div>
+      <div class="st">
+        <div class="st-t">③ 加载中</div>
+        <div class="empty-trend" style="background:linear-gradient(90deg,#ECEEF6 25%,#F5F6FB 50%,#ECEEF6 75%);background-size:200% 100%">　</div>
+        <div class="trend-foot"><span class="tf-l" style="color:#656E8C">—</span></div>
+        <div class="note" style="margin-top:8px;font-size:11px">高度锁死 80px，避免数据回来时卡片跳一下。</div>
+      </div>
+      <div class="st">
+        <div class="st-t">④ 单位切换成斤</div>
+        <svg class="trend-canvas" viewBox="0 0 287 80" preserveAspectRatio="none" style="height:60px">
+          <polyline points="0,10 71.8,20 143.5,34 215.3,52 287,68" fill="none" stroke="#3B49B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="287" cy="68" r="3.5" fill="#3B49B8" stroke="#FFFFFF" stroke-width="1.6"/>
+        </svg>
+        <div class="trend-foot"><span class="tf-l">近 30 天 <b class="down">−2.0 斤</b></span></div>
+        <div class="note" style="margin-top:8px;font-size:11px">图形不变，只有标注文字与输入框单位跟着全局单位走。存库一律 kg。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. 技术实现 ============ -->
+  <section>
+    <h2><span class="idx">5</span>技术实现：手绘还是复用 uCharts</h2>
+    <div class="panel">
+      <div class="grid">
+        <div>
+          <div class="demo-label">两条路的对比</div>
+          <table>
+            <tr><th style="width:30%"></th><th>手绘 canvas 2d（建议）</th><th>复用 uCharts</th></tr>
+            <tr><td>代码量</td><td><span class="ok">约 30 行</span></td><td>要传 categories / series / opts，约 60 行配置</td></tr>
+            <tr><td>表现</td><td>只有线、面积、两个点 —— 正好是 sparkline 需要的</td><td>会带上轴、tooltip、动画等用不到的能力</td></tr>
+            <tr><td>tab 切换</td><td><span class="ok">每次重画一遍即可</span></td><td>要销毁重建 chart 实例（v7 已定 <code>v-if</code> 互斥，切走即销毁）</td></tr>
+            <tr><td>着色</td><td>直接用令牌色值</td><td>uCharts 的渐变终点写死 <code>#FFFFFF</code>（<code>trend.vue:608</code> 有注释）</td></tr>
+            <tr><td>与趋势页一致</td><td>观感会略不同（趋势页有轴有刻度）</td><td>完全同源</td></tr>
+          </table>
+          <div class="note" style="margin-top:12px">
+            我建议手绘。这段代码只有一个职责：把一串数字画成一条线。要塞进 uCharts 反而要在 tab 生命周期里管实例。如果你更看重与趋势页的完全同源，用 uCharts 也成立，代价就是上面那几行。
+          </div>
+        </div>
+        <div>
+          <div class="demo-label">实现要点</div>
+<pre><span class="c">// 1. 取节点：必须 type="2d"</span>
+<span class="c">//    旧版 canvas（canvas-id + createCanvasContext）是原生组件，</span>
+<span class="c">//    层级最高，会盖住吸底条。</span>
+&lt;canvas <span class="k">id</span>=<span class="s">"wtrend"</span> <span class="k">type</span>=<span class="s">"2d"</span> <span class="k">class</span>=<span class="s">"trend-canvas"</span> /&gt;
+
+<span class="c">// 2. 高清屏：像素 = CSS × dpr，再 scale 回来</span>
+<span class="k">const</span> dpr = uni.getSystemInfoSync().pixelRatio || 2;
+node.width  = cssW * dpr;
+node.height = cssH * dpr;
+ctx.scale(dpr, dpr);
+
+<span class="c">// 3. 每次进入体重 tab 都要重画</span>
+<span class="c">//    v-if 互斥 → 切走即销毁 canvas 节点</span>
+watch(current, <span class="k">async</span> (i) =&gt; {
+  <span class="k">if</span> (i !== 0) <span class="k">return</span>;
+  <span class="k">await</span> nextTick();
+  drawWeightTrend();
+});
+
+<span class="c">// 4. 数据复用 listWeight()，不新增请求</span>
+<span class="c">//    只画"有记录的点"，不要补满 30 个点：</span>
+<span class="c">//    287px / 29 ≈ 9.9px 点距，补满会糊成一片</span>
+
+<span class="c">// 5. 缺失日期不插值，相邻两点直连</span>
+<span class="c">//    横坐标按"距今天数"算，而不是按数组下标</span></pre>
+        </div>
+      </div>
+      <div class="note warn-note" style="margin-top:16px">
+        <strong>第 5 条是最容易做错的地方。</strong>如果横坐标用数组下标均分，那么"9/1 与 9/14 之间隔了 13 天"和"9/14 与 9/15 之间隔了 1 天"会画成等宽，趋势斜率就是假的。必须用真实日期差定位每一段的水平位置（<code>x = 287 × (1 − 距今天数 / 30)</code>），这也顺手处理了"中间断了几天"的情况。
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. 尺寸核对 ============ -->
+  <section>
+    <h2><span class="idx">6</span>加上趋势之后的尺寸核对</h2>
+    <div class="panel">
+      <div class="grid">
+        <div>
+          <div class="demo-label">卡内高度（T1，rpx）</div>
+          <table>
+            <tr><th>区块</th><th>高</th></tr>
+            <tr><td>卡内边距 上下</td><td>56</td></tr>
+            <tr><td>标题行 + 下间距</td><td>32 + 20</td></tr>
+            <tr><td>输入行</td><td>112</td></tr>
+            <tr><td>对比行</td><td>24 + 44</td></tr>
+            <tr><td><strong>趋势区</strong></td><td>12 + 24 + 160 + 12 + 32 = <strong>240</strong></td></tr>
+            <tr><td>更多指标（折叠）</td><td>88 + 24</td></tr>
+            <tr><td>最近记录（折叠）</td><td>88</td></tr>
+            <tr><td>合计</td><td><strong>约 750rpx</strong></td></tr>
+          </table>
+        </div>
+        <div>
+          <div class="demo-label">整屏核对（iPhone SE 320×568）</div>
+          <table>
+            <tr><th>占用</th><th>px</th></tr>
+            <tr><td>视口 568 − 导航栏 64 − tabBar 50</td><td>454 可用</td></tr>
+            <tr><td>顶部 tabs + 日期</td><td>66</td></tr>
+            <tr><td>卡（750rpx）</td><td>375</td></tr>
+            <tr><td>吸底条</td><td>60</td></tr>
+            <tr><td>合计</td><td><strong>501</strong></td></tr>
+          </table>
+          <div class="note" style="margin-top:10px;background:var(--amber-tint);color:#4A2E00">
+            超出 <strong>47px</strong>，SE 上会滚一点点。这不是问题——体重 tab 的主任务（输入 + 保存）全在首屏内，滚下去的只有两个折叠行。如果你希望严格一屏，砍掉「最近记录」那一行（它和趋势图本来就有点重复）即可回到 454。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. 未验证 ============ -->
+  <section>
+    <h2><span class="idx">7</span>未验证 / 待定</h2>
+    <div class="panel">
+      <table>
+        <tr><th style="width:24%">项</th><th>说明</th></tr>
+        <tr>
+          <td>canvas 层级实测</td>
+          <td><code>type="2d"</code> 在开发者工具与真机上是同层渲染，理论上不会被吸底条遮住，但我没有跑过。需要实测一次：滚动到卡片中部，看吸底条上方有没有被 canvas 切掉一条。</td>
+        </tr>
+        <tr>
+          <td>是否要可交互</td>
+          <td>现在整块图只做一件事：点进趋势页。要不要支持"按住拖动看某天数值"，我倾向不要 —— 那是趋势页的活，记录页手上还有半填的表单。</td>
+        </tr>
+        <tr>
+          <td>时间窗口</td>
+          <td>固定近 30 天，不加 7/30/90 的切换器（v7 已经因为切换器太多砍过一轮）。如果 30 天太长看不清近期变化，可以改成"最近 15 条记录"而不是固定天数。</td>
+        </tr>
+        <tr>
+          <td>「最近记录」是否还需要</td>
+          <td>趋势图已经表达了历史，折叠行的价值只剩下"删除某条"。可以考虑把它并进图的交互里（点图 → 趋势页 → 那边删），但趋势页现在没有删除功能，所以这一版先保留。</td>
+        </tr>
+        <tr>
+          <td>空态文案</td>
+          <td>「记满 3 天就会出现在这里」是我拟的，如果实际第 2 次记录就该看到线，改成「再记 1 次就会出现在这里」（动态数字）。</td>
+        </tr>
+      </table>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

@@ -21,25 +21,25 @@ export const CARD_W = 375;
 const PAD = 16;
 const INNER_W = CARD_W - PAD * 2; // 343
 
-// 与 App.vue「静水」设计令牌保持一致
+// 与 App.vue「晨蓝 v4」设计令牌保持一致（canvas 不支持 CSS 变量）
 const C = {
-  brand: "#06794c",
-  brandDeep: "#04603b",
-  brandTint: "#def3e7",
-  ink: "#0f2419",
-  ink2: "#3d5a4c",
-  ink3: "#5a7568",
-  ink4: "#8aa49a", // 弱化标签用
-  bg: "#f6f8f7",
-  surface2: "#eef0ee", // 中性浅灰（运动格）
+  brand: "#3B49B8",
+  brandDeep: "#2C378F",
+  brandTint: "#E9EBFC",
+  ink: "#141A33",
+  ink2: "#3A4363",
+  ink3: "#5A6485",
+  ink4: "#656E8C", // 弱化标签用
+  bg: "#F1F3F9",
+  surface2: "#ECEEF6", // 中性浅灰（运动格）
   card: "#ffffff",
-  line: "#e1e8e4",
-  red: "#a8322a",
-  redTint: "#fdecea",
-  amber: "#8a5a00",
-  amberTint: "#fff4dc",
-  blue: "#2a6a9e",
-  blueTint: "#e5f0fa",
+  line: "#DFE3EE",
+  red: "#A8322A",
+  redTint: "#FDECEA",
+  amber: "#8A5300",
+  amberTint: "#FFF3DC",
+  blue: "#0B6A99",
+  blueTint: "#E3F1FA",
   white: "#ffffff",
 };
 
@@ -509,10 +509,10 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, CARD_W, layout.height);
 
-  // ---------------- 头部渐变
+  // ---------------- 头部渐变（v4 --grad-brand：#4A5BD6 → #2C378F）
   const g = ctx.createLinearGradient(0, 0, CARD_W, layout.headerH);
-  g.addColorStop(0, "#078157");
-  g.addColorStop(1, "#04603b");
+  g.addColorStop(0, "#4A5BD6");
+  g.addColorStop(1, "#2C378F");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CARD_W, layout.headerH);
 

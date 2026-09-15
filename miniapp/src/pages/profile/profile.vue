@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="我的" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="我的" front-color="#000000" background-color="#F1F3F9" /></page-meta>
   <view class="page">
     <!-- ============ 顶部个人主页（横向排布，170px 级 → 190rpx 级） ============ -->
     <view class="profile-hero">
@@ -84,7 +84,7 @@
       <view class="menu clear-data" :class="{ disabled: clearingData }" @click="confirmClearData" role="button" :aria-disabled="clearingData"><view class="menu-left"><view class="menu-ico clear"><AppIcon name="alert-circle" size="38" variant="amber" /></view><view class="menu-txt"><text class="menu-title danger">清除数据</text><text class="menu-sub">删除全部体重、饮食、运动和步数记录</text></view></view><text class="clear-status" v-if="clearingData">清除中…</text><AppIcon v-else name="chevron-right" size="36" /></view>
     </view>
 
-    <view class="disclaimer">本工具仅用于个人数据记录,不构成医疗建议</view>
+    <view class="disclaimer">本工具仅用于个人数据记录，食物热量为估算值，不构成医疗建议</view>
 
     <!-- ICP 备案号：微信要求小程序内必须展示；点击整行可复制后到工信部网站核验 -->
     <view class="icp" @click="copyIcp" role="button" aria-label="复制备案号">

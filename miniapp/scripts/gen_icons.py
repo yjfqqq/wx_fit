@@ -69,25 +69,27 @@ PAGE_ICONS = {
     "run": ("run", ("blue", "white", "brand")),
     "scale": ("scale", ("default", "brand")),
     "search": ("search", ("default",)),
-    "shoe": ("shoe", ("default", "brand")),
+    "shoe": ("shoe", ("default", "brand", "blue")),
     "sparkles": ("sparkles", ("white", "brand")),
     "star": ("star", ("default", "amber")),
     "target": ("target", ("brand", "blue", "white")),
-    "tools-kitchen-2": ("tools-kitchen-2", ("amber", "default")),
+    "tools-kitchen-2": ("tools-kitchen-2", ("amber", "default", "brand")),
     "trash": ("trash", ("default", "danger")),
     "trophy": ("trophy", ("brand", "white")),
     "user-edit": ("user-edit", ("default",)),
 }
 
 COLORS = {
-    "default": "52665B",
-    "brand": "0E9E68",
-    "amber": "C47A16",
-    "danger": "A8322A",
-    "blue": "2A6A9E",
+    # v4「晨蓝」色板（docs/ui-design-v4.html）。图标变体色取"深色档"：
+    # 靛蓝 --brand / 深橙 --amber-fill / 天蓝 --blue / 灰 --ink-4 / 红 --red-fill
+    "default": "656E8C",
+    "brand": "3B49B8",
+    "amber": "A8620A",
+    "danger": "D04538",
+    "blue": "0B6A99",
     "white": "FFFFFF",
 }
-TABBAR_COLORS = {"gray": "9AAEA2", "green": "0E9E68"}
+TABBAR_COLORS = {"gray": "656E8C", "brand": "3B49B8"}
 API_HOSTS = (
     "https://api.iconify.design",
     "https://api.simplesvg.com",

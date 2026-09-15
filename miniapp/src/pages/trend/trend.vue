@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="趋势" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="趋势" front-color="#000000" background-color="#F1F3F9" /></page-meta>
   <view class="page">
     <!-- 趋势 / 日历 二级切换（日历归属「数据」模块，不新增底部 Tab） -->
     <view class="subtabs" role="tablist" aria-label="趋势与日历切换">
@@ -536,14 +536,15 @@ function computeRange() {
 function buildOpts() {
   const { min, max, split, decimals } = computeRange();
   // 主题感知：深色模式下把图表字面量配色切到暗色板（canvas 不支持 CSS 变量）
+  // v4「晨蓝」：与 App.vue 令牌同源 —— brand #3B49B8 / avg #1187C0
   const c = {
     bg: "#FFFFFF",
-    axis: "#5A7568",
-    line: "#E1E8E4",
-    brand: "#078157",
-    ink: "#0F2419",
-    // 均线换成蓝色系，跟绿色主色区分开（浅色 #3D8BC9 / 深色 #7FB8E0）
-    avg: "#3D8BC9",
+    axis: "#5A6485",
+    line: "#DFE3EE",
+    brand: "#3B49B8",
+    ink: "#141A33",
+    // 均线换成蓝色系，跟靛蓝主色区分开（--blue-fill #1187C0）
+    avg: "#1187C0",
   };
   const display = centerSparseChart(chartCats.value, chartSeries.value);
   return {
@@ -693,12 +694,13 @@ function niceCalMax() {
 }
 
 function buildCalOpts() {
+  // v4「晨蓝」：摄入 = 靛蓝 --brand，消耗 = 天蓝 --blue-fill（与首页图标三色一致）
   const c = {
     bg: "#FFFFFF",
-    axis: "#5A7568",
-    line: "#E1E8E4",
-    intake: "#06794C",
-    burn: "#3D8BC9",
+    axis: "#5A6485",
+    line: "#DFE3EE",
+    intake: "#3B49B8",
+    burn: "#1187C0",
   };
   const display = centerSparseChart(
     calories.value.map((item, index, list) =>
@@ -776,7 +778,7 @@ function buildCalOpts() {
         borderWidth: 1,
         borderColor: c.intake,
         bgColor: c.bg,
-        fontColor: "#0F2419",
+        fontColor: "#141A33",
       },
     },
   };

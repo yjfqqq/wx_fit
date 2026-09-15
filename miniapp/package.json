@@ -9,7 +9,8 @@
     "dev:h5": "uni",
     "build:h5": "uni build",
     "test:portion-unit": "node --test scripts/test-portion-unit.mjs",
-    "test": "node --test scripts/test-food-photo.mjs scripts/test-portion-unit.mjs"
+    "test:weight-unit": "node --test scripts/test-weight-unit.mjs",
+    "test": "node --test scripts/test-food-photo.mjs scripts/test-portion-unit.mjs scripts/test-weight-unit.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-alpha-5020520260829001",

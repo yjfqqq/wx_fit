@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7" />
+<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9" />
   <view class="detail-page">
     <view class="topbar" :style="{ paddingRight: menuInset + 'px' }">
       <view class="topbar-left">
@@ -421,14 +421,15 @@ function computeRange() {
 }
 
 function chartColors() {
+  // v4「晨蓝」：与 App.vue 令牌同源（brand #3B49B8 / avg #1187C0）
   return {
     bg: "#FFFFFF",
-    axis: "#5A7568",
-    grid: "#E1E8E4",
-    brand: "#078157",
-    ink: "#0F2419",
-    // 均线用蓝色系，跟绿色主色区分开
-    avg: "#3D8BC9",
+    axis: "#5A6485",
+    grid: "#DFE3EE",
+    brand: "#3B49B8",
+    ink: "#141A33",
+    // 均线用蓝色系，跟靛蓝主色区分开
+    avg: "#1187C0",
   };
 }
 

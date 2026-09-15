@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="记录" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="记录" front-color="#000000" background-color="#F1F3F9" /></page-meta>
   <view class="page">
     <!-- ============ 分段切换 ============ -->
     <view class="tabs" role="tablist" aria-label="记录类型">
@@ -30,70 +30,150 @@
       </view>
     </view>
 
-    <!-- ============ 体重 ============ -->
-    <view v-show="current === 0" class="panel">
+    <!-- ============ 体重（v8/v9 定稿：步进 + 对比 + 趋势 + 折叠） ============ -->
+    <view v-if="current === 0" class="panel panel-weight">
       <view class="card">
         <view class="card-head">
           <view class="head-l">
-            <text class="head-dot c-green" />
-            <text class="card-title">记录体重</text>
+            <text class="card-title">{{ isToday ? "今日体重" : dateText + "体重" }}</text>
           </view>
-          <text class="tip-inline">同一天重复记录会覆盖</text>
+          <text class="card-note">单位：我的 → 设置</text>
         </view>
 
-        <view class="field big">
-          <text class="label">体重（{{ weightUnitLabel }}）</text>
-          <view class="input-wrap">
-          <input
-            class="input big-input"
-            type="digit"
-            inputmode="decimal"
-            v-model="weightForm.weight_kg"
-            :placeholder="weightPlaceholder"
-          />
-            <text class="unit-suffix" v-if="weightForm.weight_kg">{{ weightUnitLabel }}</text>
+        <!-- 大输入 + ±0.1 步进 -->
+        <view class="wrow">
+          <view class="stepper">
+            <view class="step hit" hover-class="step-hover" aria-label="减少 0.1 公斤" @click="stepWeight(-1)">
+              <AppIcon name="minus" size="30" variant="brand" />
+            </view>
+          </view>
+          <view class="winput-wrap" :class="{ focus: weightFocused, err: !!weightErr }">
+            <input
+              class="winput"
+              type="digit"
+              inputmode="decimal"
+              v-model="weightForm.weight_kg"
+              :placeholder="weightPlaceholder"
+              aria-label="体重"
+              @focus="weightFocused = true"
+              @blur="weightFocused = false"
+            />
+            <text class="wunit">{{ weightUnitLabel }}</text>
+          </view>
+          <view class="stepper">
+            <view class="step hit" hover-class="step-hover" aria-label="增加 0.1 公斤" @click="stepWeight(1)">
+              <AppIcon name="plus" size="30" variant="brand" />
+            </view>
+          </view>
+        </view>
+        <text class="field-err" v-if="weightErr">{{ weightErr }}</text>
+
+        <!-- 对比行：较上次 / 当天已记 -->
+        <view class="delta-line" v-if="hasDayRecord && !isWeightEdited">
+          <view class="delta-l">
+            <text class="pill g">已记</text>
+            <text class="delta-note">{{ dayRecordText }}，保存将覆盖这一条</text>
+          </view>
+          <text class="delta-r num">本周已记 {{ weekWeightCount }} 天</text>
+        </view>
+        <view class="delta-line" v-else>
+          <view class="delta-l" v-if="prevWeightRec">
+            <text>较 {{ prevWeightRec.record_date.slice(5).replace("-", "/") }}</text>
+            <template v-if="inputDelta">
+              <view class="delta" :class="inputDelta.cls">
+                <view class="arw" v-if="inputDelta.cls !== 'flat'" />
+                <text>{{ inputDelta.text }}</text>
+              </view>
+            </template>
+            <text v-else class="delta-note">{{ formatWeight(prevWeightRec.weight_kg) }} {{ weightUnitLabel }}</text>
+          </view>
+          <text class="delta-r num">本周已记 {{ weekWeightCount }} 天</text>
+        </view>
+
+        <!-- 趋势：近 30 天迷你折线（点击进趋势页看完整版） -->
+        <view class="trend-block" v-if="trendPoints.length >= 3" @click="goTrend">
+          <view class="trend-head">
+            <text class="trend-t">近 30 天</text>
+            <view class="trend-tap">
+              <text>详情</text>
+              <AppIcon name="chevron-right" size="22" />
+            </view>
+          </view>
+          <canvas id="wtrend" type="2d" class="trend-canvas" role="img" :aria-label="trendAria"></canvas>
+          <view class="trend-foot">
+            <text class="tf-l">
+              区间 <text class="tf-delta" :class="trendDelta.cls">{{ trendDelta.text }}</text> · 最低 {{ trendMinText }}
+            </text>
+            <text class="tf-r num">{{ trendPoints.length }} 次记录</text>
+          </view>
+        </view>
+        <view class="trend-block" v-else-if="trendPoints.length" @click="goTrend">
+          <view class="empty-trend">再记 {{ 3 - trendPoints.length }} 次就会出现在这里</view>
+        </view>
+
+        <!-- 更多指标（折叠） -->
+        <view class="fold" role="button" :aria-expanded="showMore ? 'true' : 'false'" @click="showMore = !showMore">
+          <text class="fold-txt">更多指标</text>
+          <view class="fold-sub" :class="{ ghost: !hasMoreValues }">
+            <text>{{ moreSummary }}</text>
+            <view class="rot-wrap" :class="{ rot: showMore }">
+              <AppIcon name="chevron-down" size="24" />
+            </view>
+          </view>
+        </view>
+        <view class="fold-body" v-if="showMore">
+          <view class="field-row">
+            <view class="field flex1">
+              <text class="label">体脂率 %</text>
+              <input class="input" type="digit" v-model="weightForm.body_fat" placeholder="--" />
+            </view>
+            <view class="field flex1">
+              <text class="label">腰围 cm</text>
+              <input class="input" type="digit" v-model="weightForm.waist_cm" placeholder="--" />
+            </view>
+          </view>
+          <view class="field">
+            <text class="label">备注</text>
+            <input class="input" v-model="weightForm.note" placeholder="今天状态如何" />
           </view>
         </view>
 
-        <view class="field-row">
-          <view class="field flex1">
-            <text class="label">体脂率 %（选填）</text>
-            <input class="input" type="digit" v-model="weightForm.body_fat" placeholder="--" />
-          </view>
-          <view class="field flex1">
-            <text class="label">腰围 cm（选填）</text>
-            <input class="input" type="digit" v-model="weightForm.waist_cm" placeholder="--" />
+        <!-- 最近记录（折叠，删除需二次确认） -->
+        <view class="fold" v-if="weightList.length" role="button" :aria-expanded="showRecent ? 'true' : 'false'" @click="showRecent = !showRecent">
+          <text class="fold-txt">最近记录</text>
+          <view class="fold-sub">
+            <text>{{ weightList.length }} 条 · 上次 {{ lastRecordLabel }}</text>
+            <view class="rot-wrap" :class="{ rot: showRecent }">
+              <AppIcon name="chevron-down" size="24" />
+            </view>
           </view>
         </view>
-
-        <view class="field">
-          <text class="label">备注（选填）</text>
-          <input class="input" v-model="weightForm.note" placeholder="今天状态如何" />
+        <view class="rec-list" v-if="showRecent && weightList.length">
+          <view class="rec" v-for="w in weightList" :key="w.id">
+            <text class="rec-date num">{{ w.record_date.slice(5).replace("-", "/") }}</text>
+            <text class="rec-main rec-dim">
+              <template v-if="w.body_fat || w.waist_cm">
+                <text v-if="w.body_fat">体脂 {{ w.body_fat }}%</text>
+                <text v-if="w.body_fat && w.waist_cm"> · </text>
+                <text v-if="w.waist_cm">腰围 {{ w.waist_cm }}cm</text>
+              </template>
+              <text v-else>—</text>
+            </text>
+            <text class="rec-num num">{{ formatWeight(w.weight_kg) }}<text class="rec-unit"> {{ weightUnitLabel }}</text></text>
+            <view class="rec-del hit" aria-label="删除这条记录" @click="confirmDelWeight(w)">
+              <AppIcon name="trash" size="30" variant="danger" />
+            </view>
+          </view>
         </view>
-
-        <button class="btn" @click="saveWeight">保存体重</button>
       </view>
 
-      <view class="card" v-if="weightList.length">
-        <view class="card-head">
-          <view class="head-l">
-            <text class="head-dot c-green" />
-            <text class="card-title">最近记录</text>
-          </view>
-        </view>
-        <view class="row" v-for="w in weightList" :key="w.id">
-          <view class="row-date">
-            <text class="rd-main">{{ w.record_date.slice(5).replace("-", "/") }}</text>
-            <text class="rd-sub">{{ w.record_date.slice(0, 4) }}</text>
-          </view>
-          <view class="row-main">
-            <text class="rm-num">{{ formatWeight(w.weight_kg) }}</text>
-            <text class="rm-unit"> {{ weightUnitLabel }}</text>
-            <text class="chip blue" v-if="w.body_fat">体脂 {{ w.body_fat }}%</text>
-            <text class="chip green" v-if="w.waist_cm">腰围 {{ w.waist_cm }}cm</text>
-          </view>
-          <text class="del" @click="delWeight(w.id)">删除</text>
-        </view>
+      <!-- 吸底行动条（仅体重 tab；输入聚焦时收窄） -->
+      <view class="action-bar" :class="{ compact: weightFocused }">
+        <button
+          class="ab-btn block"
+          :disabled="savingWeight || !!weightErr"
+          @click="saveWeight"
+        >{{ savingWeight ? "保存中…" : hasDayRecord && !isWeightEdited ? "更新体重" : "保存体重" }}</button>
       </view>
     </view>
 
@@ -438,7 +518,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, nextTick, getCurrentInstance } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
@@ -479,14 +559,24 @@ const weightPlaceholder = computed(() => (isJin.value ? "例如 131.0" : "例如
 
 function shiftDay(n) {
   const next = addDays(curDate.value, n);
-  if (next > today()) return;
+  if (next > today()) {
+    // 原来 return 前毫无反馈，右箭头点了像坏了
+    uni.showToast({ title: "只能补记今天之前的日子", icon: "none" });
+    return;
+  }
   curDate.value = next;
   loadDay();
 }
 
 // ---------------- 体重 ----------------
 const weightForm = ref({ weight_kg: "", body_fat: "", waist_cm: "", note: "" });
-const weightList = ref([]);
+const weightList = ref([]);   // 最近 10 条（新 → 旧），供"最近记录"折叠行
+const allWeights = ref([]);   // 近 30 天完整列表（升序），供趋势折线与"较上次"
+const showMore = ref(false);
+const showRecent = ref(false);
+const weightFocused = ref(false);
+const savingWeight = ref(false);
+const existingWeightKg = ref(null); // 当前查看日期已有的记录（kg），null = 无
 
 // 记录页是 tabBar 页面，会被保活。用户带着未提交数字去「我的」切换单位后，
 // 同步换算草稿，避免原来的 65.5 公斤被误当成 65.5 斤保存。
@@ -497,26 +587,162 @@ watch(weightUnit, (next, previous) => {
   weightForm.value.weight_kg = String(Number(converted.toFixed(2)));
 });
 
+// 后端 schemas/record.py：weight_kg gt=0, le=400。空值不报错（还没填）。
+const weightErr = computed(() => {
+  const raw = weightForm.value.weight_kg;
+  if (raw === "" || raw == null) return "";
+  const w = weightToKg(raw);
+  if (!Number.isFinite(w) || w <= 0 || w > 400) return "请填 0 到 400 之间的数字";
+  return "";
+});
+
+// 当前查看日期是否已有记录（有 → 更新态）
+const hasDayRecord = computed(() => existingWeightKg.value != null);
+const dayRecordText = computed(() =>
+  `${dateText.value}已记 ${formatWeight(existingWeightKg.value)} ${weightUnitLabel.value}`
+);
+// 用户是否改动了已记录的值（改了 → 按"较上次"重新对比）
+const isWeightEdited = computed(() => {
+  if (existingWeightKg.value == null) return false;
+  const v = weightToKg(weightForm.value.weight_kg);
+  if (!Number.isFinite(v)) return false;
+  return Math.abs(v - existingWeightKg.value) >= 0.05;
+});
+
+// 上一次记录（严格早于当前查看日期的最近一条）
+const prevWeightRec = computed(() =>
+  (weightList.value || []).find((w) => w.record_date < curDate.value) || null
+);
+const lastRecordLabel = computed(() => {
+  const first = weightList.value && weightList.value[0];
+  return first ? first.record_date.slice(5).replace("-", "/") : "--";
+});
+const weekWeightCount = computed(() => {
+  const d = today();
+  const sevenAgo = addDays(d, -6);
+  return (allWeights.value || []).filter((w) => w.record_date >= sevenAgo && w.record_date <= d).length;
+});
+
+// 输入值相对上一次的变化（随输入实时更新）
+const inputDelta = computed(() => {
+  const prev = prevWeightRec.value;
+  const v = weightToKg(weightForm.value.weight_kg);
+  if (!prev || !Number.isFinite(v)) return null;
+  const d = v - Number(prev.weight_kg);
+  if (Math.abs(d) < 0.05) return { cls: "flat", text: "持平" };
+  const shown = Math.abs(weightFromKg(d)).toFixed(1);
+  return d < 0 ? { cls: "down", text: shown } : { cls: "up", text: shown };
+});
+
+// 趋势数据（近 30 天，升序）
+const trendPoints = computed(() =>
+  (allWeights.value || []).map((r) => ({ date: r.record_date, kg: Number(r.weight_kg) }))
+);
+const trendDelta = computed(() => {
+  const pts = trendPoints.value;
+  if (pts.length < 2) return { cls: "flat", text: "—" };
+  const d = pts[pts.length - 1].kg - pts[0].kg;
+  if (Math.abs(d) < 0.05) return { cls: "flat", text: "持平" };
+  const shown = Math.abs(weightFromKg(d)).toFixed(1);
+  return d < 0 ? { cls: "down", text: "−" + shown } : { cls: "up", text: "+" + shown };
+});
+const trendMinText = computed(() => {
+  const pts = trendPoints.value;
+  if (!pts.length) return "--";
+  const min = Math.min(...pts.map((p) => p.kg));
+  return `${formatWeight(min)} ${weightUnitLabel.value}`;
+});
+const trendAria = computed(() => {
+  const pts = trendPoints.value;
+  if (pts.length < 2) return "体重趋势：数据不足";
+  return `近 30 天体重从 ${formatWeight(pts[0].kg)} 到 ${formatWeight(pts[pts.length - 1].kg)} ${weightUnitLabel.value}，共 ${pts.length} 次记录`;
+});
+
+function goTrend() {
+  uni.switchTab({ url: "/pages/trend/trend" });
+}
+
+// ±0.1 公斤步进（斤单位下即 0.2 斤）；基值优先当前输入，其次最近一次记录
+function stepWeight(dir) {
+  if (savingWeight.value) return;
+  const fromInput = weightToKg(weightForm.value.weight_kg);
+  const base = Number.isFinite(fromInput) && fromInput > 0
+    ? fromInput
+    : existingWeightKg.value != null
+      ? existingWeightKg.value
+      : allWeights.value && allWeights.value.length
+        ? Number(allWeights.value[allWeights.value.length - 1].weight_kg)
+        : 60;
+  let next = Math.round((base + dir * 0.1) * 10) / 10;
+  next = Math.min(400, Math.max(0.1, next));
+  weightForm.value.weight_kg = String(isJin.value ? Number((next * 2).toFixed(1)) : next);
+}
+
+// 切到某天时回填当天已有记录（后端本就按日期覆盖，前端把事实摆出来）
+function fillExistingWeight() {
+  const rec = (allWeights.value || []).find((w) => w.record_date === curDate.value);
+  existingWeightKg.value = rec ? Number(rec.weight_kg) : null;
+  if (rec) {
+    weightForm.value.weight_kg = String(
+      isJin.value ? Number((Number(rec.weight_kg) * 2).toFixed(1)) : Number(rec.weight_kg)
+    );
+    weightForm.value.body_fat = rec.body_fat != null ? String(rec.body_fat) : "";
+    weightForm.value.waist_cm = rec.waist_cm != null ? String(rec.waist_cm) : "";
+    weightForm.value.note = rec.note || "";
+    showMore.value = !!(rec.body_fat || rec.waist_cm || rec.note);
+  } else {
+    weightForm.value = { weight_kg: "", body_fat: "", waist_cm: "", note: "" };
+    showMore.value = false;
+  }
+}
+
+const moreSummary = computed(() => {
+  const f = weightForm.value;
+  const parts = [];
+  if (f.body_fat) parts.push(`体脂 ${f.body_fat}%`);
+  if (f.waist_cm) parts.push(`腰围 ${f.waist_cm}cm`);
+  if (f.note) parts.push("有备注");
+  return parts.length ? parts.join(" · ") : "+ 体脂 · 腰围 · 备注";
+});
+
 async function saveWeight() {
   const w = weightToKg(weightForm.value.weight_kg);
   if (!w || w <= 0) return uni.showToast({ title: "请输入体重", icon: "none" });
-  const payload = {
-    record_date: curDate.value,
-    weight_kg: w,
-    note: weightForm.value.note || "",
-  };
-  if (weightForm.value.body_fat) payload.body_fat = Number(weightForm.value.body_fat);
-  if (weightForm.value.waist_cm) payload.waist_cm = Number(weightForm.value.waist_cm);
+  if (w > 400) return uni.showToast({ title: "请填 0 到 400 之间的数字", icon: "none" });
+  savingWeight.value = true;
+  try {
+    const payload = {
+      record_date: curDate.value,
+      weight_kg: w,
+      note: weightForm.value.note || "",
+    };
+    if (weightForm.value.body_fat) payload.body_fat = Number(weightForm.value.body_fat);
+    if (weightForm.value.waist_cm) payload.waist_cm = Number(weightForm.value.waist_cm);
 
-  await recordApi.addWeight(payload);
-  uni.showToast({ title: "已记录", icon: "success" });
-  weightForm.value = { weight_kg: "", body_fat: "", waist_cm: "", note: "" };
-  loadDay();
+    await recordApi.addWeight(payload);
+    uni.showToast({ title: "已记录", icon: "success" });
+    showRecent.value = true; // 让用户看到刚记的那条
+    loadDay();               // 重新回填 → 自动进入"更新"态
+  } finally {
+    savingWeight.value = false;
+  }
 }
 
 async function delWeight(id) {
   await recordApi.delWeight(id);
   loadDay();
+}
+
+function confirmDelWeight(w) {
+  uni.showModal({
+    title: "删除这条记录？",
+    content: `${w.record_date.slice(5).replace("-", "/")} ${formatWeight(w.weight_kg)} ${weightUnitLabel.value}，删除后不可恢复`,
+    confirmText: "删除",
+    confirmColor: "#D04538",
+    success: (r) => {
+      if (r.confirm) delWeight(w.id);
+    },
+  });
 }
 
 // ---------------- 饮食 ----------------
@@ -954,14 +1180,107 @@ async function loadDay() {
       recordApi.listMeal(d),
       recordApi.listExercise(d),
     ]);
-    weightList.value = (w || []).slice().reverse().slice(0, 10);
+    // 统一按日期升序，不依赖接口返回顺序
+    const asc = (w || []).slice().sort((a, b) => (a.record_date < b.record_date ? -1 : 1));
+    allWeights.value = asc;
+    weightList.value = asc.slice().reverse().slice(0, 10);
     mealList.value = m || [];
     exList.value = e || [];
+    fillExistingWeight();
     loadLastMeal(); // 日期变了，「复制上一餐」的来源也要跟着换
+    if (current.value === 0) nextTick(drawWeightTrend);
   } catch (err) {
     console.error(err);
   }
 }
+
+// ---------------- 体重趋势迷你折线（canvas 2d 手绘，参照 trend.vue 的 dpr 处理） ----------------
+const instance = getCurrentInstance();
+// canvas 不支持 CSS 变量（trend.vue 同样处理），色值与令牌同源：
+// 折线 --brand #3B49B8，面积 rgba(74,91,214,.18)→0（--brand-fill 的 18% 透明）
+const TREND_LINE = "#3B49B8";
+
+function drawWeightTrend() {
+  const pts = trendPoints.value;
+  if (current.value !== 0 || pts.length < 2) return;
+  uni
+    .createSelectorQuery()
+    .in(instance.proxy)
+    .select("#wtrend")
+    .fields({ node: true, size: true })
+    .exec((res) => {
+      const item = res && res[0];
+      if (!item || !item.node) return;
+      const canvas = item.node;
+      const dpr = uni.getSystemInfoSync().pixelRatio || 2;
+      const w = item.width;
+      const h = item.height;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      // 横坐标按"距首条记录的天数"定位，不能用数组下标均分，
+      // 否则隔 13 天和隔 1 天的两段会画成等宽，趋势斜率是假的
+      const day = (s) => new Date(s.replace(/-/g, "/")).getTime();
+      const t0 = day(pts[0].date);
+      const spanDays = Math.max(1, Math.round((day(pts[pts.length - 1].date) - t0) / 86400000));
+      const kgs = pts.map((p) => p.kg);
+      const min = Math.min(...kgs);
+      const max = Math.max(...kgs);
+      const pad = Math.max(0.2, (max - min) * 0.15);
+      const yMin = min - pad;
+      const yMax = max + pad;
+      const padX = 6;
+      const X = (date) => padX + ((day(date) - t0) / (spanDays * 86400000)) * (w - padX * 2);
+      const Y = (kg) => 6 + ((yMax - kg) / (yMax - yMin)) * (h - 12);
+      const coords = pts.map((p) => [X(p.date), Y(p.kg)]);
+
+      // 面积
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "rgba(74, 91, 214, 0.18)");
+      grad.addColorStop(1, "rgba(74, 91, 214, 0)");
+      ctx.beginPath();
+      coords.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.lineTo(coords[coords.length - 1][0], h);
+      ctx.lineTo(coords[0][0], h);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 折线
+      ctx.beginPath();
+      coords.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.strokeStyle = TREND_LINE;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // 首点空心、最新点实心（唯一被强调的点）
+      const [x0, y0] = coords[0];
+      ctx.beginPath();
+      ctx.arc(x0, y0, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#F1F3F9";
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = TREND_LINE;
+      ctx.stroke();
+      const [xN, yN] = coords[coords.length - 1];
+      ctx.beginPath();
+      ctx.arc(xN, yN, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = TREND_LINE;
+      ctx.fill();
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.stroke();
+    });
+}
+
+// v-if 互斥：切回体重 tab 时 canvas 节点是新建的，必须重画
+watch(current, (i) => {
+  if (i === 0) nextTick(drawWeightTrend);
+});
 
 onShow(() => {
   // 补记：从减肥日历带着「日期 + 记录类型」进来时，日期必须停在目标日，不能是今天
@@ -995,6 +1314,162 @@ onShow(() => {
   background: var(--bg);
   box-sizing: border-box;
 }
+/* 体重 tab 有吸底行动条，给页面留出高度 */
+.panel-weight {
+  padding-bottom: 240rpx;
+}
+
+/* ============ 体重 tab（v8/v9） ============ */
+.wrow {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+.step-hover { background: var(--brand-tint); border-radius: 16rpx; }
+.winput-wrap {
+  flex: 1;
+  min-width: 0;
+  height: 112rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  border: 1rpx solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  transition: border-color var(--d-fast) var(--e-out), box-shadow var(--d-fast) var(--e-out);
+  &.focus {
+    border-color: var(--brand-fill);
+    box-shadow: 0 0 0 6rpx rgba(74, 91, 214, 0.12);
+  }
+  &.err {
+    border-color: var(--red-fill);
+    box-shadow: 0 0 0 6rpx rgba(208, 69, 56, 0.1);
+  }
+}
+.winput {
+  width: 220rpx;
+  min-height: 80rpx;
+  text-align: center;
+  font-size: 52rpx;
+  font-weight: 700;
+  letter-spacing: -1rpx;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.wunit {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+/* 对比行 */
+.delta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  min-height: 40rpx;
+}
+.delta-l {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.delta-note { color: var(--ink-3); }
+.delta-r { flex: none; color: var(--ink-4); font-size: 22rpx; }
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  &.down { color: var(--down); }
+  &.up { color: var(--red); }
+  &.flat { color: var(--ink-3); font-weight: 600; }
+  .arw {
+    width: 0;
+    height: 0;
+    border-left: 9rpx solid transparent;
+    border-right: 9rpx solid transparent;
+    flex: none;
+  }
+  &.down .arw { border-top: 12rpx solid currentColor; }
+  &.up .arw { border-bottom: 12rpx solid currentColor; }
+}
+
+/* 趋势区 */
+.trend-block {
+  margin-top: 24rpx;
+  border-top: 1rpx solid var(--line);
+  padding-top: 24rpx;
+}
+.trend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+.trend-t {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.trend-tap {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  font-size: 22rpx;
+  color: var(--brand);
+}
+.trend-canvas {
+  width: 100%;
+  height: 160rpx;
+  display: block;
+}
+.trend-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+}
+.tf-l b,
+.tf-delta {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  &.down { color: var(--down); }
+  &.up { color: var(--red); }
+  &.flat { color: var(--ink-3); }
+}
+.tf-r { font-size: 22rpx; color: var(--ink-4); }
+.empty-trend {
+  height: 160rpx;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23rpx;
+  color: var(--ink-4);
+}
+
+/* 折叠行箭头旋转 */
+.rot-wrap {
+  display: flex;
+  align-items: center;
+  transition: transform var(--d-base) var(--e-out);
+  &.rot { transform: rotate(180deg); }
+}
+
+/* 最近记录 */
+.rec-list { padding-bottom: 4rpx; }
 
 /* ============ 分段切换（sticky 吸顶，为表单省高度） ============ */
 .tabs {

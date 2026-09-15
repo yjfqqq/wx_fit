@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F6F8F7" background-color-top="#F6F8F7" background-color-bottom="#F6F8F7" page-style="background-color:#F6F8F7"><navigation-bar title="目标设置" front-color="#000000" background-color="#F6F8F7" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="目标设置" front-color="#000000" background-color="#F1F3F9" /></page-meta>
   <view class="page">
     <view class="goal-overview card">
       <view class="goal-item"><view class="goal-circle"><text>{{ form.start_weight || "--" }}</text></view><text>起始 {{ weightUnitLabel }}</text></view>

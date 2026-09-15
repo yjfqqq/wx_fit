@@ -17,6 +17,10 @@
   box-shadow: var(--shadow-card);
   overflow: hidden;
 }
+/* 强调卡：底色与标准卡一致，只用主色阴影区分（v4 规则，不再用底色） */
+.card-hero {
+  box-shadow: var(--shadow-hero);
+}
 .card-head {
   display: flex;
   justify-content: space-between;
@@ -104,7 +108,21 @@
   transition: border-color var(--d-fast) var(--e-out);
 }
 .input::placeholder { color: var(--ink-3); opacity: 0.85; }
-.input:focus { border-color: var(--brand); }
+.input:focus {
+  border-color: var(--brand-fill);
+  box-shadow: 0 0 0 6rpx rgba(74, 91, 214, 0.12);
+}
+/* 错误态：行内红字用 .field-err 文本 */
+.input.err {
+  border-color: var(--red-fill);
+  box-shadow: 0 0 0 6rpx rgba(208, 69, 56, 0.1);
+}
+.field-err {
+  display: block;
+  font-size: 22rpx;
+  color: var(--red);
+  margin-top: 10rpx;
+}
 /* 大录入框：一屏唯一的视觉重心 */
 .input-big {
   font-size: 48rpx;
@@ -190,3 +208,289 @@
   position: relative;
 }
 .hit::after { content: ""; position: absolute; inset: -12rpx; }
+
+/* ============================================================
+   v4 新增组件（docs/ui-design-v4.html 第 3 节 / v5-v9 页面稿）
+   ============================================================ */
+
+/* ---------- 并排双卡（首页 体重 / 步数） ----------
+   两个独立 card，间距压到 12rpx，读起来是"一对" */
+.pair {
+  display: flex;
+  gap: 12rpx;
+  margin: 0 var(--pad-x) var(--gap-card);
+}
+.pair-card {
+  flex: 1;
+  min-width: 0;
+  min-height: 208rpx;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 24rpx 28rpx;
+  box-shadow: var(--shadow-card);
+}
+.pair-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  min-height: 40rpx;
+}
+.pair-label {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 26rpx;
+  line-height: 1.4;
+  color: var(--ink-3);
+  text-align: left;
+  min-width: 0;
+}
+.pair-num {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 60rpx;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2rpx;
+}
+.pair-unit {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+  margin-left: 4rpx;
+}
+.pair-foot {
+  margin-top: auto;
+  padding-top: 20rpx;
+  min-height: 54rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: left;
+}
+.pair-note {
+  font-size: 22rpx;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--ink-4);
+  text-align: left;
+}
+.pair-progress .bar {
+  height: 12rpx;
+  background: var(--surface-2);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+.pair-progress .fill {
+  height: 100%;
+  background: var(--grad-brand);
+  border-radius: var(--r-pill);
+  transition: width var(--d-slow) var(--e-out);
+}
+.pair-progress .bar-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 升降徽章：绿色仅作语义信号，不参与品牌表达 ---------- */
+.trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+  padding: 4rpx 14rpx;
+  border-radius: var(--r-pill);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.trend.down { color: var(--down); background: var(--down-tint); }
+.trend.up { color: var(--red); background: var(--red-tint); }
+.trend.flat { color: var(--ink-3); background: var(--surface-2); }
+.trend .arw {
+  width: 0;
+  height: 0;
+  border-left: 9rpx solid transparent;
+  border-right: 9rpx solid transparent;
+  flex: none;
+}
+.trend.down .arw { border-top: 12rpx solid currentColor; }
+.trend.up .arw { border-bottom: 12rpx solid currentColor; }
+
+/* 周汇总行内的变化数字（带方向色，无底） */
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.delta.down { color: var(--down); }
+.delta.up { color: var(--red); }
+.delta.flat { color: var(--ink-3); }
+
+/* ---------- 紧凑列表行（记录页 历史 / 今日已记） ---------- */
+.rec {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 0;
+}
+.rec + .rec { border-top: 1rpx solid var(--line); }
+.rec-date {
+  width: 88rpx;
+  flex: none;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.rec-main {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rec-dim { color: var(--ink-3); }
+.rec-num {
+  flex: none;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.rec-unit {
+  font-size: 22rpx;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.rec-del {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--red-fill);
+  position: relative;
+}
+.rec-del::after { content: ""; position: absolute; inset: -16rpx; }
+.rec-del:active { background: var(--red-tint); }
+
+/* ---------- 折叠行（更多指标 / 最近记录） ---------- */
+.fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88rpx;
+  border-top: 1rpx solid var(--line);
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  position: relative;
+}
+.fold-hit { position: absolute; inset: 0; }
+.fold-txt { font-size: 26rpx; color: var(--ink-2); }
+.fold-sub {
+  font-size: 22rpx;
+  color: var(--ink-4);
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.fold-sub.ghost { color: var(--brand); font-weight: 600; }
+.fold-body {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--line);
+}
+
+/* ---------- 步进器（体重 ± / 运动时长） ---------- */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  border: 1rpx solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  padding: 4rpx;
+}
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  color: var(--brand);
+  flex: none;
+}
+.step:active { background: var(--brand-tint); border-radius: 16rpx; }
+
+/* ---------- 吸底行动条 ----------
+   tabBar 页 fixed bottom 落在原生 tabBar 上沿；
+   输入聚焦时加 .compact 收掉摘要只留按钮（键盘防顶变形） */
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 16rpx 32rpx;
+  padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1rpx solid var(--line);
+  box-shadow: 0 -8rpx 24rpx rgba(20, 26, 51, 0.06);
+}
+.ab-sum { flex: 1; min-width: 0; }
+.ab-sum .l {
+  display: block;
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+.ab-sum .v {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ab-btn {
+  flex: none;
+  min-width: 280rpx;
+  height: 88rpx;
+  border-radius: var(--r-md);
+  background: var(--grad-brand);
+  color: var(--on-brand);
+  font-size: 30rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-btn);
+  transition: background var(--d-fast) var(--e-out), opacity var(--d-fast) var(--e-out);
+}
+.ab-btn:active { background: var(--brand-press); box-shadow: none; }
+.ab-btn[disabled] { opacity: 0.45; box-shadow: none; }
+.ab-btn.block { flex: 1; min-width: 0; }
+.action-bar.compact { gap: 0; padding-top: 12rpx; padding-bottom: calc(12rpx + env(safe-area-inset-bottom)); }
+.action-bar.compact .ab-sum { display: none; }
+.action-bar.compact .ab-btn { width: 100%; }
