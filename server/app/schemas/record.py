@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +20,8 @@ class WeightOut(ORMModel):
     body_fat: float | None
     waist_cm: float | None
     note: str
+    # 记录时刻（精确到时分展示在首页）；TimestampMixin 自带，ORM 读取直接带出
+    created_at: datetime
 
 
 class MealIn(BaseModel):
