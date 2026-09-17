@@ -58,7 +58,7 @@
               @focus="weightFocused = true"
               @blur="weightFocused = false"
             />
-            <text class="wunit">{{ weightUnitLabel }}</text>
+            <text class="wunit" v-if="weightForm.weight_kg">{{ weightUnitLabel }}</text>
           </view>
           <view class="stepper">
             <view class="step hit" hover-class="step-hover" aria-label="增加 0.1 公斤" @click="stepWeight(1)">
@@ -90,10 +90,10 @@
           <text class="delta-r num">本周已记 {{ weekWeightCount }} 天</text>
         </view>
 
-        <!-- 趋势：近 30 天迷你折线（点击进趋势页看完整版） -->
-        <view class="trend-block" v-if="trendPoints.length >= 3" @click="goTrend">
+        <!-- 趋势：按「记录次数」画的迷你折线（点击进趋势页看完整版） -->
+        <view class="trend-block" v-if="trendPoints.length" @click="goTrend">
           <view class="trend-head">
-            <text class="trend-t">近 30 天</text>
+            <text class="trend-t">{{ trendRangeLabel }}</text>
             <view class="trend-tap">
               <text>详情</text>
               <AppIcon name="chevron-right" size="22" />
@@ -107,12 +107,12 @@
             <text class="tf-r num">{{ trendPoints.length }} 次记录</text>
           </view>
         </view>
-        <view class="trend-block" v-else-if="trendPoints.length" @click="goTrend">
-          <view class="empty-trend">再记 {{ 3 - trendPoints.length }} 次就会出现在这里</view>
+        <view class="trend-block" v-else @click="goTrend">
+          <view class="empty-trend">记录一次体重，这里就会出现你的第一条曲线</view>
         </view>
 
         <!-- 更多指标（折叠） -->
-        <view class="fold" role="button" :aria-expanded="showMore ? 'true' : 'false'" @click="showMore = !showMore">
+        <view class="fold" hover-class="fold-press" role="button" :aria-expanded="showMore ? 'true' : 'false'" @click="showMore = !showMore">
           <text class="fold-txt">更多指标</text>
           <view class="fold-sub" :class="{ ghost: !hasMoreValues }">
             <text>{{ moreSummary }}</text>
@@ -520,6 +520,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, getCurrentInstance } from "vue";
 import { onShow } from "@dcloudio/uni-app";
+import uCharts from "@qiun/ucharts";
 import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today, niceDate, addDays } from "@/utils/date";
@@ -555,7 +556,7 @@ const dateFull = computed(() => {
   const [y, m, d] = curDate.value.split("-");
   return `${y}年${Number(m)}月${Number(d)}日`;
 });
-const weightPlaceholder = computed(() => (isJin.value ? "例如 131.0" : "例如 65.5"));
+const weightPlaceholder = computed(() => (isJin.value ? "例如 131" : "例如 65.5"));
 
 function shiftDay(n) {
   const next = addDays(curDate.value, n);
@@ -571,7 +572,7 @@ function shiftDay(n) {
 // ---------------- 体重 ----------------
 const weightForm = ref({ weight_kg: "", body_fat: "", waist_cm: "", note: "" });
 const weightList = ref([]);   // 最近 10 条（新 → 旧），供"最近记录"折叠行
-const allWeights = ref([]);   // 近 30 天完整列表（升序），供趋势折线与"较上次"
+const allWeights = ref([]);   // 全部历史（升序），供趋势折线与"较上次"
 const showMore = ref(false);
 const showRecent = ref(false);
 const weightFocused = ref(false);
@@ -634,9 +635,14 @@ const inputDelta = computed(() => {
   return d < 0 ? { cls: "down", text: shown } : { cls: "up", text: shown };
 });
 
-// 趋势数据（近 30 天，升序）
+// 趋势数据（升序）。X 轴是「第几次记录」，不是日期：
+// 一天记一次和隔一周记一次都是往前走一格，看的是減重轨迹，不是日历。
+// 只画最近 TREND_MAX 次，再多是 160rpx 高度的迷你图也塞不下。
+const TREND_MAX = 20;
 const trendPoints = computed(() =>
-  (allWeights.value || []).map((r) => ({ date: r.record_date, kg: Number(r.weight_kg) }))
+  (allWeights.value || [])
+    .map((r) => ({ date: r.record_date, kg: Number(r.weight_kg) }))
+    .slice(-TREND_MAX)
 );
 const trendDelta = computed(() => {
   const pts = trendPoints.value;
@@ -655,7 +661,16 @@ const trendMinText = computed(() => {
 const trendAria = computed(() => {
   const pts = trendPoints.value;
   if (pts.length < 2) return "体重趋势：数据不足";
-  return `近 30 天体重从 ${formatWeight(pts[0].kg)} 到 ${formatWeight(pts[pts.length - 1].kg)} ${weightUnitLabel.value}，共 ${pts.length} 次记录`;
+  return `最近 ${pts.length} 次记录，体重从 ${formatWeight(pts[0].kg)} 到 ${formatWeight(pts[pts.length - 1].kg)} ${weightUnitLabel.value}`;
+});
+// 图头只给起止日期（点位按次数排，标题就不能写「近 N 天」）
+const trendRangeLabel = computed(() => {
+  const pts = trendPoints.value;
+  if (!pts.length) return "暂无记录";
+  if (pts.length === 1) return `第 1 次 · ${pts[0].date.slice(5).replace("-", "/")}`;
+  const a = pts[0].date.slice(5).replace("-", "/");
+  const b = pts[pts.length - 1].date.slice(5).replace("-", "/");
+  return `${a} – ${b}`;
 });
 
 function goTrend() {
@@ -1176,7 +1191,9 @@ async function loadDay() {
     await user.ensureLogin();
     const d = curDate.value;
     const [w, m, e] = await Promise.all([
-      recordApi.listWeight({ start: addDays(d, -30), end: d }),
+      // 曲线按「记录次数」画，不是按天/周/月，所以要把全部历史都拉回来，
+      // 只取最近 30 天会把更早的记录悄悄丢掉（看起来像数据没了）
+      recordApi.listWeight({ start: "2000-01-01", end: today() }),
       recordApi.listMeal(d),
       recordApi.listExercise(d),
     ]);
@@ -1190,19 +1207,112 @@ async function loadDay() {
     loadLastMeal(); // 日期变了，「复制上一餐」的来源也要跟着换
     if (current.value === 0) nextTick(drawWeightTrend);
   } catch (err) {
-    console.error(err);
+    // 之前这里静默吞掉，请求失败时页面假装没数据，用户只会觉得「记录丢了」
+    console.error("loadDay 失败：", err);
+    uni.showToast({ title: "数据加载失败，请返回重进", icon: "none", duration: 2500 });
   }
 }
 
-// ---------------- 体重趋势迷你折线（canvas 2d 手绘，参照 trend.vue 的 dpr 处理） ----------------
+// uCharts 仍需微信 Canvas 2D 节点，但折线、坐标轴、数据点全部交给 uCharts 画，
+// 不在这里手写 ctx —— 与趋势页（trend.vue）保持同一套渲染方式。
 const instance = getCurrentInstance();
-// canvas 不支持 CSS 变量（trend.vue 同样处理），色值与令牌同源：
-// 折线 --brand #3B49B8，面积 rgba(74,91,214,.18)→0（--brand-fill 的 18% 透明）
+const dpr = uni.getSystemInfoSync().pixelRatio || 2;
+// v4「晨蓝」色板，跟 trend.vue / App.vue 令牌同源；canvas 读不到 CSS 变量所以写字面量
 const TREND_LINE = "#3B49B8";
+const miniChart = ref(null); // uCharts 实例
+let miniCtx = null;
+let miniWidthPx = 0;
+let miniHeightPx = 80;
+let miniToken = 0; // 防止旧画布回调建图（v-if 重建 / 快速切 tab）
+
+// 只有一条记录时给左右各补一个空槽：uCharts 是按类目等分横向空间的，
+// 单个类目会被挤到边缘，补空槽后这个点才能落在正中（趋势页同款处理）。
+function centerSparse(categories, series) {
+  if (categories.length !== 1) return { categories, series };
+  return {
+    categories: ["", ...categories, ""],
+    series: series.map((s) => ({ ...s, data: [null, ...s.data, null] })),
+  };
+}
+
+// 坐标轴都关掉：迷你图只有 160rpx 高，留网格和刻度字会糊成一团，
+// 具体数值在下面 trend-foot 那行用文字给出。
+function buildMiniOpts(categories, series, range) {
+  const shown = centerSparse(categories, series);
+  return {
+    type: "area",
+    context: miniCtx,
+    width: miniWidthPx * dpr,
+    height: miniHeightPx * dpr,
+    pixelRatio: dpr,
+    canvas2d: true,
+    categories: shown.categories,
+    series: shown.series.map((s) => ({ ...s, color: TREND_LINE, connectNulls: false })),
+    animation: true,
+    duration: 350,
+    background: "#FFFFFF",
+    color: [TREND_LINE],
+    dataLabel: false,
+    // 上 14 给最高的点留呼吸；左右各 8 保证贴边的数据点不被裁掉半个
+    padding: [14, 8, 4, 8],
+    legend: { show: false },
+    enableScroll: false,
+    // 坐标轴只是不显示，量程仍要显式给：单点时 hi==lo，让 uCharts 自己算会退化
+    // （所有点压在同一条线上），这里按 ±pad 撑开，点才有居中的落点
+    xAxis: { disabled: true, disableGrid: true, boundaryGap: "justify" },
+    yAxis: {
+      disabled: true,
+      disableGrid: true,
+      data: [{ min: range.min, max: range.max }],
+      min: range.min,
+      max: range.max,
+    },
+    extra: {
+      area: {
+        type: "curve",
+        opacity: 0.28,
+        gradient: true,
+        addLine: false, // 只留面积 + 数据点，跟趋势页一个风格
+        activeType: "hollow",
+      },
+      tooltip: { showCategory: true, showArrow: false, bgColor: "#FFFFFF", fontColor: "#141A33" },
+    },
+  };
+}
+
+function destroyMiniChart() {
+  miniToken += 1;
+  if (miniChart.value && typeof miniChart.value.stopAnimation === "function") {
+    miniChart.value.stopAnimation();
+  }
+  if (miniCtx && miniWidthPx && miniHeightPx) {
+    miniCtx.clearRect(0, 0, miniWidthPx * dpr, miniHeightPx * dpr);
+  }
+  miniChart.value = null;
+  miniCtx = null;
+  miniWidthPx = 0;
+  miniHeightPx = 0;
+}
 
 function drawWeightTrend() {
   const pts = trendPoints.value;
-  if (current.value !== 0 || pts.length < 2) return;
+  destroyMiniChart();
+  if (current.value !== 0 || pts.length < 1) return;
+  const expected = miniToken;
+  // 类目就是「第几次」：uCharts 按类目等分横向空间，正好等于按次数排点位
+  const categories = pts.map((_, i) => `第${i + 1}次`);
+  const series = [
+    { name: "体重", pointShape: "circle", data: pts.map((p) => Number(p.kg)) },
+  ];
+  // 量程自己算：上下各留至少 0.3 的余量，单点时不会贴着画布边缘
+  const kgs = pts.map((p) => Number(p.kg)).filter((v) => Number.isFinite(v));
+  const lo = Math.min(...kgs);
+  const hi = Math.max(...kgs);
+  const pad = Math.max(0.3, (hi - lo) * 0.18);
+  const range = {
+    min: Number((lo - pad).toFixed(2)),
+    max: Number((hi + pad).toFixed(2)),
+  };
   uni
     .createSelectorQuery()
     .in(instance.proxy)
@@ -1210,70 +1320,15 @@ function drawWeightTrend() {
     .fields({ node: true, size: true })
     .exec((res) => {
       const item = res && res[0];
-      if (!item || !item.node) return;
-      const canvas = item.node;
-      const dpr = uni.getSystemInfoSync().pixelRatio || 2;
-      const w = item.width;
-      const h = item.height;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      const ctx = canvas.getContext("2d");
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, w, h);
-
-      // 横坐标按"距首条记录的天数"定位，不能用数组下标均分，
-      // 否则隔 13 天和隔 1 天的两段会画成等宽，趋势斜率是假的
-      const day = (s) => new Date(s.replace(/-/g, "/")).getTime();
-      const t0 = day(pts[0].date);
-      const spanDays = Math.max(1, Math.round((day(pts[pts.length - 1].date) - t0) / 86400000));
-      const kgs = pts.map((p) => p.kg);
-      const min = Math.min(...kgs);
-      const max = Math.max(...kgs);
-      const pad = Math.max(0.2, (max - min) * 0.15);
-      const yMin = min - pad;
-      const yMax = max + pad;
-      const padX = 6;
-      const X = (date) => padX + ((day(date) - t0) / (spanDays * 86400000)) * (w - padX * 2);
-      const Y = (kg) => 6 + ((yMax - kg) / (yMax - yMin)) * (h - 12);
-      const coords = pts.map((p) => [X(p.date), Y(p.kg)]);
-
-      // 面积
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, "rgba(74, 91, 214, 0.18)");
-      grad.addColorStop(1, "rgba(74, 91, 214, 0)");
-      ctx.beginPath();
-      coords.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.lineTo(coords[coords.length - 1][0], h);
-      ctx.lineTo(coords[0][0], h);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // 折线
-      ctx.beginPath();
-      coords.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.strokeStyle = TREND_LINE;
-      ctx.lineWidth = 2;
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      ctx.stroke();
-
-      // 首点空心、最新点实心（唯一被强调的点）
-      const [x0, y0] = coords[0];
-      ctx.beginPath();
-      ctx.arc(x0, y0, 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#F1F3F9";
-      ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = TREND_LINE;
-      ctx.stroke();
-      const [xN, yN] = coords[coords.length - 1];
-      ctx.beginPath();
-      ctx.arc(xN, yN, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = TREND_LINE;
-      ctx.fill();
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.stroke();
+      // 节点是异步返回的，等它回来时可能已经切走 / 重画过，token 对不上就丢弃
+      if (!item || !item.node || !item.width || expected !== miniToken) return;
+      miniWidthPx = item.width;
+      miniHeightPx = item.height || 80;
+      const node = item.node;
+      node.width = miniWidthPx * dpr;
+      node.height = miniHeightPx * dpr;
+      miniCtx = node.getContext("2d");
+      miniChart.value = new uCharts(buildMiniOpts(categories, series, range));
     });
 }
 
@@ -1314,9 +1369,10 @@ onShow(() => {
   background: var(--bg);
   box-sizing: border-box;
 }
-/* 体重 tab 有吸底行动条，给页面留出高度 */
+/* 体重 tab 有吸底行动条，给页面留出高度（条高约 150rpx，留 180 即可，
+   留太多会让短内容页也能滚出一大截空白） */
 .panel-weight {
-  padding-bottom: 240rpx;
+  padding-bottom: 180rpx;
 }
 
 /* ============ 体重 tab（v8/v9） ============ */
@@ -1326,6 +1382,7 @@ onShow(() => {
   gap: 20rpx;
 }
 .step-hover { background: var(--brand-tint); border-radius: 16rpx; }
+.fold-press { background: var(--surface-2); }
 .winput-wrap {
   flex: 1;
   min-width: 0;
