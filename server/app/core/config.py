@@ -1,4 +1,5 @@
 from functools import lru_cache
+import os
 from urllib.parse import quote_plus
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -176,11 +177,17 @@ def validate_production_settings() -> None:
         )
 
     if settings.TRUST_OPENID_HEADER:
-        problems.append(
-            "TRUST_OPENID_HEADER=True 表示信任请求头里的 openid，"
-            " 仅当服务只能通过微信云托管网关访问时才允许。"
-            " 若走 Docker Compose + Caddy/Nginx 公网直连，必须关闭"
-        )
+        # 微信云托管容器会注入 CBR_ENV_ID：请求只能经 callContainer 网关进入，
+        # 网关会用真实 openid 覆盖伪造的同名头，此时信任该头是安全的，放行。
+        # 其余部署形态（Docker Compose + Caddy/Nginx 公网直连等）没有这层保护，
+        # curl -H "x-wx-openid: 他人openid" 就能登录任意账号，必须拒绝启动。
+        if not os.environ.get("CBR_ENV_ID"):
+            problems.append(
+                "TRUST_OPENID_HEADER=True 表示信任请求头里的 openid，"
+                " 仅当服务只能通过微信云托管网关访问时才允许"
+                " （容器内应能读到平台注入的 CBR_ENV_ID）。"
+                " 若走 Docker Compose + Caddy/Nginx 公网直连，必须关闭"
+            )
 
     if problems:
         raise RuntimeError(

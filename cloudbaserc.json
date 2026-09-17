@@ -14,6 +14,9 @@
           "dockerfilePath": "./server/Dockerfile",
           "containerPort": 8000,
           "uploadType": "image",
+          "envVariables": {
+            "TRUST_OPENID_HEADER": "true"
+          },
           "cpu": 0.5,
           "mem": 1,
           "maxNum": 2

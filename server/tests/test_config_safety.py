@@ -6,7 +6,9 @@
 所以这里各钉一组用例。
 """
 
+import os
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 
 from app.core import config
@@ -92,15 +94,32 @@ class ProductionGuardTest(unittest.TestCase):
         )
 
     def test_trusting_openid_header_is_blocked(self):
-        # 公网直连部署下伪造该头即可登录任意账号
-        self._expect_blocked(
-            DEBUG=False,
-            JWT_SECRET="A" * 48,
-            WX_APPID="a",
-            WX_SECRET="b",
-            CORS_ORIGINS="https://x.com",
-            TRUST_OPENID_HEADER=True,
-        )
+        # 公网直连部署下伪造该头即可登录任意账号；
+        # 测试机没有 CBR_ENV_ID（模拟非云托管环境），必须被拦
+        with unittest.mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CBR_ENV_ID", None)
+            self._expect_blocked(
+                DEBUG=False,
+                JWT_SECRET="A" * 48,
+                WX_APPID="a",
+                WX_SECRET="b",
+                CORS_ORIGINS="https://x.com",
+                TRUST_OPENID_HEADER=True,
+            )
+
+    def test_trusting_openid_header_allowed_in_cloudrun(self):
+        # 微信云托管容器会注入 CBR_ENV_ID，请求只能经 callContainer 网关进入，
+        # 此时信任网关注入的 openid 是安全且必需的（2026-09-17 线上曾被自检拦死）
+        with unittest.mock.patch.dict(os.environ, {"CBR_ENV_ID": "prod-test"}):
+            self._expect_allowed(
+                DEBUG=False,
+                JWT_SECRET="A" * 48,
+                WX_APPID="a",
+                WX_SECRET="b",
+                WX_MOCK_LOGIN=False,
+                CORS_ORIGINS="",
+                TRUST_OPENID_HEADER=True,
+            )
 
     # ---- 应该放行的配置 ----
 

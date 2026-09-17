@@ -1,5 +1,6 @@
 import base64
 import binascii
+import logging
 import os
 import re
 
@@ -26,6 +27,7 @@ from app.schemas.auth import (
 from app.services.wechat import WeChatLoginError, code2session
 
 router = APIRouter(prefix="/auth", tags=["认证"])
+logger = logging.getLogger(__name__)
 
 # 允许的头像图片类型与文件大小上限（2MB）
 _ALLOWED_AVATAR_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
@@ -135,6 +137,16 @@ async def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     )
     if wx_openid:
         openid = wx_openid
+    elif request.headers.get("x-wx-source") or request.headers.get("x-wx-openid"):
+        # 请求明显来自云托管网关（callContainer），但开关没开。
+        # 这时继续用前端的占位 code 去换 openid 必然 40029，报错里又看不出真正原因，
+        # 所以直接把根因说出来，别让人对着「invalid code」查半天。
+        logger.warning("云托管登录被拒：收到网关请求头但未开启 TRUST_OPENID_HEADER")
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "服务端未开启 TRUST_OPENID_HEADER，云托管登录被拒绝。"
+            "请在服务环境变量中设置 TRUST_OPENID_HEADER=true 后重启实例",
+        )
     else:
         try:
             openid = await code2session(body.code)
