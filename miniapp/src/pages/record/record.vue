@@ -523,6 +523,7 @@ import { onShow } from "@dcloudio/uni-app";
 import uCharts from "@qiun/ucharts";
 import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
+import { syncTabBar } from "@/utils/tabbar";
 import { today, niceDate, addDays } from "@/utils/date";
 import { consumeIntent } from "@/utils/record-intent";
 import {
@@ -1338,6 +1339,7 @@ watch(current, (i) => {
 });
 
 onShow(() => {
+  syncTabBar("pages/record/record");
   // 补记：从减肥日历带着「日期 + 记录类型」进来时，日期必须停在目标日，不能是今天
   const intent = consumeIntent();
   if (intent) {
@@ -1365,7 +1367,7 @@ onShow(() => {
 }
 .page {
   min-height: 100vh;
-  padding: 24rpx 0 64rpx;
+  padding: 24rpx 0 calc(140rpx + env(safe-area-inset-bottom));
   background: var(--bg);
   box-sizing: border-box;
 }

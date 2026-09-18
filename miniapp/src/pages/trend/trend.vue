@@ -217,6 +217,7 @@ import { ref, computed, getCurrentInstance, watch, nextTick } from "vue";
 import { onHide, onShow, onUnload } from "@dcloudio/uni-app";
 import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
+import { syncTabBar } from "@/utils/tabbar";
 import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 import WeightCalendar from "@/components/calendar/WeightCalendar.vue";
@@ -869,6 +870,7 @@ async function load() {
 }
 
 onShow(() => {
+  syncTabBar("pages/trend/trend");
   applyTheme();
   load();
   // 从日历跳去补记、保存后返回：刷新日历当前月份（缓存已失效）
@@ -906,7 +908,7 @@ defineExpose({ load });
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  padding: 24rpx 0 40rpx;
+  padding: 24rpx 0 calc(140rpx + env(safe-area-inset-bottom));
   background: var(--bg);
   box-sizing: border-box;
 }

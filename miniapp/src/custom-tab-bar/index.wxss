@@ -1,0 +1,130 @@
+/* 底部导航栏：贴底通栏与页面连成一体，顶部两角胶囊式大圆角，磨砂半透明底 */
+.tb {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  border-radius: 44rpx 44rpx 0 0;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1rpx solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 -6rpx 24rpx rgba(22, 33, 29, 0.06);
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease;
+}
+
+/* 弹层打开时整体下滑让位（由页面通过 getTabBar().setData({ hidden: true }) 触发） */
+.tb-off {
+  transform: translateY(110%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tb-bar {
+  position: relative;
+  display: flex;
+  height: 104rpx;
+}
+
+.tb-item {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 图标容器：选中时整组轻浮，"主角动效"交给青绿层的 spring 弹出 */
+.tb-ico-wrap {
+  position: relative;
+  width: 48rpx;
+  height: 48rpx;
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.tb-item.on .tb-ico-wrap {
+  transform: translateY(-6rpx);
+}
+
+/* 灰色底层：常驻，选中时淡出 */
+.tb-ico {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48rpx;
+  height: 48rpx;
+}
+.tb-ico-base {
+  opacity: 1;
+  transition: opacity 200ms ease;
+}
+/* 青绿顶层：出现即播放 spring 弹出，颜色变化融合在弹出过程里 */
+.tb-ico-fill {
+  opacity: 0;
+}
+.tb-item.on .tb-ico-base {
+  opacity: 0;
+}
+.tb-item.on .tb-ico-fill {
+  opacity: 1;
+  animation: tb-spring 360ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes tb-spring {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) translateY(8rpx);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.18) translateY(-3rpx);
+  }
+  72% {
+    transform: scale(0.95) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.tb-txt {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 1;
+  font-weight: 700;
+  color: #64726c;
+  transition: color 200ms ease;
+}
+.tb-item.on .tb-txt {
+  color: #0c6e4d;
+}
+
+/* 按压反馈：整项降不透明度 */
+.tb-press {
+  opacity: 0.6;
+}
+
+/* 不支持背景模糊时退化为接近的不透明底，保证文字对比度与层次 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .tb {
+    background: #ffffff;
+    border-top-color: rgba(13, 24, 21, 0.06);
+    box-shadow: 0 -6rpx 24rpx rgba(22, 33, 29, 0.08);
+  }
+}
+
+/* 系统开启「减少动态效果」时，只保留状态变化，不做过渡与弹出 */
+@media (prefers-reduced-motion: reduce) {
+  .tb,
+  .tb-ico-wrap,
+  .tb-ico-base,
+  .tb-txt {
+    transition: none;
+  }
+  .tb-item.on .tb-ico-fill {
+    animation: none;
+  }
+}

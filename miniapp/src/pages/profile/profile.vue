@@ -100,6 +100,7 @@ import { onShow } from "@dcloudio/uni-app";
 import { authApi, recordApi, statsApi, subscribeApi } from "@/api";
 import { BASE_URL } from "@/api/request";
 import { useUserStore } from "@/store/user";
+import { syncTabBar } from "@/utils/tabbar";
 import { today } from "@/utils/date";
 import {
   WEIGHT_UNIT_JIN,
@@ -554,6 +555,7 @@ async function load() {
 }
 
 onShow(() => {
+  syncTabBar("pages/profile/profile");
   load();
 });
 
@@ -582,7 +584,7 @@ function copyIcp() {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  padding: 24rpx 0 64rpx;
+  padding: 24rpx 0 calc(140rpx + env(safe-area-inset-bottom));
   background: var(--bg);
   box-sizing: border-box;
 }

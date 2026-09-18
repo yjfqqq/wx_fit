@@ -1,0 +1,20 @@
+<view class="tb {{hidden ? 'tb-off' : ''}}">
+  <view class="tb-bar">
+    <view
+      wx:for="{{list}}"
+      wx:key="pagePath"
+      class="tb-item {{selected === index ? 'on' : ''}}"
+      data-index="{{index}}"
+      bindtap="onTap"
+      hover-class="tb-press"
+      hover-stay-time="60"
+    >
+      <view class="tb-ico-wrap">
+        <!-- 灰 / 青绿两层图标叠放：青绿层出现时带 spring 弹出，即唯一的"主角动效" -->
+        <image class="tb-ico tb-ico-base" src="{{item.icon}}" mode="aspectFit" />
+        <image class="tb-ico tb-ico-fill" src="{{item.iconActive}}" mode="aspectFit" />
+      </view>
+      <text class="tb-txt">{{item.text}}</text>
+    </view>
+  </view>
+</view>

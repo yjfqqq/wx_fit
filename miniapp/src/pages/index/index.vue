@@ -1,13 +1,13 @@
 <template>
 <page-meta background-text-style="dark" background-color="#F4F7F5" background-color-top="#F4F7F5" background-color-bottom="#F4F7F5" page-style="background-color:#F4F7F5"><navigation-bar title="首页" front-color="#000000" background-color="#F4F7F5" /></page-meta>
   <view class="page">
-    <!-- ============ 顶部问候（v20.2：问候左 · 日期右） ============ -->
+    <!-- ============ 顶部问候 ============ -->
     <view class="greeting">
       <text class="greet-small">{{ greetTitle }}</text>
       <text class="greet-date num">{{ dateText }}</text>
     </view>
 
-    <!-- ============ Hero · 体重主卡（v20.5：去掉右侧状态/周变化，canvas 手绘趋势） ============ -->
+    <!-- ============ 体重主卡（canvas 手绘趋势） ============ -->
     <view class="hero">
       <view class="hero-top">
         <view class="hero-title">
@@ -19,7 +19,7 @@
 
       <view class="hero-main">
         <view class="weight-now">
-          <text class="weight-num num">{{ currentWeight ?? "--" }}</text>
+          <text class="weight-num num">{{ currentWeightText }}</text>
           <text class="weight-unit">{{ weightUnitLabel }}</text>
         </view>
       </view>
@@ -51,7 +51,7 @@
           </view>
           <view class="hs-sep" />
           <view class="hs-item">
-            <AppIcon :name="monthChange.icon" :variant="monthChange.iconVar" size="44" />
+            <AppIcon :name="monthChange.icon" :variant="monthChange.iconVar" size="40" />
             <text class="hs-label">本月</text>
             <text class="hs-val num" :class="monthChange.cls">{{ monthChange.value }}</text>
             <text v-if="monthChange.unit" class="hs-unit num" :class="monthChange.cls">{{ monthChange.unit }}</text>
@@ -63,12 +63,11 @@
       </navigator>
     </view>
 
-    <!-- ============ 今日能量卡（v11 版式：大数字 + 进度环 + 营养构成） ============ -->
+    <!-- ============ 今日能量卡 ============ -->
     <view class="energy">
-      <view class="energy-deco" aria-hidden="true" />
       <view class="energy-head">
         <view class="energy-label">
-          <AppIcon name="flame" size="40" variant="green" />
+          <AppIcon name="flame" size="40" variant="energy" />
           <text>今日能量</text>
         </view>
       </view>
@@ -112,17 +111,17 @@
       <!-- 营养构成：实际 vs 目标（目标按每日预算 × 标准减脂供能比现算） -->
       <view class="nutrient-panel" v-if="macroTargets" role="img" :aria-label="'蛋白质 ' + protein + ' 克、碳水 ' + carbs + ' 克、脂肪 ' + fat + ' 克，目标分别为 ' + macroTargets.p + '、' + macroTargets.c + '、' + macroTargets.f + ' 克'">
         <view class="nutrient-row">
-          <view class="n-name"><AppIcon name="meat" size="32" variant="green" /><text>蛋白质</text></view>
+          <view class="n-name"><AppIcon name="meat" size="32" variant="protein" /><text>蛋白质</text></view>
           <view class="n-track"><view class="n-fill p" :style="{ width: macroProgress.p + '%' }" /></view>
           <view class="n-value"><text class="nv-b num">{{ protein }}g</text><text class="nv-s num">/ {{ macroTargets.p }}g</text></view>
         </view>
         <view class="nutrient-row">
-          <view class="n-name"><AppIcon name="bread" size="32" variant="cyan" /><text>碳水</text></view>
+          <view class="n-name"><AppIcon name="bread" size="32" variant="carb" /><text>碳水</text></view>
           <view class="n-track"><view class="n-fill c" :style="{ width: macroProgress.c + '%' }" /></view>
           <view class="n-value"><text class="nv-b num">{{ carbs }}g</text><text class="nv-s num">/ {{ macroTargets.c }}g</text></view>
         </view>
         <view class="nutrient-row">
-          <view class="n-name"><AppIcon name="cheese" size="32" variant="amber-deep" /><text>脂肪</text></view>
+          <view class="n-name"><AppIcon name="cheese" size="32" variant="fat" /><text>脂肪</text></view>
           <view class="n-track"><view class="n-fill f" :style="{ width: macroProgress.f + '%' }" /></view>
           <view class="n-value"><text class="nv-b num">{{ fat }}g</text><text class="nv-s num">/ {{ macroTargets.f }}g</text></view>
         </view>
@@ -132,21 +131,39 @@
     <!-- ============ 步数 + 饮水 并排双卡 ============ -->
     <view class="status-grid">
       <!-- 微信步数（白底） -->
-      <view class="metric-card steps-card pair-tap" hover-class="mcard-hover" @click="onStepsTap">
+      <view class="metric-card steps-card" hover-class="mcard-hover" @click="onStepsTap">
         <view class="m-head">
           <view class="m-title">
-            <AppIcon name="shoe" size="40" variant="cyan" />
-            <text class="mt-b">微信步数</text>
+            <AppIcon name="shoe" size="40" variant="sport" />
+            <text class="mt-b">步数</text>
           </view>
-          <view class="sync-badge"><view class="sb-dot" /></view>
+          <view class="cfg-btn hit" hover-class="cfg-hover" @click.stop="openStepSheet">
+            <AppIcon name="target" size="40" variant="sport" />
+          </view>
         </view>
-        <view class="m-main">
-          <text class="mm-num num">{{ steps !== null ? steps : "--" }}</text>
-          <text class="mm-unit">步</text>
-        </view>
-        <view class="m-foot">
-          <view class="mf-l"><view class="mf-dot" /><text>约 {{ stepsKm }} km</text></view>
-          <text class="mf-r">{{ stepsFoot }}</text>
+        <view class="step-core">
+          <view class="step-wrap">
+            <!-- 半圆弧内只放跑步图标；数字与公里/千卡排在弧的下方 -->
+            <view class="step-ring-clip">
+              <view class="step-ring" :style="stepRingStyle">
+                <view class="step-ring-in"></view>
+              </view>
+              <view class="sr-center">
+                <view class="sr-walk">
+                  <AppIcon name="run" size="64" variant="sport" />
+                </view>
+              </view>
+            </view>
+            <text class="sr-num num">{{ steps !== null ? steps : "--" }}</text>
+            <view class="sr-sub">
+              <text class="num">{{ stepsKm }} 公里</text>
+              <text class="sr-sep">·</text>
+              <text class="num">{{ stepsKcal }} 千卡</text>
+            </view>
+            <view class="sr-tip">
+              <text>{{ stepsTip }}</text>
+            </view>
+          </view>
         </view>
       </view>
 
@@ -154,27 +171,29 @@
       <view class="metric-card water-card">
         <view class="m-head">
           <view class="m-title">
-            <AppIcon name="drop" size="40" variant="azure" />
+            <AppIcon name="drop" size="40" variant="water" />
             <text class="mt-b">饮水</text>
           </view>
           <view class="cfg-btn hit" hover-class="cfg-hover" @click="openWaterSheet">
-            <AppIcon name="settings" size="38" variant="azure" />
+            <AppIcon name="settings" size="40" variant="water" />
           </view>
         </view>
         <view class="water-core">
           <view class="cup">
             <view class="cup-glass">
+              <!-- 波峰会向上高出水面线 15rpx，水量为 0 时若不摘掉，
+                   这块波峰会在杯底露出一条「假水位」，所以 0% 时直接不渲染 -->
               <view
+                v-if="waterPct > 0"
                 class="cup-wave"
                 :style="{ top: `calc(${100 - waterFillHeight}% - 15rpx)` }"
               />
               <view class="cup-fill" :style="{ height: waterFillHeight + '%' }">
-                <text>{{ waterPct }}%</text>
+                <text class="cf-pct">{{ waterPct }}%</text>
               </view>
             </view>
           </view>
           <view class="water-hero">
-            <text class="wh-cap">已喝</text>
             <view class="wh-cup-num">
               <text class="wh-cups-b num">{{ waterCups }}</text>
               <text class="wh-cups-s">杯</text>
@@ -183,44 +202,37 @@
         </view>
         <view class="water-bottom">
           <view class="wh-num">
-            <text class="wh-val num">{{ waterLiters }}</text>
-            <text class="wh-unit">/ {{ waterGoalLiters }}L</text>
+            <text class="wh-val num">{{ waterMl }}</text>
+            <text class="wh-sep">/</text>
+            <text class="wh-val num">{{ waterGoal }}</text>
+            <text class="wh-unit">ml</text>
           </view>
         </view>
         <view class="water-add hit" hover-class="wa-hover" @click="addWater">
-          <text class="wa-plus">＋</text>
-          <text>喝一杯</text>
+          <text>来一杯吧</text>
         </view>
       </view>
     </view>
 
-    <!-- ============ 今日记录（v14 版式：汇总 chips + 打卡行） ============ -->
-    <view class="section-head record-head">
-      <text class="sh-title">今日记录</text>
-      <text class="sh-sub"><text class="done-strong num">{{ doneCount }}</text>/{{ totalCount }} 已完成 · <text class="pending-em num">{{ pendingCount }}</text> 项待补充</text>
-    </view>
-
+    <!-- ============ 今日记录 ============ -->
     <view class="today-check">
-      <view class="check-summary">
-        <view class="summary-chip pending-chip" v-if="pendingNames">
-          <view class="sc-dot" />
-          <text>待补充：{{ pendingNames }}</text>
+      <view class="tc-head">
+        <view class="tc-title">
+          <AppIcon name="check" size="40" variant="green" />
+          <text class="tc-t">今日记录</text>
         </view>
-        <view class="summary-chip">
-          <text>{{ doneCount >= totalCount ? "今日记录已全部完成" : "优先补全未记录项" }}</text>
-        </view>
+        <text class="tc-sub num">{{ doneCount }}/{{ totalCount }}</text>
       </view>
 
       <view
         class="check-row"
-        :class="{ pending: !r.done }"
         v-for="r in checkRows"
         :key="r.key"
         hover-class="row-hover"
         @click="r.tap"
       >
-        <view class="check-icon" :class="r.tone">
-          <AppIcon :name="r.icon" size="34" :variant="r.iconVar" />
+        <view class="check-icon">
+          <AppIcon :name="r.icon" size="40" :variant="r.iconVar" />
         </view>
         <view class="check-copy">
           <text class="cc-b">{{ r.title }}</text>
@@ -231,67 +243,176 @@
         </view>
         <view class="check-status" :class="r.statusCls">{{ r.statusText }}</view>
       </view>
-
-      <!-- 本周打卡（原有功能保留，配色随 v20） -->
-      <view class="week-block">
-        <view class="week-grid">
-          <view v-for="d in week" :key="d.date" class="week-day">
-            <text class="wd-label" :class="{ on: d.active }">{{ d.label }}</text>
-            <view class="wd-badge" :class="{ on: d.active }">
-              <AppIcon v-if="d.active" name="check" size="30" variant="white" />
-            </view>
-          </view>
-        </view>
-        <view class="week-sum">
-          本周 <text class="hl num">{{ weekCount }}</text> 天 · 体重
-          <text class="delta num" :class="weekDeltaCls">{{ weekChangeText }}</text>
-        </view>
-      </view>
     </view>
 
-    <!-- ============ 饮水设置弹层 ============ -->
-    <view class="sheet-mask" v-if="waterSheet" @click="closeWaterSheet" />
-    <view class="sheet" v-if="waterSheet" @click.stop>
+    <!-- ============ 饮水弹层（设置 / 记录） ============ -->
+    <!-- touchmove 必须 catch 掉，否则手指在遮罩上滑动会带动底层页面滚动 -->
+    <view
+      class="sheet-mask"
+      v-if="waterSheet"
+      @click="closeWaterSheet"
+      @touchmove.stop="noop"
+    />
+    <view class="sheet" v-if="waterSheet" @click.stop @touchmove.stop="noop">
       <view class="sheet-grab" />
       <view class="sheet-head">
-        <text class="sheet-title">饮水设置</text>
-        <view class="sheet-close hit" @click="closeWaterSheet"><text>✕</text></view>
+        <text class="sheet-title">饮水</text>
+        <view class="sheet-close hit" @click="closeWaterSheet"><text class="sc-x">✕</text></view>
       </view>
-      <view class="cfg-block">
-        <text class="cfg-label">每日目标</text>
-        <view class="cfg-options">
+
+      <!-- 设置页内容短，不需要滚动（关掉 scroll-y 还能避免 iOS 的回弹）；
+           只有记录页（月历 + 明细）才开启纵向滚动 -->
+      <scroll-view :scroll-y="waterTab === 'log'" class="sheet-body">
+        <view class="ws-tabs">
           <text
-            v-for="g in [1500, 2000, 2500]"
-            :key="g"
-            class="cfg-opt"
-            :class="{ active: waterGoal === g }"
-            @click="waterGoal = g"
-          >{{ (g / 1000).toFixed(1) }}L</text>
-        </view>
-      </view>
-      <view class="cfg-block">
-        <text class="cfg-label">单次饮用</text>
-        <view class="cfg-options">
+            class="ws-tab"
+            :class="{ on: waterTab === 'cfg' }"
+            @click="waterTab = 'cfg'"
+          >设置</text>
           <text
-            v-for="c in [200, 300, 500]"
-            :key="c"
-            class="cfg-opt"
-            :class="{ active: waterCup === c }"
-            @click="waterCup = c"
-          >{{ c }}ml</text>
+            class="ws-tab"
+            :class="{ on: waterTab === 'log' }"
+            @click="waterTab = 'log'"
+          >记录</text>
         </view>
+
+        <!-- 设置：目标与单次饮用量，单位统一 ml -->
+        <template v-if="waterTab === 'cfg'">
+          <view class="cfg-block">
+            <text class="cfg-label">每日目标</text>
+            <view class="cfg-options">
+              <text
+                v-for="g in [1500, 2000, 2500]"
+                :key="g"
+                class="cfg-opt"
+                :class="{ active: waterGoal === g }"
+                @click="waterGoal = g"
+              >{{ g }}ml</text>
+            </view>
+          </view>
+          <view class="cfg-block">
+            <text class="cfg-label">单次饮用</text>
+            <view class="cfg-options">
+              <text
+                v-for="c in [200, 300, 500]"
+                :key="c"
+                class="cfg-opt"
+                :class="{ active: waterCup === c }"
+                @click="waterCup = c"
+              >{{ c }}ml</text>
+            </view>
+          </view>
+          <view class="sheet-save hit" hover-class="save-hover" @click="saveWaterSettings">保存设置</view>
+        </template>
+
+        <!-- 记录：月历选日期 + 当天明细，可删单条 -->
+        <template v-else>
+          <view class="wcal">
+            <view class="wcal-head">
+              <text class="wcal-nav hit" @click="shiftWaterMonth(-1)">‹</text>
+              <text class="wcal-title num">{{ calYear }}年{{ calMonth }}月</text>
+              <text class="wcal-nav hit" @click="shiftWaterMonth(1)">›</text>
+            </view>
+            <view class="wcal-week">
+              <text v-for="w in ['一', '二', '三', '四', '五', '六', '日']" :key="w" class="wcal-w">{{ w }}</text>
+            </view>
+            <view class="wcal-grid">
+              <view
+                v-for="(d, i) in waterCalCells"
+                :key="i"
+                class="wcal-cell"
+                :class="['lv' + waterLevel(d), { sel: !!d && d === waterViewDate, off: !d || isFuture(d) }]"
+                @click="pickWaterDate(d)"
+              >
+                <text v-if="d" class="wcal-d num">{{ Number(d.slice(8)) }}</text>
+              </view>
+            </view>
+            <view class="wcal-legend">
+              <text class="lg-i lv1" /><text class="lg-i lv2" /><text class="lg-i lv3" />
+              <text class="lg-t">颜色越深，当天喝得越多</text>
+            </view>
+          </view>
+
+          <view class="wlog-head">
+            <text class="wlog-date">{{ waterViewDate === today() ? "今天" : waterViewDate }}</text>
+            <text class="wlog-sum">
+              <text class="num">{{ waterViewTotal }}</text> / {{ waterGoal }} ml · {{ waterViewPct }}%
+            </text>
+          </view>
+          <view class="wlog-list">
+            <view v-for="r in waterViewRecords" :key="r.id" class="wlog-item">
+              <view class="wli-dot" />
+              <text class="wli-ml num">{{ r.ml }}ml</text>
+              <text class="wli-t num">{{ r.t || "历史记录" }}</text>
+              <view class="wli-del hit" @click="removeWaterRecord(r.id)">
+                <AppIcon name="trash" size="30" variant="default" />
+              </view>
+            </view>
+            <view v-if="!waterViewRecords.length" class="wlog-empty">
+              <text>这一天还没有喝水记录</text>
+            </view>
+          </view>
+        </template>
+      </scroll-view>
+    </view>
+
+    <!-- ============ 步数目标弹层 ============ -->
+    <view class="sheet-mask" v-if="stepSheet" @click="closeStepSheet" @touchmove.stop="noop" />
+    <view class="sheet" v-if="stepSheet" @click.stop @touchmove.stop="noop">
+      <view class="sheet-grab" />
+      <view class="sheet-head">
+        <text class="sheet-title">步数目标</text>
+        <view class="sheet-close hit" @click="closeStepSheet"><text class="sc-x">✕</text></view>
       </view>
-      <view class="sheet-save hit" hover-class="save-hover" @click="saveWaterSettings">保存设置</view>
+      <!-- 内容短，不需要滚动，用普通 view 避免 scroll-view 的回弹 -->
+      <view class="sheet-body">
+        <view class="cfg-block">
+          <text class="cfg-label">每日目标</text>
+          <view class="cfg-options">
+            <text
+              v-for="g in [4000, 6000, 8000, 10000, 12000]"
+              :key="g"
+              class="cfg-opt"
+              :class="{ active: stepGoalDraft === g }"
+              @click="pickStepGoal(g)"
+            >{{ g }}</text>
+          </view>
+        </view>
+        <view class="cfg-block">
+          <text class="cfg-label">自定义</text>
+          <view class="step-input-row">
+            <input
+              class="step-input num"
+              type="number"
+              :value="String(stepGoalDraft)"
+              @input="onStepGoalInput"
+              placeholder="1000 - 100000"
+            />
+            <text class="step-input-unit">步</text>
+          </view>
+          <text class="step-tip">进度环按目标步数计算今日完成度</text>
+        </view>
+        <view class="sheet-save hit" hover-class="save-hover" @click="saveStepSettings">保存设置</view>
+      </view>
     </view>
   </view>
 </template>
 
 <script setup>
 import { ref, computed, getCurrentInstance, nextTick } from "vue";
-import { onShow, onUnload } from "@dcloudio/uni-app";
+import { onShow, onHide, onUnload } from "@dcloudio/uni-app";
 import { recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
-import { today, addDays, weekdayCN } from "@/utils/date";
+import {
+  today,
+  addDays,
+  weekdayCN,
+  monthGrid,
+  shiftMonth,
+  parts,
+  isFuture,
+} from "@/utils/date";
+import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import {
   isWerunAutoSyncEnabled,
@@ -304,7 +425,6 @@ const user = useUserStore();
 const summary = ref(null);
 const plan = ref(null);
 const overview = ref(null);
-const week = ref([]);
 const weights = ref([]); // 近 30 天体重（升序），用于趋势图 / 徽章 / 本月累计
 
 // 日期一行：「9月17日 周四」
@@ -337,6 +457,11 @@ const currentWeight = computed(() => {
 const targetWeight = computed(() =>
   overview.value?.target_weight != null ? weightFromKg(overview.value.target_weight) : null
 );
+// 体重大数字统一一位小数：142.0 斤 / 71.0 公斤
+const currentWeightText = computed(() => {
+  const v = currentWeight.value;
+  return v == null ? "--" : Number(v).toFixed(1);
+});
 const progress = computed(() => plan.value?.progress ?? null);
 const goalPct = computed(() =>
   progress.value == null ? 0 : Math.max(0, Math.min(100, Math.round(progress.value * 100)))
@@ -361,7 +486,7 @@ const monthChange = computed(() => {
   const shown = Math.abs(weightFromKg(d)).toFixed(1);
   return d < 0
     ? { value: `−${shown}`, unit: weightUnitLabel.value, cls: "down", icon: "trend-down", iconVar: "green" }
-    : { value: `+${shown}`, unit: weightUnitLabel.value, cls: "up", icon: "trend-up", iconVar: "amber" };
+    : { value: `+${shown}`, unit: weightUnitLabel.value, cls: "up", icon: "trend-up", iconVar: "amber-deep" };
 });
 
 // 最近一次体重记录状态：精确到时分（created_at 由后端带出），没有记录显示「未记录」
@@ -372,25 +497,6 @@ const lastWeightText = computed(() => {
   const day = last.record_date.slice(5).replace("-", "/");
   if (last.record_date === today()) return hhmm ? `${hhmm} 已记录` : "今日已记录";
   return hhmm ? `${day} ${hhmm} 已记录` : `${day} 已记录`;
-});
-
-// 趋势数值（本周打卡汇总用）
-const weekChangeNum = computed(() => {
-  const r = overview.value?.weekly_rate;
-  return r == null ? null : Number(r);
-});
-
-const weekChangeText = computed(() => {
-  const v = weekChangeNum.value;
-  if (v == null) return "数据不足";
-  if (Math.abs(v) < 0.1) return "持平";
-  const shown = weightFromKg(v);
-  return (shown > 0 ? "+" : "") + shown.toFixed(2);
-});
-const weekDeltaCls = computed(() => {
-  const v = weekChangeNum.value;
-  if (v == null || Math.abs(v) < 0.1) return "flat";
-  return v < 0 ? "down" : "up";
 });
 
 const intake = computed(() => Math.round(summary.value?.intake_kcal ?? 0));
@@ -467,22 +573,6 @@ async function load() {
     overview.value = o;
     weights.value = w || [];
 
-    // 近 7 天打卡情况（月历接口返回 { year, month, summary, days }）
-    const cal = await statsApi.calendar(Number(d.slice(0, 4)), Number(d.slice(5, 7)));
-    const map = {};
-    ((cal && cal.days) || []).forEach((i) => (map[i.date] = i));
-    const list = [];
-    for (let i = 6; i >= 0; i--) {
-      const date = addDays(d, -i);
-      const item = map[date];
-      list.push({
-        date,
-        label: weekdayCN(date),
-        active: !!(item && (item.has_meal || item.weight_recorded || item.exercise)),
-      });
-    }
-    week.value = list;
-
     renderHeroChart();
   } catch (e) {
     console.error(e);
@@ -490,6 +580,7 @@ async function load() {
 }
 
 onShow(() => {
+  syncTabBar("pages/index/index");
   load();
   loadSteps();
   loadWater();
@@ -631,30 +722,55 @@ onUnload(() => {
   chartToken += 1;
 });
 
-// ---------------- 今日饮水（v20.5：本地记录；v20.30 目标/杯量可设置） ----------------
+// 弹层开着时切走页面：连带关掉弹层并恢复 tabBar，避免 tabBar 一直不显示
+onHide(() => {
+  if (waterSheet.value) closeWaterSheet();
+  if (stepSheet.value) closeStepSheet();
+});
+
+// ---------------- 今日饮水（本地记录，目标与杯量可设置） ----------------
 const WATER_KEY = "home_water_log_v1";
 const WATER_CFG_KEY = "home_water_cfg_v1";
-const waterMl = ref(0);
 const waterGoal = ref(2000);
 const waterCup = ref(300);
+// { "2026-09-18": [{ id, ml, t }] } —— 按天存「每次饮用」，便于查看明细与删除单条
+const waterLog = ref({});
+
+// 老版本只存了「当天总量」这个数字，读的时候归一成一条记录，避免历史数据读不出来
+function normalizeDay(v) {
+  if (v == null) return [];
+  if (Array.isArray(v)) return v.filter((x) => x && Number(x.ml) > 0);
+  const n = Number(v);
+  return n > 0 ? [{ id: "legacy", ml: n, t: null }] : [];
+}
+function dayRecords(date) {
+  return normalizeDay(waterLog.value[date]);
+}
+function dayTotal(date) {
+  return dayRecords(date).reduce((s, r) => s + Number(r.ml || 0), 0);
+}
+/** 当天总量（ml）：卡片、进度、记录行都基于它 */
+const waterMl = computed(() => dayTotal(today()));
 
 function loadWater() {
   try {
     const log = uni.getStorageSync(WATER_KEY) || {};
-    waterMl.value = Number(log[today()]) || 0;
+    const next = {};
+    Object.keys(log || {}).forEach((k) => {
+      next[k] = normalizeDay(log[k]);
+    });
+    waterLog.value = next;
     const cfg = uni.getStorageSync(WATER_CFG_KEY) || {};
     if ([1500, 2000, 2500].includes(Number(cfg.goal))) waterGoal.value = Number(cfg.goal);
     if ([200, 300, 500].includes(Number(cfg.cup))) waterCup.value = Number(cfg.cup);
   } catch (e) {
-    waterMl.value = 0;
+    waterLog.value = {};
   }
 }
 
 function saveWater() {
   try {
-    const log = uni.getStorageSync(WATER_KEY) || {};
-    log[today()] = waterMl.value;
-    uni.setStorageSync(WATER_KEY, log);
+    uni.setStorageSync(WATER_KEY, waterLog.value);
   } catch (e) {
     /* 存储失败静默：下次进入页面重读 */
   }
@@ -662,20 +778,76 @@ function saveWater() {
 
 function addWater() {
   // 不封顶：可以一直累加；杯子与百分比显示封顶 100%
-  waterMl.value += waterCup.value;
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const d = today();
+  const list = dayRecords(d).slice();
+  list.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    ml: waterCup.value,
+    t,
+  });
+  waterLog.value = { ...waterLog.value, [d]: list };
   saveWater();
   uni.showToast({ title: `已记录 ${waterCup.value}ml`, icon: "none" });
 }
 
+function removeWaterRecord(id) {
+  const d = waterViewDate.value;
+  waterLog.value = { ...waterLog.value, [d]: dayRecords(d).filter((r) => r.id !== id) };
+  saveWater();
+  uni.showToast({ title: "已删除这条记录", icon: "none" });
+}
+
 const waterSheet = ref(false);
+const waterTab = ref("cfg"); // cfg = 设置 / log = 记录
+const waterViewDate = ref(today()); // 记录 Tab 里查看的那一天
+const calYear = ref(parts(today()).y);
+const calMonth = ref(parts(today()).m);
+
+const waterCalCells = computed(() => monthGrid(calYear.value, calMonth.value));
+const waterViewRecords = computed(() => dayRecords(waterViewDate.value));
+const waterViewTotal = computed(() => dayTotal(waterViewDate.value));
+const waterViewPct = computed(() =>
+  Math.min(100, Math.round((waterViewTotal.value / waterGoal.value) * 100))
+);
+function shiftWaterMonth(delta) {
+  const r = shiftMonth(calYear.value, calMonth.value, delta);
+  calYear.value = r.year;
+  calMonth.value = r.month;
+}
+/** 月历格子的达成度：0 没喝 / 1 少量 / 2 过半 / 3 达标 */
+function waterLevel(date) {
+  if (!date || isFuture(date)) return -1;
+  const v = dayTotal(date);
+  if (v <= 0) return 0;
+  const p = v / waterGoal.value;
+  if (p >= 1) return 3;
+  if (p >= 0.5) return 2;
+  return 1;
+}
+function pickWaterDate(date) {
+  if (!date || isFuture(date)) return;
+  waterViewDate.value = date;
+}
+
 function openWaterSheet() {
+  waterTab.value = "cfg";
+  const p = parts(today());
+  calYear.value = p.y;
+  calMonth.value = p.m;
+  waterViewDate.value = today();
   waterSheet.value = true;
+  // tabBar 是固定在底部的浮层，弹层要盖住它得让它自己提前藏起来
+  setTabBarHidden(true);
 }
 function closeWaterSheet() {
   waterSheet.value = false;
+  setTabBarHidden(false);
 }
+// 给遮罩/弹层用：catch 掉 touchmove，避免滑动穿透到底层页面
+function noop() {}
 function saveWaterSettings() {
-  if (waterMl.value > waterGoal.value) waterMl.value = waterGoal.value;
   try {
     uni.setStorageSync(WATER_CFG_KEY, { goal: waterGoal.value, cup: waterCup.value });
   } catch (e) {
@@ -692,8 +864,6 @@ const waterPct = computed(() =>
 // 水位封顶 88%：满杯也给波峰留出起伏空间（百分比数字仍显示 100%）
 const waterFillHeight = computed(() => Math.min(waterPct.value, 88));
 const waterDone = computed(() => waterMl.value >= waterGoal.value);
-const waterLiters = computed(() => (waterMl.value / 1000).toFixed(1));
-const waterGoalLiters = computed(() => (waterGoal.value / 1000).toFixed(1));
 const waterCups = computed(() => Math.floor(waterMl.value / waterCup.value));
 
 // ---------------- 今日步数（微信运动） ----------------
@@ -706,16 +876,69 @@ const stepsKm = computed(() => {
   if (steps.value == null) return "--";
   return ((steps.value * 0.7) / 1000).toFixed(1);
 });
-// 底部提示三态：同步中 → 引导同步 → 已同步
-const stepsFoot = computed(() => {
+// 底部轻提示：同步中给反馈；未授权引导授权；其余常规引导点击同步
+const stepsTip = computed(() => {
   if (stepsSyncing.value) return "同步中…";
-  if (steps.value === null)
-    return stepsDenied.value ? "点击授权同步" : "点击同步";
-  return "今日已同步";
+  if (steps.value === null && stepsDenied.value) return "点击授权微信运动";
+  return "点击同步";
 });
+
+// ---------------- 步数目标（本地设置）与进度环 ----------------
+const STEP_GOAL_KEY = "home_step_goal_v1";
+const stepGoal = ref(8000);
+const stepSheet = ref(false);
+const stepGoalDraft = ref(8000);
+
+// 走路千卡粗估：约 0.04 千卡/步（体重 60kg 上下的经验值，展示用足够）
+const stepsKcal = computed(() => {
+  if (steps.value == null) return "--";
+  return Math.round(steps.value * 0.04);
+});
+const stepPct = computed(() => {
+  if (steps.value == null || stepGoal.value <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((steps.value / stepGoal.value) * 100)));
+});
+const stepRingStyle = computed(() => {
+  // 半圆环：可用弧只有上半 180°，进度按半圆刻度折算（100% = 填满半圆）
+  const p = Math.max(0, Math.min(100, stepPct.value)) / 2;
+  return {
+    background: `conic-gradient(from 270deg, var(--t-cy500) 0turn ${p}%, rgba(15, 143, 166, 0.14) ${p}% 50%, transparent 50% 1turn)`,
+  };
+});
+
+function openStepSheet() {
+  stepGoalDraft.value = stepGoal.value;
+  stepSheet.value = true;
+  setTabBarHidden(true);
+}
+function closeStepSheet() {
+  stepSheet.value = false;
+  setTabBarHidden(false);
+}
+function pickStepGoal(g) {
+  stepGoalDraft.value = g;
+}
+function onStepGoalInput(e) {
+  const n = parseInt(e.detail.value, 10);
+  stepGoalDraft.value = Number.isFinite(n) ? n : 0;
+}
+function saveStepSettings() {
+  // 兜底：1 千步到 10 万步之间，空值回落 8000
+  const g = Math.max(1000, Math.min(100000, Number(stepGoalDraft.value) || 8000));
+  stepGoal.value = g;
+  try {
+    uni.setStorageSync(STEP_GOAL_KEY, g);
+  } catch (e) {
+    /* 忽略 */
+  }
+  closeStepSheet();
+  uni.showToast({ title: "步数目标已保存", icon: "none" });
+}
 
 async function loadSteps() {
   try {
+    const sg = Number(uni.getStorageSync(STEP_GOAL_KEY));
+    if (sg >= 1000 && sg <= 100000) stepGoal.value = sg;
     const list = await recordApi.listSteps(7);
     const d = today();
     const cur = (list || []).find((x) => x.record_date === d);
@@ -755,15 +978,14 @@ function onStepsTap() {
   syncSteps(false);
 }
 
-// ---------------- 今日记录打卡行（v14 版式：三餐 / 饮水 / 体重 / 运动） ----------------
+// ---------------- 今日记录打卡行（三餐 / 饮水 / 体重 / 运动） ----------------
 const checkRows = computed(() => {
   const s = summary.value;
   const rows = [
     {
       key: "meal",
-      tone: "food",
       icon: "tools-kitchen-2",
-      iconVar: "amber-deep",
+      iconVar: "meal",
       title: "三餐饮食",
       desc:
         s && s.meal_count > 0
@@ -775,9 +997,8 @@ const checkRows = computed(() => {
     },
     {
       key: "water",
-      tone: "water",
       icon: "drop",
-      iconVar: "azure",
+      iconVar: "water",
       title: "饮水",
       desc: `已喝 ${waterMl.value} / ${waterGoal.value} ml`,
       done: waterDone.value,
@@ -787,7 +1008,6 @@ const checkRows = computed(() => {
     },
     {
       key: "weight",
-      tone: "",
       icon: "scale",
       iconVar: "green",
       title: "体重",
@@ -801,9 +1021,8 @@ const checkRows = computed(() => {
     },
     {
       key: "exercise",
-      tone: "sport",
       icon: "run",
-      iconVar: "cyan",
+      iconVar: "sport",
       title: "运动",
       desc:
         s && s.exercise_count > 0
@@ -822,19 +1041,12 @@ const checkRows = computed(() => {
 });
 const totalCount = computed(() => checkRows.value.length);
 const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
-const pendingCount = computed(() => totalCount.value - doneCount.value);
-const pendingNames = computed(() =>
-  checkRows.value.filter((r) => !r.done).map((r) => r.title).join("、")
-);
 
-const weekCount = computed(() => week.value.filter((d) => d.active).length);
 </script>
 
 <style scoped lang="scss">
 /* ============================================================
-   V20 色彩令牌（仅首页作用域，docs/ui-design-v20.html）
-   主族: 青绿 brand  辅族: 湖青 cyan(运动) 晴蓝 azure(饮水)
-        琥珀 amber(饮食)  中性: cool
+   首页色彩令牌（青绿为主色：运动=湖青 饮水=晴蓝 饮食=琥珀）
    ============================================================ */
 .page {
   /* ---- 中性 ---- */
@@ -848,45 +1060,32 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
 
   /* ---- 主色 · 青绿 ---- */
   --t-g50: #f0f8f4;
-  --t-g100: #dcefe5;
-  --t-g200: #b4e2ce;
   --t-g300: #83cbae;
-  --t-g400: #4bb68f;
-  --t-g500: #1aa375;
   --t-g600: #0f8a60;
   --t-g700: #0c6e4d;
   --t-g800: #0a5540;
-  --t-g900: #073b2c;
 
   /* ---- 运动 · 湖青 / 饮水 · 晴蓝 / 饮食 · 琥珀 ---- */
   --t-cy50: #eff9fa;
-  --t-cy100: #d6eff3;
-  --t-cy300: #6ec8d6;
   --t-cy400: #2faac0;
   --t-cy500: #0f8fa6;
   --t-cy600: #0b7387;
-  --t-az50: #f1f6fe;
   --t-az100: #dce9fd;
-  --t-az200: #b7d3fa;
   --t-az300: #8bb7f5;
   --t-az400: #5795ee;
   --t-az600: #2360c4;
   --t-az700: #1c4c9c;
   --t-am50: #fef6ec;
-  --t-am100: #fce8d0;
-  --t-am400: #e49044;
   --t-am500: #ce7226;
   --t-am700: #87471c;
-  --t-danger: #c0482b;
 
-  /* 全局公共类（.delta .up/.down）在本页的语义色重定向 */
+  /* 全局公共类 .delta（.up/.down 方向色）在本页的语义色重定向 */
   --down: #0c6e4d;
-  --down-tint: #dcefe5;
   --red: #c0482b;
-  --red-tint: #fce8d0;
 
   background: var(--t-bg);
-  padding: 4rpx var(--pad-x) 96rpx;
+  /* 底部留出自定义 tabBar（100rpx + 安全区）的高度，避免最后一行被浮层压住 */
+  padding: 4rpx var(--pad-x) calc(140rpx + env(safe-area-inset-bottom));
   min-height: 100vh;
 }
 .num {
@@ -1040,7 +1239,8 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   margin-top: 24rpx;
   padding: 20rpx 24rpx;
   border-radius: 28rpx;
-  background: var(--t-bg);
+  background: var(--t-surface);
+  border: 2rpx solid var(--t-line);
   position: relative;
   z-index: 2;
 }
@@ -1103,7 +1303,7 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   height: 64rpx;
   padding: 0 24rpx;
   border-radius: var(--r-pill);
-  background: var(--t-bg);
+  background: var(--t-surface);
   border: 2rpx solid var(--t-line);
   font-size: 21rpx;
   font-weight: 800;
@@ -1111,54 +1311,16 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   position: relative;
 }
 
-/* ============ 分区标题 ============ */
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin: 48rpx 6rpx 24rpx;
-}
-.sh-title {
-  font-size: 34rpx;
-  font-weight: 700;
-  letter-spacing: -0.5rpx;
-  color: var(--t-ink);
-}
-.sh-sub {
-  font-size: 21rpx;
-  color: var(--t-ink-3);
-  font-weight: 700;
-}
-.done-strong {
-  font-size: 24rpx;
-  color: var(--t-g900);
-  font-weight: 800;
-}
-.pending-em {
-  color: var(--t-am700);
-  font-weight: 800;
-}
-
-/* ============ 今日能量卡（v11 版式） ============ */
+/* ============ 今日能量卡 ============ */
 .energy {
   position: relative;
   overflow: hidden;
   margin-top: 32rpx;
   padding: 34rpx 32rpx 30rpx;
   border-radius: 56rpx;
-  background: linear-gradient(180deg, #ffffff 0%, var(--t-bg) 100%);
+  background: var(--t-surface);
   border: 2rpx solid rgba(13, 24, 21, 0.06);
   box-shadow: 0 24rpx 68rpx rgba(22, 33, 29, 0.05);
-}
-.energy-deco {
-  position: absolute;
-  width: 320rpx;
-  height: 320rpx;
-  border-radius: 50%;
-  right: -170rpx;
-  top: -176rpx;
-  background: radial-gradient(circle, rgba(215, 224, 219, 0.55), rgba(215, 224, 219, 0) 70%);
-  pointer-events: none;
 }
 .energy-head {
   display: flex;
@@ -1365,7 +1527,7 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20rpx;
-  margin-top: 20rpx;
+  margin-top: 36rpx;
 }
 .metric-card {
   min-width: 0;
@@ -1384,12 +1546,8 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   opacity: 0.94;
   transform: scale(0.99);
 }
-.steps-card {
-  background: var(--t-surface);
-  border-color: var(--t-line);
-}
+.steps-card,
 .water-card {
-  background: var(--t-surface);
   border-color: var(--t-line);
 }
 .m-head {
@@ -1413,75 +1571,83 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   font-weight: 700;
   white-space: nowrap;
 }
-.sync-badge {
-  width: 56rpx;
-  height: 56rpx;
+/* 步数半圆进度环：整圆裁掉下半只留上半弧，数字落在环心，下方一行公里/千卡 */
+.step-core {
+  display: flex;
+  justify-content: center;
+  margin-top: 14rpx;
+}
+.step-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.step-ring-clip {
+  position: relative;
+  width: 270rpx;
+  height: 150rpx; /* 半径 135 + 环宽 15：刚好露出上半弧，端点停在左右水平线上 */
+  overflow: hidden;
+}
+.step-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 270rpx;
+  height: 270rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.68);
+}
+/* 内圆用卡面同色把 conic 挖成环 */
+.step-ring-in {
+  position: absolute;
+  inset: 20rpx;
+  border-radius: 50%;
+  background: var(--t-surface);
+}
+/* 弧内只放跑步图标：贴着弧内下部（用户圈选的位置） */
+.sr-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
 }
-.sb-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  background: var(--t-cy500);
-  box-shadow: 0 0 0 8rpx rgba(15, 143, 166, 0.14);
-}
-.m-main {
+.sr-walk {
   display: flex;
-  align-items: flex-end;
-  gap: 10rpx;
-  margin-top: 26rpx;
-  position: relative;
-  z-index: 2;
+  opacity: 0.9;
 }
-.mm-num {
-  font-size: 76rpx;
-  line-height: 0.95;
-  letter-spacing: -3.8rpx;
+/* 数字与数据行排在弧下方，三段（图标/数字/数据）等间距 10rpx */
+.sr-num {
+  margin-top: 14rpx; /* 从步数起整体下移 */
+  font-size: 58rpx;
+  line-height: 1;
+  letter-spacing: -2rpx;
   font-weight: 800;
   color: var(--t-ink);
+  white-space: nowrap;
+  text-align: center;
 }
-.mm-unit {
-  font-size: 26rpx;
-  color: var(--t-cy600);
-  font-weight: 780;
-  padding-bottom: 8rpx;
-}
-.m-foot {
-  margin-top: auto;
-  padding-top: 20rpx;
-  border-top: 2rpx solid var(--t-line);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16rpx;
-  position: relative;
-  z-index: 2;
-}
-.mf-l {
+.sr-sub {
   display: flex;
   align-items: center;
-  gap: 12rpx;
-  font-size: 22rpx;
-  color: var(--t-cy600);
-  font-weight: 800;
-  white-space: nowrap;
+  justify-content: center;
+  gap: 8rpx;
+  margin-top: 18rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--t-ink-3);
 }
-.mf-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  background: var(--t-cy400);
-}
-.mf-r {
-  font-size: 22rpx;
+.sr-tip {
+  margin-top: 10rpx;
+  text-align: center;
+  font-size: 20rpx;
+  font-weight: 700;
   color: var(--t-cy600);
-  font-weight: 750;
-  white-space: nowrap;
+  opacity: 0.85;
+}
+.sr-sep {
+  opacity: 0.6;
 }
 
 /* 饮水卡内容 */
@@ -1507,7 +1673,7 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   border-radius: 18rpx 18rpx 34rpx 34rpx;
   overflow: hidden;
   position: relative;
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--t-surface);
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.65);
 }
 .cup-fill {
@@ -1521,13 +1687,13 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   align-items: center;
   justify-content: center;
   transition: height var(--d-slow) var(--e-out);
-  text {
-    position: relative;
-    z-index: 2;
-    font-size: 20rpx;
-    font-weight: 850;
-    color: #ffffff;
-  }
+}
+.cf-pct {
+  position: relative;
+  z-index: 2;
+  font-size: 20rpx;
+  font-weight: 850;
+  color: #ffffff;
 }
 /* 旋转液体：大圆角方块（同水体色）在杯内旋转，顶边即起伏的水面线；
    顶部高出水面线 15~40rpx 形成波峰，底部深入杯底无缝衔接 */
@@ -1552,11 +1718,6 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   align-items: center;
   gap: 8rpx;
 }
-.wh-cap {
-  font-size: 24rpx;
-  color: var(--t-ink-3);
-  font-weight: 700;
-}
 .wh-cup-num {
   display: flex;
   align-items: baseline;
@@ -1573,34 +1734,43 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   color: var(--t-az600);
   font-weight: 750;
 }
-/* 底部一行：饮水量 + 目标提示 */
+/* 底部一行：饮水量 / 目标。四个元素同号同高、紧凑居中，
+   不再两端撑开，也不再把单位缩成小字 */
 .water-bottom {
   margin-top: auto;
-  padding-top: 20rpx;
-  border-top: 2rpx solid var(--t-line);
+  padding: 12rpx 22rpx;
+  border-radius: 24rpx;
+  background: var(--t-az100);
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12rpx;
+  align-items: center;
+  justify-content: center;
   position: relative;
   z-index: 2;
 }
 .wh-num {
   display: flex;
   align-items: baseline;
+  justify-content: center;
   gap: 8rpx;
 }
 .wh-val {
-  font-size: 44rpx;
-  line-height: 1;
-  letter-spacing: -1.6rpx;
+  font-size: 36rpx;
+  line-height: 1.1;
+  letter-spacing: -0.6rpx;
   font-weight: 800;
   color: var(--t-ink);
 }
+.wh-sep {
+  font-size: 36rpx;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--t-az300);
+}
 .wh-unit {
-  font-size: 22rpx;
+  font-size: 36rpx;
+  line-height: 1.1;
   color: var(--t-az600);
-  font-weight: 760;
+  font-weight: 700;
 }
 .water-add {
   margin-top: 16rpx;
@@ -1622,10 +1792,6 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
 .wa-hover {
   background: var(--t-az700);
   transform: scale(0.985);
-}
-.wa-plus {
-  font-size: 36rpx;
-  line-height: 1;
 }
 /* 设置入口 */
 .cfg-btn {
@@ -1656,6 +1822,9 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   right: 0;
   bottom: 0;
   z-index: 99;
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
   background: var(--t-surface);
   border-radius: 40rpx 40rpx 0 0;
   padding: 16rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
@@ -1685,6 +1854,15 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   justify-content: space-between;
   padding-bottom: 20rpx;
 }
+/* 弹层滚动区：滚动交给 scroll-view，外层才能安心 catch 掉 touchmove */
+.sheet-grab,
+.sheet-head {
+  flex-shrink: 0;
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+}
 .sheet-title {
   font-size: 32rpx;
   font-weight: 700;
@@ -1698,10 +1876,10 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   display: flex;
   align-items: center;
   justify-content: center;
-  text {
-    font-size: 26rpx;
-    color: var(--t-ink-3);
-  }
+}
+.sc-x {
+  font-size: 26rpx;
+  color: var(--t-ink-3);
 }
 .cfg-block + .cfg-block {
   margin-top: 28rpx;
@@ -1750,79 +1928,291 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   background: var(--t-az700);
 }
 
-/* ============ 今日记录（v14 版式） ============ */
+/* ---- 步数目标：自定义输入 ---- */
+.step-input-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.step-input {
+  flex: 1;
+  height: 76rpx;
+  padding: 0 24rpx;
+  border-radius: 20rpx;
+  background: var(--t-s3);
+  font-size: 28rpx;
+  font-weight: 800;
+  color: var(--t-ink);
+}
+.step-input-unit {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--t-ink-3);
+}
+.step-tip {
+  display: block;
+  margin-top: 14rpx;
+  font-size: 20rpx;
+  color: var(--t-ink-3);
+}
+
+/* ---- 饮水弹层：设置 / 记录 分段 ---- */
+.ws-tabs {
+  display: flex;
+  gap: 10rpx;
+  padding: 6rpx;
+  border-radius: 22rpx;
+  background: var(--t-s3);
+  margin-bottom: 28rpx;
+}
+.ws-tab {
+  flex: 1;
+  height: 66rpx;
+  border-radius: 18rpx;
+  font-size: 26rpx;
+  font-weight: 800;
+  color: var(--t-ink-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &.on {
+    background: var(--t-surface);
+    color: var(--t-az600);
+    box-shadow: 0 4rpx 14rpx rgba(22, 33, 29, 0.08);
+  }
+}
+
+/* ---- 月历（按天看饮水量） ---- */
+.wcal {
+  border-radius: 28rpx;
+  background: var(--t-s3);
+  padding: 20rpx 18rpx 18rpx;
+}
+.wcal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wcal-nav {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  font-size: 36rpx;
+  color: var(--t-ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wcal-title {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: var(--t-ink);
+}
+.wcal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 8rpx;
+}
+.wcal-w {
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--t-ink-3);
+  font-weight: 700;
+}
+.wcal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8rpx;
+  margin-top: 12rpx;
+}
+.wcal-cell {
+  height: 68rpx;
+  border-radius: 18rpx;
+  background: var(--t-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--d-base) var(--e-out);
+  &.off {
+    opacity: 0.32;
+  }
+  &.lv1 {
+    background: var(--t-az100);
+  }
+  &.lv2 {
+    background: var(--t-az300);
+  }
+  &.lv3 {
+    background: var(--t-az600);
+  }
+  &.lv3 .wcal-d {
+    color: #ffffff;
+  }
+  &.sel {
+    border: 4rpx solid var(--t-az700);
+  }
+}
+.wcal-d {
+  font-size: 24rpx;
+  font-weight: 800;
+  color: var(--t-ink-2);
+}
+.wcal-legend {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 16rpx;
+}
+.lg-i {
+  width: 22rpx;
+  height: 22rpx;
+  border-radius: 8rpx;
+  background: var(--t-surface);
+  &.lv1 {
+    background: var(--t-az100);
+  }
+  &.lv2 {
+    background: var(--t-az300);
+  }
+  &.lv3 {
+    background: var(--t-az600);
+  }
+}
+.lg-t {
+  margin-left: 6rpx;
+  font-size: 20rpx;
+  color: var(--t-ink-3);
+}
+
+/* ---- 当天喝水明细 ---- */
+.wlog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 28rpx;
+}
+.wlog-date {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: var(--t-ink);
+}
+.wlog-sum {
+  font-size: 24rpx;
+  font-weight: 800;
+  color: var(--t-az600);
+}
+.wlog-list {
+  margin-top: 14rpx;
+}
+.wlog-item {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  height: 84rpx;
+  padding-right: 8rpx;
+  border-radius: 20rpx;
+  background: var(--t-s3);
+  margin-bottom: 12rpx;
+}
+.wli-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: var(--t-az400);
+  margin: 0 6rpx 0 18rpx;
+  flex-shrink: 0;
+}
+.wli-ml {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: var(--t-ink);
+}
+.wli-t {
+  flex: 1;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--t-ink-3);
+}
+.wli-del {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.wlog-empty {
+  padding: 44rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--t-ink-3);
+}
+
+/* ============ 今日记录 ============ */
 .today-check {
   overflow: hidden;
+  margin-top: 36rpx;
   padding: 24rpx;
   border-radius: 52rpx;
-  background: rgba(250, 252, 250, 0.92);
+  background: var(--t-surface);
   border: 2rpx solid rgba(13, 24, 21, 0.055);
   box-shadow: 0 24rpx 68rpx rgba(22, 33, 29, 0.05);
 }
-.check-summary {
+/* 卡内标题：图标 + 字号与上方「微信步数 / 饮水」卡头完全同源（.mt-b 30rpx） */
+.tc-head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 16rpx;
-  flex-wrap: wrap;
-  margin-bottom: 20rpx;
+  padding: 4rpx 0 8rpx;
 }
-.summary-chip {
-  height: 60rpx;
-  padding: 0 20rpx;
+.tc-title {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+.tc-t {
+  font-size: 30rpx;
+  letter-spacing: -0.3rpx;
+  color: var(--t-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tc-sub {
+  flex-shrink: 0;
+  padding: 6rpx 18rpx;
   border-radius: var(--r-pill);
   background: var(--t-s3);
-  color: var(--t-ink-2);
-  display: inline-flex;
-  align-items: center;
+  color: var(--t-ink-3);
   font-size: 20rpx;
   font-weight: 800;
-  &.pending-chip {
-    background: var(--t-am50);
-    color: var(--t-am700);
-  }
-}
-.sc-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  background: var(--t-am400);
-  margin-right: 14rpx;
 }
 .row-hover {
   opacity: 0.92;
 }
 .check-row {
   width: 100%;
-  min-height: 126rpx;
   display: grid;
-  grid-template-columns: 72rpx minmax(0, 1fr) auto;
+  grid-template-columns: 84rpx minmax(0, 1fr) auto;
   align-items: center;
   gap: 20rpx;
-  padding: 20rpx 0;
+  padding: 18rpx 0;
   border-bottom: 2rpx solid rgba(13, 24, 21, 0.065);
   &:last-of-type {
     border-bottom: 0;
   }
-  &.pending {
-    background: transparent;
-  }
 }
 .check-icon {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 26rpx;
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 28rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--t-g50);
-  &.food {
-    background: var(--t-am50);
-  }
-  &.water {
-    background: var(--t-az100);
-  }
-  &.sport {
-    background: var(--t-cy50);
-  }
+  background: var(--t-s3);
 }
 .check-copy {
   min-width: 0;
@@ -1848,9 +2238,10 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
 .mini-water-track {
   display: block;
   height: 10rpx;
+  max-width: 360rpx;
   border-radius: var(--r-pill);
   background: var(--t-az100);
-  margin-top: 14rpx;
+  margin-top: 10rpx;
   overflow: hidden;
 }
 .mwt-fill {
@@ -1882,68 +2273,11 @@ const weekCount = computed(() => week.value.filter((d) => d.active).length);
   color: var(--t-cy500);
 }
 
-/* 本周打卡（原有功能保留，配色随 v20） */
-.week-block {
-  margin-top: 24rpx;
-  padding-top: 24rpx;
-  border-top: 2rpx solid rgba(13, 24, 21, 0.065);
-}
-.week-grid {
-  display: flex;
-  gap: 8rpx;
-}
-.week-day {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.wd-label {
-  font-size: 23rpx;
-  color: var(--t-ink-3);
-  margin-bottom: 12rpx;
-  &.on {
-    color: var(--t-g700);
-    font-weight: 700;
-  }
-}
-.wd-badge {
-  width: 56rpx;
-  height: 56rpx;
-  max-width: 100%;
-  border-radius: 18rpx;
-  background: var(--t-s3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  &.on {
-    background: linear-gradient(135deg, var(--t-g500), var(--t-g700));
-  }
-}
-.week-sum {
-  margin-top: 28rpx;
-  font-size: 24rpx;
-  color: var(--t-ink-2);
-  line-height: 1.7;
-  display: flex;
-  align-items: center;
-}
-.hl {
-  color: var(--t-g700);
-  font-weight: 700;
-  padding: 0 4rpx;
-}
-
 /* ============ 响应式（小屏收紧） ============ */
 @media (max-width: 350px) {
   .weight-num {
     font-size: 112rpx;
     letter-spacing: -6rpx;
-  }
-  .week-chip {
-    min-width: 160rpx;
-    padding: 16rpx 20rpx;
   }
   .es-item {
     padding-right: 24rpx;

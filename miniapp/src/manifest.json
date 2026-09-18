@@ -16,7 +16,8 @@
       "minified": true
     },
     "usingComponents": true,
-    "lazyCodeLoading": "requiredComponents"
+    "lazyCodeLoading": "requiredComponents",
+    "uniStatistics": { "enable": false }
   },
   "vueVersion": "3"
 }
