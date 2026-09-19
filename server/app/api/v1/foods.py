@@ -17,6 +17,7 @@ from app.schemas.common import Page
 from app.schemas.food import (
     CustomFoodIn,
     ExerciseItemOut,
+    FavoriteDetailOut,
     FavoriteIn,
     FavoriteOut,
     FoodOut,
@@ -157,6 +158,84 @@ def list_favorites(
         .order_by(FavoriteFood.use_count.desc(), FavoriteFood.id.desc())
     ).all()
     return [_fav_out(r) for r in rows]
+
+
+@router.get(
+    "/foods/favorites/detail",
+    response_model=list[FavoriteDetailOut],
+    summary="常吃详情（收藏行 + 食物当前数据 + 常用份量）",
+)
+def list_favorite_details(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """「选择食物」页常吃 Tab 用：一次拿齐展示与记一餐需要的字段。
+
+    常吃不是独立的一套数据，它指向 system / custom 两张表的食物，
+    所以这里回表取一次当前营养值，收藏行只提供「常用份量」。
+    """
+    favs = db.scalars(
+        select(FavoriteFood)
+        .where(FavoriteFood.user_id == user.id)
+        .order_by(FavoriteFood.use_count.desc(), FavoriteFood.id.desc())
+    ).all()
+
+    out: list[FavoriteDetailOut] = []
+    for f in favs:
+        is_custom = f.source == "custom"
+        model = CustomFood if is_custom else FoodItem
+        ref = db.get(model, f.ref_id)
+        amount = float(f.amount_g or f.unit_weight_g or 100)
+
+        if ref is None:
+            # 原食物已被删除（多数是自定义食物）：用收藏行里存的值兜底展示
+            out.append(
+                FavoriteDetailOut(
+                    favorite_id=f.id,
+                    source=f.source,
+                    ref_id=f.ref_id,
+                    name=f.name or "（已删除）",
+                    category="自定义" if is_custom else "其他",
+                    is_custom=is_custom,
+                    calories_per_100g=float(f.calories_per_100g or 0),
+                    common_unit=f.unit_name or "克",
+                    unit_weight_g=float(f.unit_weight_g or 100),
+                    unit_sizes=[],
+                    amount_g=round(amount),
+                    unit_name=f.unit_name or "克",
+                    unit_weight_fav=float(f.unit_weight_g or 100),
+                    use_count=int(f.use_count or 0),
+                    kcal=round(float(f.calories_per_100g or 0) * amount / 100),
+                    missing=True,
+                )
+            )
+            continue
+
+        sizes = sizes_for(
+            float(ref.unit_weight_g or 100), None if is_custom else ref.name
+        )
+        out.append(
+            FavoriteDetailOut(
+                favorite_id=f.id,
+                source=f.source,
+                ref_id=ref.id,
+                name=ref.name,
+                category=getattr(ref, "category", "自定义"),
+                is_custom=is_custom,
+                calories_per_100g=float(ref.calories_per_100g),
+                protein=float(ref.protein),
+                fat=float(ref.fat),
+                carbs=float(ref.carbs),
+                common_unit=ref.common_unit,
+                unit_weight_g=float(ref.unit_weight_g),
+                unit_sizes=[FoodSize(label=label, grams=grams) for label, grams in sizes],
+                amount_g=round(amount),
+                unit_name=f.unit_name or ref.common_unit or "克",
+                unit_weight_fav=float(f.unit_weight_g or ref.unit_weight_g or 100),
+                use_count=int(f.use_count or 0),
+                kcal=round(float(ref.calories_per_100g) * amount / 100),
+            )
+        )
+    return out
 
 
 @router.post("/foods/favorites", response_model=FavoriteOut, summary="收藏食物（同一个只存一条）")

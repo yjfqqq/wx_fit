@@ -1,7 +1,7 @@
 <template>
   <view class="photo-rec">
-    <!-- 入口条：默认收起，让「常吃 / 快速记录」留在首屏 -->
-    <view class="pr-entry" @click="toggle" role="button" :aria-expanded="expanded ? 'true' : 'false'">
+    <!-- 入口条：卡片内嵌时显示；弹层里 autoOpen 直接展开，不显示入口条 -->
+    <view v-if="!autoOpen" class="pr-entry" @click="toggle" role="button" :aria-expanded="expanded ? 'true' : 'false'">
       <view class="pr-entry-ico"><AppIcon name="camera" size="40" variant="brand" /></view>
       <view class="pr-entry-txt">
         <text class="pr-entry-title">拍照记饮食</text>
@@ -166,7 +166,12 @@ import AppIcon from "@/components/AppIcon.vue";
 import { foodApi, recordApi } from "@/api";
 import { prepareFoodPhoto, photoCalories, validPhotoFood, photoRequestId } from "@/utils/food-photo";
 
-const props = defineProps({ recordDate: { type: String, required: true }, mealType: { type: Number, required: true } });
+const props = defineProps({
+  recordDate: { type: String, required: true },
+  mealType: { type: Number, required: true },
+  // 在底部弹层里使用：跳过入口条直接展开拍照区
+  autoOpen: { type: Boolean, default: false },
+});
 const emit = defineEmits(["saved"]);
 const mealNames = ["早餐", "午餐", "晚餐", "加餐"];
 const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -181,7 +186,7 @@ const statusText = ref("");
 const targetDate = ref("");
 const targetMeal = ref(2);
 const pendingSave = ref(null);
-const expanded = ref(false);
+const expanded = ref(props.autoOpen);
 const busy = computed(() => choosing.value || recognizing.value || saving.value);
 const valid = computed(() => items.value.length > 0 && items.value.every(validPhotoFood));
 const total = computed(() => valid.value ? Math.round(items.value.reduce((n, item) => n + photoCalories(item), 0) * 10) / 10 : "—");

@@ -28,10 +28,6 @@
       <view class="chart-box" v-if="chartPoints.length">
         <canvas id="heroChart" type="2d" class="hero-canvas" />
       </view>
-      <view class="axis" v-if="chartPoints.length">
-        <text>{{ chartStartLabel }}</text>
-        <text>今天</text>
-      </view>
 
       <!-- 目标进度条 -->
       <view class="goal-strip" v-if="targetWeight">
@@ -298,9 +294,20 @@
                 :key="c"
                 class="cfg-opt"
                 :class="{ active: waterCup === c }"
-                @click="waterCup = c"
+                @click="pickWaterCup(c)"
               >{{ c }}ml</text>
             </view>
+            <view class="step-input-row cup-input-row">
+              <input
+                class="step-input num"
+                type="number"
+                :value="String(waterCup)"
+                @input="onWaterCupInput"
+                placeholder="50 - 2000"
+              />
+              <text class="step-input-unit">ml</text>
+            </view>
+            <text class="step-tip">首页点「+」按此量记一笔</text>
           </view>
           <view class="sheet-save hit" hover-class="save-hover" @click="saveWaterSettings">保存设置</view>
         </template>
@@ -603,10 +610,6 @@ onShow(() => {
 // 口径与趋势页一致：按「记录条数」取最近 7 条，不按自然日、不补空桶。
 // 1 条记录只画一个点；2 条两点连线；≥3 条走设计稿的平滑曲线 + 渐变面积。
 const chartPoints = computed(() => weights.value.slice(-7));
-const chartStartLabel = computed(() => {
-  const d = chartPoints.value[0]?.record_date || "";
-  return d ? d.slice(5).replace("-", "/") : "";
-});
 
 const instance = getCurrentInstance();
 const dpr = uni.getSystemInfoSync().pixelRatio || 2;
@@ -632,7 +635,7 @@ function renderHeroChart() {
       if (!chartPoints.value.length) return;
 
       const w = f.width;
-      const h = f.height || 80;
+      const h = f.height || 140;
       const node = f.node;
       node.width = w * dpr;
       node.height = h * dpr;
@@ -640,12 +643,18 @@ function renderHeroChart() {
       ctx.scale(dpr, dpr);
 
       const vals = chartPoints.value.map((p) => Number(weightFromKg(p.weight_kg)));
+      const dates = chartPoints.value.map((p) =>
+        (p.record_date || "").slice(5).replace("-", "/")
+      );
       const n = vals.length;
-      const padX = 8;
-      const padTop = 12;
-      const padBottom = 10;
-      const innerW = w - padX * 2;
-      const innerH = h - padTop - padBottom;
+      // 内边距：左留 y 刻度值、上留点上方数值标签、下留 x 轴 + 日期
+      const padLeft = 22;
+      const padRight = 14;
+      const padTop = 20;
+      const padBottom = 22;
+      const plotW = w - padLeft - padRight;
+      const plotH = h - padTop - padBottom;
+      const axisY = padTop + plotH;
 
       // 纵轴窗口：数据贴近时给对称窗口，避免曲线贴边
       let min = Math.min(...vals);
@@ -661,9 +670,21 @@ function renderHeroChart() {
 
       const xs =
         n === 1
-          ? [w / 2]
-          : vals.map((_, i) => padX + (innerW * i) / (n - 1));
-      const ys = vals.map((v) => padTop + ((max - v) / (max - min)) * innerH);
+          ? [padLeft + plotW / 2]
+          : vals.map((_, i) => padLeft + (plotW * i) / (n - 1));
+      const ys = vals.map((v) => padTop + ((max - v) / (max - min)) * plotH);
+
+      // 轴/刻度配色：中性灰，深浅主题都可读
+      const AXIS = "rgba(127, 127, 127, 0.42)";
+      const LABEL = "#8a948e";
+
+      // 2. x 轴线（日期所在底线；左侧竖轴去掉，更干净）
+      ctx.strokeStyle = AXIS;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, axisY + 0.5);
+      ctx.lineTo(w - padRight, axisY + 0.5);
+      ctx.stroke();
 
       // 平滑曲线：相邻两点中点作控制点的三次贝塞尔（设计稿同款手法）
       const tracePath = () => {
@@ -677,20 +698,20 @@ function renderHeroChart() {
         }
       };
 
-      // 1. 渐变面积（≥2 点才有意义）
+      // 3. 渐变面积（≥2 点才有意义），填到 x 轴为止
       if (n > 1) {
         tracePath();
-        ctx.lineTo(xs[n - 1], h);
-        ctx.lineTo(xs[0], h);
+        ctx.lineTo(xs[n - 1], axisY);
+        ctx.lineTo(xs[0], axisY);
         ctx.closePath();
-        const grad = ctx.createLinearGradient(0, padTop, 0, h);
+        const grad = ctx.createLinearGradient(0, padTop, 0, axisY);
         grad.addColorStop(0, CHART_FILL_TOP);
         grad.addColorStop(1, CHART_FILL_BOTTOM);
         ctx.fillStyle = grad;
         ctx.fill();
       }
 
-      // 2. 描边曲线（1 点时跳过）
+      // 4. 描边曲线（1 点时跳过）
       if (n > 1) {
         tracePath();
         ctx.strokeStyle = CHART_STROKE;
@@ -700,7 +721,8 @@ function renderHeroChart() {
         ctx.stroke();
       }
 
-      // 3. 数据点：中间点小圆，末点大圆 + 光晕强调
+      // 5. 数据点 + 点上方数值 + 点正下方日期（同一 xs，严格对齐）
+      ctx.textAlign = "center";
       for (let i = 0; i < n; i++) {
         const isLast = i === n - 1;
         if (isLast && n > 1) {
@@ -713,6 +735,18 @@ function renderHeroChart() {
         ctx.arc(xs[i], ys[i], isLast ? 3.5 : 3, 0, Math.PI * 2);
         ctx.fillStyle = isLast ? CHART_END : CHART_STROKE;
         ctx.fill();
+
+        // 数值标签（末点强调色）
+        ctx.font = isLast ? "bold 12px sans-serif" : "11px sans-serif";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = isLast ? CHART_END : "#5f6f67";
+        ctx.fillText(vals[i].toFixed(1), xs[i], ys[i] - 7);
+
+        // 日期刻度
+        ctx.font = "10px sans-serif";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = LABEL;
+        ctx.fillText(dates[i], xs[i], axisY + 6);
       }
     });
   });
@@ -762,7 +796,9 @@ function loadWater() {
     waterLog.value = next;
     const cfg = uni.getStorageSync(WATER_CFG_KEY) || {};
     if ([1500, 2000, 2500].includes(Number(cfg.goal))) waterGoal.value = Number(cfg.goal);
-    if ([200, 300, 500].includes(Number(cfg.cup))) waterCup.value = Number(cfg.cup);
+    // 单次饮用量支持自定义值，只要在合法区间就接受
+    const cup = Number(cfg.cup);
+    if (cup >= WATER_CUP_MIN && cup <= WATER_CUP_MAX) waterCup.value = cup;
   } catch (e) {
     waterLog.value = {};
   }
@@ -848,14 +884,30 @@ function closeWaterSheet() {
 // 给遮罩/弹层用：catch 掉 touchmove，避免滑动穿透到底层页面
 function noop() {}
 function saveWaterSettings() {
+  // 自定义杯量夹取到合法区间，避免误输入导致首页计数异常
+  const cup = Math.max(50, Math.min(2000, Number(waterCup.value) || 300));
+  waterCup.value = cup;
   try {
-    uni.setStorageSync(WATER_CFG_KEY, { goal: waterGoal.value, cup: waterCup.value });
+    uni.setStorageSync(WATER_CFG_KEY, { goal: waterGoal.value, cup });
   } catch (e) {
     /* 忽略 */
   }
   saveWater();
   closeWaterSheet();
   uni.showToast({ title: "饮水设置已保存", icon: "none" });
+}
+
+// ---- 单次饮用：预设档位 + 自定义输入 ----
+const WATER_CUP_MIN = 50;
+const WATER_CUP_MAX = 2000;
+function pickWaterCup(c) {
+  waterCup.value = c;
+}
+function onWaterCupInput(e) {
+  const raw = String((e.detail && e.detail.value) || "").replace(/[^\d]/g, "");
+  const n = Number(raw);
+  // 只在输入了合法数字时更新；清空/非法时保留上一个有效值，保存时再夹取
+  if (raw.length > 0 && Number.isFinite(n) && n > 0) waterCup.value = n;
 }
 
 const waterPct = computed(() =>
@@ -1180,7 +1232,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   padding-bottom: 0;
 }
 .chart-box {
-  height: 160rpx;
+  height: 280rpx;
   margin: 28rpx -2rpx 0;
   position: relative;
   z-index: 2;
@@ -1189,20 +1241,9 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   width: 100%;
   height: 100%;
 }
-.axis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 20rpx;
-  color: var(--t-ink-3);
-  font-weight: 700;
-  margin-top: 4rpx;
-  position: relative;
-  z-index: 2;
-}
 .goal-strip {
   margin-top: 26rpx;
   padding-top: 26rpx;
-  border-top: 2rpx solid var(--t-line);
   position: relative;
   z-index: 2;
 }
@@ -1955,6 +1996,10 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   margin-top: 14rpx;
   font-size: 20rpx;
   color: var(--t-ink-3);
+}
+/* 饮水单次饮用：自定义输入行（复用 .step-input-* 样式） */
+.cup-input-row {
+  margin-top: 16rpx;
 }
 
 /* ---- 饮水弹层：设置 / 记录 分段 ---- */

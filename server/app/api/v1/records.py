@@ -23,6 +23,7 @@ from app.schemas.record import (
     ExerciseIn,
     ExerciseOut,
     LastMealOut,
+    MealBatchIn,
     MealIn,
     MealOut,
     StepsSyncIn,
@@ -198,6 +199,61 @@ def add_meal(
     db.commit()
     db.refresh(rec)
     return MealOut.model_validate(rec)
+
+
+@router.post("/meal/batch", summary="一次记录多个食物到同一餐")
+def add_meal_batch(
+    body: MealBatchIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """「选择食物」页多选后一次性提交。
+
+    整批校验通过才落库：任一食物不存在 / 份量非法就整批失败，
+    不会出现「米饭记上了、鸡胸肉没记上」的半截结果。
+    """
+    rows: list[MealRecord] = []
+    for item in body.items:
+        model = CustomFood if item.food_source == "custom" else FoodItem
+        food = db.get(model, item.food_id)
+        if food is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "食物不存在")
+
+        rec = MealRecord(
+            user_id=user.id,
+            record_date=body.record_date,
+            meal_type=body.meal_type,
+            food_source=item.food_source,
+            title=item.title or food.name,
+            food_id=food.id,
+            amount_g=item.amount_g,
+        )
+        ratio = float(item.amount_g) / 100.0
+        rec.calories = round(float(food.calories_per_100g) * ratio, 1)
+        rec.protein = round(float(food.protein) * ratio, 1)
+        rec.fat = round(float(food.fat) * ratio, 1)
+        rec.carbs = round(float(food.carbs) * ratio, 1)
+        rows.append(rec)
+
+        # 与单条记录一致：记过的收藏食物累计使用次数，常吃排序靠它
+        fav = db.scalar(
+            select(FavoriteFood).where(
+                FavoriteFood.user_id == user.id,
+                FavoriteFood.source == item.food_source,
+                FavoriteFood.ref_id == food.id,
+            )
+        )
+        if fav is not None:
+            fav.use_count = (fav.use_count or 0) + 1
+
+    db.add_all(rows)
+    db.commit()
+    recalc_daily_summary(db, user.id, body.record_date)
+    db.commit()
+    return {
+        "added": len(rows),
+        "calories": round(sum(float(r.calories or 0) for r in rows)),
+    }
 
 
 @router.get("/meal/last", response_model=LastMealOut, summary="上一次同餐次吃了什么")

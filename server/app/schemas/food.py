@@ -49,6 +49,38 @@ class FavoriteOut(ORMModel):
     use_count: int
 
 
+class FavoriteDetailOut(BaseModel):
+    """常吃 Tab 专用：收藏行 + 食物当前数据 + 常用份量。
+
+    「选择食物」页的常吃列表要展示用户常用份量对应的热量（1 个鸡蛋 50g = 72 千卡），
+    而不是系统食物的每 100g 值，所以把收藏行和食物表拼在一起返回。
+    amount_g 就是常用份量（FavoriteFood.amount_g），kcal 是它对应的热量。
+    missing=True 表示原食物已被删除（自定义食物被删后遗留的收藏行），
+    仍然返回，好让用户能取消收藏。
+    """
+
+    favorite_id: int
+    source: str
+    ref_id: int
+    name: str
+    category: str = "自定义"
+    is_custom: bool = False
+    calories_per_100g: float = 0
+    protein: float = 0
+    fat: float = 0
+    carbs: float = 0
+    common_unit: str = "克"
+    unit_weight_g: float = 100
+    unit_sizes: list[FoodSize] = []
+    # 常用份量：收藏时记下的「一份」
+    amount_g: float = 100
+    unit_name: str = "克"
+    unit_weight_fav: float = 100
+    use_count: int = 0
+    kcal: int = 0
+    missing: bool = False
+
+
 class QuickFoodOut(BaseModel):
     """常吃 / 收藏的统一结构，一键记录直接用
 

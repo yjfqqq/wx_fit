@@ -110,13 +110,19 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { onShow } from "@dcloudio/uni-app";
+import { onLoad, onShow } from "@dcloudio/uni-app";
 import { foodApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
 const list = ref([]);
+// 从「选择食物」页进来创建的：保存完直接回去，新食物由那边的 onShow 拉回来
+const fromSelect = ref(false);
+
+onLoad((options = {}) => {
+  fromSelect.value = options.from === "select";
+});
 // 用户手上通常只有「一份的热量」（菜单/经验），不该逼他先除以克重再乘 100
 const kcalMode = ref("serving");
 const emptyForm = () => ({
@@ -180,7 +186,10 @@ async function save() {
   });
   uni.showToast({ title: "已添加", icon: "success" });
   form.value = emptyForm();
-  load();
+  await load();
+  if (fromSelect.value) {
+    setTimeout(() => uni.navigateBack({ delta: 1 }), 300);
+  }
 }
 
 async function remove(id) {

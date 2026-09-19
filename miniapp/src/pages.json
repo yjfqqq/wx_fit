@@ -49,6 +49,14 @@
       }
     },
     {
+      "path": "pages/record/food-select",
+      "style": {
+        "navigationBarTitleText": "选择食物",
+        "navigationBarBackgroundColor": "#F1F3F9",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/profile/plan",
       "style": {
         "navigationBarTitleText": "我的热量测算",

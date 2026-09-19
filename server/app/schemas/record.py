@@ -40,6 +40,27 @@ class MealIn(BaseModel):
     note: str = ""
 
 
+class MealBatchItem(BaseModel):
+    """批量记一餐里的单个食物（food_id + source 定位到具体那张食物表）"""
+
+    food_id: int
+    food_source: str = Field(default="system", pattern="^(system|custom)$")
+    amount_g: float = Field(gt=0, le=5000)
+    title: str = ""
+
+
+class MealBatchIn(BaseModel):
+    """一次把多个食物记进同一餐。
+
+    「选择食物」页支持多选，逐个 POST /records/meal 会出现多次 toast、
+    多次重算汇总，所以整批提交、一次提交一次重算。
+    """
+
+    record_date: date
+    meal_type: int = Field(default=1, ge=1, le=4)
+    items: list[MealBatchItem] = Field(min_length=1, max_length=30)
+
+
 class CopyMealIn(BaseModel):
     """复制上一餐：把最近一次同餐次的记录整批复制到目标日期"""
 

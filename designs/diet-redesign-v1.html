@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>记录 · 饮食 重构稿 v1 · 静水 Still Water</title>
+<style>
+  :root {
+    --bg: #f1f3f9;
+    --card: #ffffff;
+    --surface-2: #eceef6;
+    --line: #dfe3ee;
+    --line-strong: #c3cad9;
+    --ink: #141a33;
+    --ink-2: #3a4363;
+    --ink-3: #5a6485;
+    --ink-4: #656e8c;
+    --brand: #3b49b8;
+    --brand-fill: #4a5bd6;
+    --brand-deep: #2c378f;
+    --brand-tint: #e9ebfc;
+    --grad-brand: linear-gradient(135deg, #4a5bd6 0%, #2c378f 100%);
+    --amber: #8a5300;   --amber-fill: #a8620a; --amber-tint: #fff3dc;
+    --blue: #0b6a99;    --blue-fill: #1187c0;  --blue-tint: #e3f1fa;
+    --down: #0f7a4a;    --down-tint: #e2f3ea;
+    --shadow-card: 0 1px 3px rgba(20, 26, 51, 0.05);
+    --shadow-float: 0 8px 24px rgba(20, 26, 51, 0.14);
+    --r-card: 12px;
+    --r-inner: 10px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: #d8dcea;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    display: flex; justify-content: center; padding: 24px 0; min-height: 100vh;
+  }
+  .phone {
+    width: 375px; background: var(--bg); min-height: 812px;
+    border-radius: 28px; box-shadow: var(--shadow-float);
+    overflow: hidden; padding: 0 12px 24px; position: relative;
+  }
+  .navbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 6px 10px;
+  }
+  .navbar .title { font-size: 17px; font-weight: 800; }
+  .navbar .sub { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+
+  .card {
+    background: var(--card); border-radius: var(--r-card);
+    box-shadow: var(--shadow-card); padding: 16px; margin-top: 12px;
+  }
+  .eyebrow-row { display: flex; align-items: center; gap: 6px; }
+  .eyebrow { font-size: 12px; font-weight: 700; color: var(--ink-3); letter-spacing: 0.5px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ============ ① 今日热量 Hero（呼应首页体重 Hero） ============ */
+  .hero { position: relative; overflow: hidden; }
+  .hero-top { display: flex; justify-content: space-between; align-items: center; }
+  .hero-top .state { font-size: 12px; color: var(--brand); font-weight: 700; background: var(--brand-tint); padding: 3px 10px; border-radius: 999px; }
+  .hero-main { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 6px; }
+  .kcal-now { display: flex; align-items: baseline; gap: 4px; }
+  .kcal-num { font-size: 44px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+  .kcal-unit { font-size: 13px; color: var(--ink-3); font-weight: 700; }
+  .ring-wrap { position: relative; width: 74px; height: 74px; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-pct { font-size: 16px; font-weight: 800; }
+  .ring-label { font-size: 9px; color: var(--ink-4); font-weight: 600; }
+  .meal-bars { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .mb-row { display: flex; align-items: center; gap: 8px; }
+  .mb-name { width: 30px; font-size: 11px; color: var(--ink-3); font-weight: 700; flex: none; }
+  .mb-track { flex: 1; height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .mb-fill { height: 100%; border-radius: 999px; }
+  .mb-val { width: 64px; text-align: right; font-size: 11px; color: var(--ink-2); font-weight: 700; flex: none; }
+
+  /* ============ ② 记录一餐 ============ */
+  .meal-seg { display: flex; gap: 8px; margin-top: 14px; }
+  .meal-seg .seg {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 9px 0 7px; border-radius: var(--r-inner);
+    border: 1.5px solid transparent; cursor: pointer; background: var(--surface-2);
+    transition: all .15s;
+  }
+  .meal-seg .seg .ico { font-size: 17px; }
+  .meal-seg .seg .nm { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .meal-seg .seg .kj { font-size: 10px; color: var(--ink-4); font-weight: 600; }
+  .meal-seg .seg.on { background: var(--brand-tint); border-color: var(--brand-fill); }
+  .meal-seg .seg.on .nm { color: var(--brand); }
+
+  .quick-head { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+  .quick-head .t { font-size: 12px; font-weight: 800; color: var(--ink-2); }
+  .quick-head .tip { font-size: 10px; color: var(--ink-4); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin-top: 8px; padding-bottom: 2px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; background: var(--surface-2); border-radius: 10px;
+    padding: 7px 12px; cursor: pointer; position: relative;
+  }
+  .chip .n { font-size: 12px; font-weight: 700; display: block; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .k { font-size: 10px; color: var(--ink-4); font-weight: 600; }
+  .chip .star { position: absolute; top: -5px; right: -5px; font-size: 11px; }
+
+  .mode-seg { display: flex; background: var(--surface-2); border-radius: var(--r-inner); padding: 3px; margin-top: 16px; }
+  .mode-seg .m { flex: 1; text-align: center; font-size: 12px; font-weight: 700; color: var(--ink-3); padding: 7px 0; border-radius: 8px; cursor: pointer; transition: all .15s; }
+  .mode-seg .m.on { background: var(--card); color: var(--brand); box-shadow: var(--shadow-card); }
+
+  .field { margin-top: 12px; }
+  .label { font-size: 12px; font-weight: 700; color: var(--ink-2); display: block; margin-bottom: 6px; }
+  .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .ai-btn { display: flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--brand); cursor: pointer; }
+  .input-wrap {
+    display: flex; align-items: center; background: var(--surface-2);
+    border-radius: var(--r-inner); padding: 0 12px; border: 1.5px solid transparent;
+  }
+  .input-wrap:focus-within { border-color: var(--brand-fill); background: var(--card); }
+  .input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 15px; font-weight: 700; color: var(--ink); padding: 11px 0; }
+  .input::placeholder { color: var(--ink-4); font-weight: 500; }
+  .suffix { font-size: 12px; color: var(--ink-3); font-weight: 700; }
+
+  .ai-items { margin-top: 8px; background: var(--brand-tint); border-radius: var(--r-inner); padding: 10px 12px; }
+  .ai-items .it { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; }
+  .ai-items .it .n { font-weight: 700; color: var(--ink-2); }
+  .ai-items .it .v { color: var(--brand); font-weight: 700; }
+  .ai-items .note { font-size: 10px; color: var(--ink-3); margin-top: 4px; display: block; }
+
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .btn { flex: 1; border: 0; border-radius: var(--r-inner); font-size: 15px; font-weight: 800; padding: 13px 0; cursor: pointer; font-family: inherit; }
+  .btn-ghost { background: var(--surface-2); color: var(--ink-2); flex: 0 0 34%; }
+  .btn-primary { background: var(--grad-brand); color: #fff; box-shadow: 0 5px 12px rgba(59, 73, 184, 0.26); }
+
+  /* ============ ③ 今天吃了（分组时间线） ============ */
+  .list-head { display: flex; justify-content: space-between; align-items: center; }
+  .list-head .cnt { font-size: 11px; color: var(--ink-3); font-weight: 700; }
+  .tl { margin-top: 10px; }
+  .tl-group { display: flex; gap: 10px; }
+  .tl-badge {
+    flex: none; width: 34px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .tl-badge .b {
+    width: 30px; height: 30px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+  .tl-badge .b.amber { background: var(--amber-tint); }
+  .tl-badge .b.brand { background: var(--brand-tint); }
+  .tl-badge .b.blue  { background: var(--blue-tint); }
+  .tl-badge .b.gray  { background: var(--surface-2); }
+  .tl-badge .time { font-size: 9px; color: var(--ink-4); font-weight: 600; }
+  .tl-line { width: 2px; flex: 1; background: var(--line); border-radius: 2px; margin-top: 4px; }
+  .tl-rows { flex: 1; display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
+  .tl-row {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface-2); border-radius: var(--r-inner); padding: 9px 12px;
+  }
+  .tl-row .name { flex: 1; font-size: 13px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-row .tag { font-size: 9px; color: var(--blue); background: var(--blue-tint); border-radius: 4px; padding: 1px 5px; font-weight: 700; flex: none; }
+  .tl-row .kcal { font-size: 13px; font-weight: 800; color: var(--brand); flex: none; }
+  .tl-row .kcal.none { color: var(--ink-4); font-size: 11px; font-weight: 600; }
+  .tl-row .del { font-size: 11px; color: var(--ink-4); cursor: pointer; flex: none; padding: 2px; }
+  .tl-row .del:hover { color: #a8322a; }
+  .tl-row.sub .name { font-size: 11px; color: var(--ink-3); font-weight: 600; }
+
+  .space-note { text-align: center; font-size: 10px; color: var(--ink-4); margin-top: 14px; }
+  .annot { background: #fffbe8; border: 1px dashed #d9b44a; border-radius: 8px; padding: 8px 12px; font-size: 11px; color: #8a5300; margin-top: 12px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="navbar">
+    <span class="title">记录</span>
+    <span class="sub">9月19日 周六 · 饮食</span>
+  </div>
+
+  <!-- ① 今日热量 Hero：呼应首页「今日体重」Hero -->
+  <div class="card hero">
+    <div class="hero-top">
+      <div class="eyebrow-row">🔥<span class="eyebrow">今日热量</span></div>
+      <span class="state">还剩 514 千卡</span>
+    </div>
+    <div class="hero-main">
+      <div class="kcal-now">
+        <span class="kcal-num num">1286</span>
+        <span class="kcal-unit">/ 1800 千卡</span>
+      </div>
+      <div class="ring-wrap">
+        <svg width="74" height="74">
+          <circle cx="37" cy="37" r="31" fill="none" stroke="#eceef6" stroke-width="7"/>
+          <circle cx="37" cy="37" r="31" fill="none" stroke="#4a5bd6" stroke-width="7"
+                  stroke-linecap="round" stroke-dasharray="125 195"/>
+        </svg>
+        <div class="ring-txt"><span class="ring-pct num">64%</span><span class="ring-label">已摄入</span></div>
+      </div>
+    </div>
+    <!-- 各餐占比：一眼看出哪餐吃多了 -->
+    <div class="meal-bars">
+      <div class="mb-row">
+        <span class="mb-name">早</span>
+        <div class="mb-track"><div class="mb-fill" style="width:26%;background:var(--amber-fill)"></div></div>
+        <span class="mb-val num">320 千卡</span>
+      </div>
+      <div class="mb-row">
+        <span class="mb-name">午</span>
+        <div class="mb-track"><div class="mb-fill" style="width:47%;background:var(--brand-fill)"></div></div>
+        <span class="mb-val num">586 千卡</span>
+      </div>
+      <div class="mb-row">
+        <span class="mb-name">晚</span>
+        <div class="mb-track"><div class="mb-fill" style="width:30%;background:var(--blue-fill)"></div></div>
+        <span class="mb-val num">380 千卡</span>
+      </div>
+      <div class="mb-row">
+        <span class="mb-name">加</span>
+        <div class="mb-track"></div>
+        <span class="mb-val num" style="color:var(--ink-4)">未记录</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 记录一餐 -->
+  <div class="card">
+    <div class="eyebrow-row">✏️<span class="eyebrow">记录一餐</span></div>
+
+    <!-- 餐次：选中餐次显示已记热量 -->
+    <div class="meal-seg">
+      <div class="seg"><span class="ico">🌅</span><span class="nm">早餐</span><span class="kj num">320</span></div>
+      <div class="seg on"><span class="ico">☀️</span><span class="nm">午餐</span><span class="kj num">586</span></div>
+      <div class="seg"><span class="ico">🌙</span><span class="nm">晚餐</span><span class="kj num">380</span></div>
+      <div class="seg"><span class="ico">🍪</span><span class="nm">加餐</span><span class="kj">—</span></div>
+    </div>
+
+    <!-- 常吃：点击直接入当前餐次 -->
+    <div class="quick-head">
+      <span class="t">常吃</span><span class="tip">点一下记到午餐 · 长按取消收藏</span>
+    </div>
+    <div class="chips">
+      <div class="chip"><span class="star">⭐</span><span class="n">鸡胸肉</span><span class="k num">150g · 248 千卡</span></div>
+      <div class="chip"><span class="n">燕麦片</span><span class="k num">40g · 152 千卡</span></div>
+      <div class="chip"><span class="star">⭐</span><span class="n">拿铁</span><span class="k num">300ml · 165 千卡</span></div>
+      <div class="chip"><span class="n">麻辣烫</span><span class="k num">1份 · 650 千卡</span></div>
+    </div>
+
+    <!-- 录入方式 -->
+    <div class="mode-seg">
+      <div class="m on">⌨️ 快速记录</div>
+      <div class="m">🔍 食物库</div>
+      <div class="m">📷 拍照 AI</div>
+    </div>
+
+    <!-- 快速记录表单 -->
+    <div class="field">
+      <span class="label">吃了什么</span>
+      <div class="input-wrap"><input class="input" placeholder="例如 午饭 麻辣烫" /></div>
+    </div>
+    <div class="field">
+      <div class="label-row">
+        <span class="label" style="margin:0">这餐热量</span>
+        <span class="ai-btn">✨ AI 估算</span>
+      </div>
+      <div class="input-wrap">
+        <input class="input num" placeholder="选填，如 650" value="586" />
+        <span class="suffix">千卡</span>
+      </div>
+      <div class="ai-items">
+        <div class="it"><span class="n">麻辣烫（1份）</span><span class="v num">≈ 520 千卡</span></div>
+        <div class="it"><span class="n">米饭（1碗）</span><span class="v num">≈ 116 千卡</span></div>
+        <span class="note">AI 按常见份量估算，可以直接改上面的数字</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-ghost">复制上一餐</button>
+      <button class="btn btn-primary">记录这一餐</button>
+    </div>
+  </div>
+
+  <!-- ③ 今天吃了：按餐次分组时间线 -->
+  <div class="card">
+    <div class="list-head">
+      <div class="eyebrow-row">🍽️<span class="eyebrow">今天吃了</span></div>
+      <span class="cnt num">4 条 · 1286 千卡</span>
+    </div>
+    <div class="tl">
+      <!-- 午餐组 -->
+      <div class="tl-group">
+        <div class="tl-badge"><div class="b brand">☀️</div><span class="time num">12:20</span></div>
+        <div class="tl-line"></div>
+        <div class="tl-rows">
+          <div class="tl-row"><span class="name">午饭 麻辣烫</span><span class="kcal num">586 千卡</span><span class="del">删除</span></div>
+          <div class="tl-row sub"><span class="name">✨ AI 估算 · 2 项明细</span></div>
+        </div>
+      </div>
+      <!-- 早餐组 -->
+      <div class="tl-group">
+        <div class="tl-badge"><div class="b amber">🌅</div><span class="time num">08:10</span></div>
+        <div class="tl-line"></div>
+        <div class="tl-rows">
+          <div class="tl-row"><span class="name">燕麦片 + 鸡蛋</span><span class="tag">📷拍照</span><span class="kcal num">320 千卡</span><span class="del">删除</span></div>
+        </div>
+      </div>
+      <!-- 晚餐组 -->
+      <div class="tl-group">
+        <div class="tl-badge"><div class="b blue">🌙</div><span class="time">--</span></div>
+        <div class="tl-line"></div>
+        <div class="tl-rows">
+          <div class="tl-row"><span class="name">清炒西兰花</span><span class="kcal none">未计热量</span><span class="del">删除</span></div>
+          <div class="tl-row"><span class="name">鸡胸肉 150g</span><span class="kcal num">380 千卡</span><span class="del">删除</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>重构说明（对比旧版）：</b><br/>
+    ① 新增「今日热量 Hero」——对齐首页体重 Hero 的大数字语言，目标进度环 + 四餐占比条；<br/>
+    ② 餐次从「图标行」升级为「已记热量」的 segmented 卡，选哪餐看哪餐的账；<br/>
+    ③ 快速/食物库/拍照 AI 三入口合并为一行 segmented，拍照不再是一块独立组件；<br/>
+    ④ 「今天吃了」改为按餐次分组的时间线，新记的条目挂在对应餐次下。
+  </div>
+  <div class="space-note">静水 Still Water v3 · 记录/饮食 重构稿 v1 · 2026-09-19</div>
+</div>
+</body>
+</html>

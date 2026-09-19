@@ -18,6 +18,8 @@ export const recordApi = {
   delWeight: (id) => http.del(`/records/weight/${id}`),
 
   addMeal: (data) => http.post("/records/meal", data),
+  // 选择食物页多选后一次性入当前餐次：一次提交、一次重算，避免逐条 toast
+  addMealBatch: (data) => http.post("/records/meal/batch", data),
   addPhotoMeal: (data) => http.post("/records/meal/photo", data),
   listMeal: (date) => http.get("/records/meal", { date }),
   delMeal: (id) => http.del(`/records/meal/${id}`),
@@ -49,6 +51,8 @@ export const foodApi = {
   // 常吃 / 收藏
   quick: (params) => http.get("/foods/quick", params),
   favorites: () => http.get("/foods/favorites"),
+  // 常吃详情：收藏行 + 食物当前数据 + 常用份量（选择食物页常吃 Tab 用）
+  favoriteDetails: () => http.get("/foods/favorites/detail"),
   addFavorite: (data) => http.post("/foods/favorites", data),
   delFavorite: (id) => http.del(`/foods/favorites/${id}`),
 };
