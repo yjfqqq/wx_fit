@@ -111,6 +111,9 @@ class ExerciseIn(BaseModel):
     duration_min: int = Field(default=0, ge=0, le=1440)
     intensity: int = Field(default=2, ge=1, le=3)
     steps: int | None = Field(default=None, ge=0)
+    # 用户手填的消耗千卡（来自记录页「预计消耗」可改输入框）；
+    # 给了就用它，不给才按 MET × 体重 × 时长估算
+    calories: float | None = Field(default=None, ge=0, le=10000)
     note: str = ""
 
 

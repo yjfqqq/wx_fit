@@ -60,7 +60,7 @@
       "path": "pages/profile/plan",
       "style": {
         "navigationBarTitleText": "我的热量测算",
-        "navigationBarBackgroundColor": "#F1F3F9",
+        "navigationBarBackgroundColor": "#F4F7F5",
         "navigationBarTextStyle": "black"
       }
     },

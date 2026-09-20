@@ -457,6 +457,8 @@ def add_exercise(
         note=body.note,
     )
 
+    given_kcal = body.calories if body.calories is not None and body.calories > 0 else None
+
     met = None
     if body.item_id:
         item = db.get(ExerciseItem, body.item_id)
@@ -466,7 +468,9 @@ def add_exercise(
         if not rec.name:
             rec.name = item.name
 
-    if met and body.duration_min:
+    if given_kcal is not None:
+        rec.calories = float(given_kcal)  # 手填优先
+    elif met and body.duration_min:
         weight = _weight_kg_for_calc(db, user.id)
         rec.calories = estimate_exercise_calories(met, weight, body.duration_min)
 

@@ -1,8 +1,8 @@
 <template>
 <page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="记录" front-color="#000000" background-color="#F1F3F9" /></page-meta>
   <view class="page">
-    <!-- ============ 分段切换 ============ -->
-    <view class="tabs" role="tablist" aria-label="记录类型">
+    <!-- ============ 分段切换（运动选择弹层打开时隐藏，与饮食 AI 识别弹层行为一致） ============ -->
+    <view class="tabs" :style="exSheet !== 'none' ? 'visibility: hidden' : ''" role="tablist" aria-label="记录类型">
       <view
         v-for="(t, i) in tabs"
         :key="i"
@@ -16,18 +16,7 @@
       </view>
     </view>
 
-    <!-- 日期切换：胶囊样式（运动 tab；饮食 tab 的日期胶囊已收进「饮食摄入」卡内） -->
-    <view class="date-bar" v-if="current === 2">
-      <view class="date-pill">
-        <view class="d-arrow hit" aria-label="前一天" @click="shiftDay(-1)">
-          <view class="tri tri-left" />
-        </view>
-        <text class="date-pill-txt num" @click="openCal">{{ dateMainText }}</text>
-        <view class="d-arrow hit" :class="{ dim: isToday }" aria-label="后一天" @click="shiftDay(1)">
-          <view class="tri tri-right" />
-        </view>
-      </view>
-    </view>
+    <!-- 日期胶囊：三个 tab 均收进各自卡头（体重/饮食侧挂，运动在「今日消耗」卡头） -->
 
     <!-- ============ 体重（按 v8 设计稿全量重写：选日期 → 选体重 → 保存 → 趋势/历史） ============ -->
     <view v-if="current === 0" class="panel">
@@ -367,8 +356,9 @@
       </template>
     </view>
 
-    <!-- ③ AI 饮食评分：评分 / 营养状态 / AI 分析（数据变化自动刷新） -->
+    <!-- ③ AI 饮食评分：评分 / 营养状态 / AI 分析（数据变化自动刷新；运动 tab 不显示） -->
     <DietScoreCard
+      v-if="current !== 2"
       :result="dietScoreResult"
       :has-records="mealList.length > 0"
       :date-label="scoreDateLabel"
@@ -376,106 +366,325 @@
       @refresh="reanalyzeScore"
     />
 
-    <!-- ============ 运动 ============ -->
-    <view v-show="current === 2" class="panel">
-      <view class="card">
+    <!-- ============ 运动（v5 重构：今日消耗 → 记录运动 → 今天的运动） ============ -->
+    <view v-show="current === 2" class="panel panel-exercise">
+      <!-- ① 今日消耗：大数字 + 统计瓦片 + 近 7 天柱条 -->
+      <view class="card ex-hero">
         <view class="card-head">
           <view class="head-l">
-            <text class="head-dot c-blue" />
+            <view class="head-tile">
+              <AppIcon name="activity" size="36" variant="cyan" />
+            </view>
+            <text class="card-title">{{ isToday ? "今日消耗" : "当日消耗" }}</text>
+          </view>
+          <!-- 日期胶囊（侧边）：与体重/饮食卡同款 -->
+          <view class="date-pill sm">
+            <view class="d-arrow hit" aria-label="前一天" @click="shiftDay(-1)">
+              <view class="tri tri-left" />
+            </view>
+            <text class="date-pill-txt num" @click="openCal">{{ dateMainText }}</text>
+            <view class="d-arrow hit" :class="{ dim: isToday }" aria-label="后一天" @click="shiftDay(1)">
+              <view class="tri tri-right" />
+            </view>
+          </view>
+        </view>
+
+        <view class="burn-big">
+          <view class="burn-num">
+            <view class="bn-row">
+              <text class="bn-num num">{{ exDayBurn }}</text>
+              <text class="bn-unit">千卡</text>
+            </view>
+            <text class="bn-label">{{ isToday ? "今日消耗" : "当日消耗" }}</text>
+          </view>
+          <view class="tiles-stat">
+            <view class="tile-stat">
+              <text class="tv num">{{ exDayDuration }}<text class="u"> 分</text></text>
+              <text class="tl">时长</text>
+            </view>
+            <view class="tile-stat">
+              <text class="tv num">{{ exList.length }}<text class="u"> 项</text></text>
+              <text class="tl">项目</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="week-panel">
+          <view class="week">
+            <view
+              v-for="d in exWeek"
+              :key="d.date"
+              class="wb"
+              :class="{ today: d.isToday, empty: !d.kcal }"
+            >
+              <text class="kv num" v-if="d.kcal">{{ d.kcal }}</text>
+              <view class="bar" :style="{ height: d.barH + 'rpx' }" />
+            </view>
+          </view>
+          <view class="wb-days">
+            <text v-for="d in exWeek" :key="d.date" class="dl" :class="{ today: d.isToday }">{{ d.label }}</text>
+          </view>
+        </view>
+        <view class="week-foot">
+          最近 7 天运动 <text class="b">{{ exWeekDays }}</text> 天 · 共消耗
+          <text class="b num">{{ exWeekKcal }}</text> 千卡
+        </view>
+      </view>
+
+      <!-- ② 记录运动：运动瓦片 → 时长大数字 → 估算 → 保存 -->
+      <view class="card ex-form-card">
+        <view class="card-head">
+          <view class="head-l">
+            <view class="head-tile">
+              <AppIcon name="barbell" size="36" variant="cyan" />
+            </view>
             <text class="card-title">记录运动</text>
           </view>
         </view>
 
-        <view class="field">
-          <text class="label">搜索运动</text>
-          <input
-            class="input"
-            v-model="exKeyword"
-            placeholder="如 跑步、跳绳、paobu"
-            @input="onSearchExercise"
-          />
-        </view>
-
-        <view class="chip-wrap" v-if="exResults.length">
-          <view
-            class="chip"
-            :class="{ on: exForm.item_id === e.id }"
-            v-for="e in exResults"
-            :key="e.id"
-            @click="pickExercise(e)"
-          >
-            <text>{{ e.name }}</text>
-            <text class="chip-met" v-if="exForm.item_id === e.id">{{ e.met_value }} MET</text>
-          </view>
-        </view>
-
-        <view class="field" v-if="exForm.item_id">
-          <text class="label">时长（分钟）</text>
-          <view class="input-wrap">
-            <input class="input big-input" type="number" v-model="exForm.duration_min" />
-            <text class="unit-suffix">min</text>
-          </view>
-          <view class="estimate" v-if="exEstimate">
-            <view class="est-ico"><AppIcon name="flame" size="42" variant="amber" /></view>
-            <text class="est-main">预计消耗 {{ exEstimate }} 千卡</text>
-            <text class="est-sub">按 MET {{ pickedMet }} 与你的体重估算</text>
-          </view>
-        </view>
-
-        <block v-else>
-          <view class="divider-line">
-            <text class="dl-text">或手动填写</text>
-          </view>
-          <view class="field-row">
-            <view class="field flex1">
-              <text class="label">运动名称</text>
-              <input class="input" v-model="exForm.name" placeholder="如 快走" />
-            </view>
-            <view class="field flex1">
-              <text class="label">时长（分钟）</text>
-              <input class="input" type="number" v-model="exForm.duration_min" placeholder="30" />
-            </view>
-          </view>
-        </block>
-
-        <view class="field">
-          <text class="label">强度</text>
-          <view class="intensity-row">
-            <view
-              v-for="s in intensities"
-              :key="s.value"
-              class="intensity"
-              :class="{ on: exForm.intensity === s.value }"
-              @click="exForm.intensity = s.value"
+        <!-- 运动选择：我的运动横滑大瓦（选中=白底湖青描边+对勾角标），「全部」竖钮固定右缘 -->
+        <view class="tile-strip">
+          <view class="tile-wrap">
+            <scroll-view
+              scroll-x
+              class="tile-scroll"
+              :show-scrollbar="false"
+              :scroll-into-view="exScrollInto"
+              scroll-with-animation
             >
-              <view class="int-dot" :class="'i' + s.value" v-if="exForm.intensity === s.value" />
-              <text>{{ s.label }}</text>
-            </view>
+              <view class="tile-scroll-inner">
+                <view
+                  v-for="it in exTiles"
+                  :id="'tile' + it.id"
+                  :key="'t' + it.id"
+                  class="tile"
+                  :class="{ on: exForm.item_id === it.id }"
+                  hover-class="tile-hover"
+                  :aria-label="`选择${it.name}`"
+                  @click="pickExercise(it)"
+                >
+                  <AppIcon :name="exIconOf(it.name)" size="48" :variant="exForm.item_id === it.id ? 'cyan' : 'default'" />
+                  <text class="t">{{ it.name }}</text>
+                </view>
+              </view>
+            </scroll-view>
+          </view>
+          <view class="more-btn hit" aria-label="全部运动" @click="openExPicker">
+            <AppIcon name="search" size="32" variant="cyan" />
+            <text class="t">全部</text>
           </view>
         </view>
 
-        <button class="btn" @click="saveExercise">记录运动</button>
+        <!-- 时长 × 消耗：双大数字并排，同权重 -->
+        <view class="duo">
+          <view class="cell">
+            <text class="cap">时长</text>
+            <view class="big">
+              <input
+                class="n num"
+                type="number"
+                v-model="exForm.duration_min"
+                aria-label="运动时长（分钟）"
+              />
+              <text class="u">分钟</text>
+            </view>
+            <view class="steps">
+              <view class="step-btn hit" aria-label="减少 5 分钟" @click="stepDur(-1)">
+                <AppIcon name="minus" size="26" variant="default" />
+              </view>
+              <view class="step-btn hit" aria-label="增加 5 分钟" @click="stepDur(1)">
+                <AppIcon name="plus" size="26" variant="default" />
+              </view>
+            </view>
+          </view>
+          <view class="div"></view>
+          <view class="cell kcal">
+            <text class="cap">预计消耗</text>
+            <view class="big">
+              <input
+                class="n num"
+                type="number"
+                :value="exKcalShown"
+                placeholder="0"
+                placeholder-class="kcal-ph"
+                aria-label="预计消耗千卡，可手动修改"
+                @input="onKcalInput"
+              />
+              <text class="u">千卡</text>
+            </view>
+            <text class="hint" :class="{ manual: exKcalManual != null }">
+              {{ exKcalManual != null ? "已手动填写" : "点击可改" }}
+            </text>
+          </view>
+        </view>
+
+        <view class="cta hit" hover-class="cta-hover" aria-label="保存运动记录" @click="saveExercise">
+          <text>记录运动</text>
+        </view>
       </view>
 
+      <!-- ③ 今天的运动 -->
       <view class="card" v-if="exList.length">
         <view class="card-head">
           <view class="head-l">
-            <text class="head-dot c-blue" />
+            <view class="head-tile">
+              <AppIcon name="list-details" size="36" variant="cyan" />
+            </view>
             <text class="card-title">今天的运动</text>
           </view>
-          <text class="sum-tag">{{ exList.length }} 条</text>
+          <text class="list-tag">{{ exList.length }} 条</text>
         </view>
-        <view class="row" v-for="e in exList" :key="e.id">
-          <view class="ex-ico"><AppIcon name="run" size="34" variant="blue" /></view>
-          <text class="row-main">{{ e.name }}</text>
-          <view class="row-kcal" v-if="e.calories != null">
-            <text class="rk-num">{{ e.calories }}</text>
-            <text class="rk-unit"> 千卡</text>
+        <view class="ex-list">
+          <view class="ex-row" v-for="e in exList" :key="e.id">
+            <view class="ex-ico">
+              <AppIcon :name="exIconOf(e.name)" size="40" variant="cyan" />
+            </view>
+            <view class="ex-copy">
+              <text class="ex-name">{{ e.name }}</text>
+              <text class="ex-dur">{{ e.duration_min }} 分钟</text>
+            </view>
+            <text class="ex-kcal num" v-if="e.calories != null">{{ e.calories }} 千卡</text>
+            <view class="ex-del hit" aria-label="删除这条运动" @click="delExercise(e.id)">
+              <AppIcon name="trash" size="30" variant="default" />
+            </view>
           </view>
-          <text class="row-dur">{{ e.duration_min }}min</text>
-          <text class="del" @click="delExercise(e.id)">删除</text>
         </view>
       </view>
+
+      <!-- 底部弹层：选择运动类别 / 管理我的运动（写法与饮食弹层一致） -->
+      <template v-if="exSheet !== 'none'">
+        <view class="sheet-mask" @click="closeExSheet" @touchmove.stop="noop" />
+        <view class="sheet sheet-ex" @click.stop>
+          <view class="sheet-grab" />
+
+          <!-- 选择运动类别：搜索 → 我的运动 + 库内分类分组 -->
+          <block v-if="exSheet === 'picker'">
+            <view class="sheet-head">
+              <text class="sheet-title">选择运动类别</text>
+              <view class="sheet-close hit" aria-label="关闭" @click="closeExSheet"><text>×</text></view>
+            </view>
+            <view class="ex-search">
+              <AppIcon name="search" size="28" variant="default" />
+              <input
+                class="ex-search-input"
+                v-model="exKeyword"
+                placeholder="搜索运动，如 跑步、跳绳"
+                placeholder-class="ex-search-ph"
+                confirm-type="search"
+                @input="onSearchExercise"
+              />
+            </view>
+
+            <!-- 搜索态：平铺结果 -->
+            <block v-if="exKeyword">
+              <view class="picker-grid" style="margin-top: 20rpx">
+                <view
+                  v-for="e in exResults.slice(0, 12)"
+                  :key="'r' + e.id"
+                  class="picker-tile"
+                  :class="{ on: exForm.item_id === e.id }"
+                  hover-class="picker-hover"
+                  @click="onPickFromPicker(e)"
+                >
+                  <AppIcon :name="exIconOf(e.name)" size="44" :variant="exForm.item_id === e.id ? 'cyan' : 'default'" />
+                  <text class="nm">{{ e.name }}</text>
+                </view>
+              </view>
+              <view class="ex-empty" v-if="!exResults.length">
+                <text>没找到「{{ exKeyword }}」，试试别的关键词</text>
+              </view>
+            </block>
+
+            <!-- 分组态：我的运动 + 库内分类 -->
+            <block v-else>
+              <view class="fav-group-head">
+                <text class="fg-title">我的运动</text>
+                <view class="fav-manage hit" aria-label="管理我的运动" @click="openExManage">
+                  <AppIcon name="edit" size="26" variant="default" />
+                  <text>管理</text>
+                </view>
+              </view>
+              <view class="picker-grid">
+                <view
+                  v-for="it in exFavItems"
+                  :key="'p' + it.id"
+                  class="picker-tile"
+                  :class="{ on: exForm.item_id === it.id }"
+                  hover-class="picker-hover"
+                  @click="onPickFromPicker(it)"
+                >
+                  <AppIcon :name="exIconOf(it.name)" size="44" :variant="exForm.item_id === it.id ? 'cyan' : 'default'" />
+                  <text class="nm">{{ it.name }}</text>
+                </view>
+              </view>
+              <block v-for="g in exOtherGroups" :key="'pg' + g.name">
+                <view class="fav-group-head"><text class="fg-title">{{ g.name }}</text></view>
+                <view class="picker-grid">
+                  <view
+                    v-for="it in g.items"
+                    :key="'pgi' + it.id"
+                    class="picker-tile"
+                    :class="{ on: exForm.item_id === it.id }"
+                    hover-class="picker-hover"
+                    @click="onPickFromPicker(it)"
+                  >
+                    <AppIcon :name="exIconOf(it.name)" size="44" :variant="exForm.item_id === it.id ? 'cyan' : 'default'" />
+                    <text class="nm">{{ it.name }}</text>
+                  </view>
+                </view>
+              </block>
+            </block>
+          </block>
+
+          <!-- 管理我的运动：− 移除 / ＋ 添加 / 长按拖拽排序（确认后生效） -->
+          <block v-else>
+            <view class="sheet-head">
+              <text class="sh-cancel hit" @click="cancelExManage">取消</text>
+              <text class="sheet-title">管理我的运动</text>
+              <text class="sh-confirm hit" @click="confirmExManage">确认</text>
+            </view>
+            <view class="fav-group-head">
+              <text class="fg-title">我的运动</text>
+              <text class="fg-hint">按住拖拽调整顺序</text>
+            </view>
+            <view
+              class="picker-grid"
+              @touchmove.stop.prevent="onFavTouchMove"
+              @touchend="onFavTouchEnd"
+              @touchcancel="onFavTouchEnd"
+            >
+              <view
+                v-for="(it, i) in exFavItems"
+                :key="'f' + it.id"
+                class="picker-tile fav-tile"
+                :class="{ on: exForm.item_id === it.id, dragging: dragIndex === i }"
+                @longpress="onFavLongPress(i)"
+                @click="favRemove(it.id)"
+              >
+                <view class="fav-badge minus" aria-label="从我的运动移除"><text>−</text></view>
+                <AppIcon :name="exIconOf(it.name)" size="44" variant="default" />
+                <text class="nm">{{ it.name }}</text>
+              </view>
+            </view>
+            <block v-for="g in exOtherGroups" :key="'mg' + g.name">
+              <view class="fav-group-head"><text class="fg-title">{{ g.name }}</text></view>
+              <view class="picker-grid">
+                <view
+                  v-for="it in g.items"
+                  :key="'mgi' + it.id"
+                  class="picker-tile"
+                  hover-class="picker-hover"
+                  @click="favAdd(it.id)"
+                >
+                  <view class="fav-badge plus" aria-label="添加到我的运动"><text>＋</text></view>
+                  <AppIcon :name="exIconOf(it.name)" size="44" variant="default" />
+                  <text class="nm">{{ it.name }}</text>
+                </view>
+              </view>
+            </block>
+          </block>
+        </view>
+      </template>
     </view>
 
     <!-- 日历弹层（页面级）：体重/饮食/运动 tab 的日期选择共用 -->
@@ -1288,72 +1497,238 @@ function guessMealType() {
 }
 mealForm.value.meal_type = guessMealType();
 
-// ---------------- 运动 ----------------
+// ---------------- 运动（v5 重构：瓦片选择 + 步进时长 + 近 7 天柱条） ----------------
+const exList = ref([]);
+const exForm = ref({ item_id: null, name: "", duration_min: 30 });
+const pickedMet = ref(null);
+
+// 常用运动（我的运动）：本地持久化的 id 列表（顺序即瓦片顺序）。
+// 首次使用按 DEFAULT_FAV_NAMES 取默认五样；跨设备同步待后端有偏好存储后迁移。
+// 默认名与 server/app/db/seed_data.py 的运动名一致，匹配不到的会跳过。
+const FAV_KEY = "wx_ex_favorites_v2";
+const DEFAULT_FAV_NAMES = ["跳绳", "跑步机", "走路(慢)", "骑行(休闲)", "跑步(慢)"];
+const exFavIds = ref([]);
+function saveExFavs() {
+  try { uni.setStorageSync(FAV_KEY, exFavIds.value); } catch (e) { /* 存储失败静默，本次会话内仍生效 */ }
+}
+function loadExFavs() {
+  try {
+    const raw = uni.getStorageSync(FAV_KEY);
+    if (Array.isArray(raw) && raw.length) {
+      exFavIds.value = raw.slice();
+      return;
+    }
+  } catch (e) { /* 读不到按首次处理 */ }
+  const byName = new Map(exCommon.value.map((it) => [it.name, it.id]));
+  const ids = DEFAULT_FAV_NAMES.map((n) => byName.get(n)).filter(Boolean);
+  exFavIds.value = ids.length ? ids : exCommon.value.slice(0, 5).map((it) => it.id);
+  saveExFavs();
+}
+
+// 运动库全量（/exercises 空 keyword 按 sort_weight 返回全部），供选择类别弹层分组
+const exCommon = ref([]);
+let exCommonLoaded = false;
+async function ensureExCommon() {
+  if (exCommonLoaded) return;
+  exCommonLoaded = true;
+  try {
+    exCommon.value = (await foodApi.exercises({ keyword: "" })) || [];
+    loadExFavs();
+  } catch (e) {
+    exCommonLoaded = false;
+  }
+}
+
+// 按运动名映射 Tabler 图标；未匹配的落到 activity
+function exIconOf(name) {
+  const n = String(name || "");
+  if (/跑/.test(n)) return "run";
+  if (/走|步/.test(n)) return "walk";
+  if (/游/.test(n)) return "swimming";
+  if (/骑|单车|自行车/.test(n)) return "bike";
+  return "activity";
+}
+
+// 横滑大瓦：我的运动全部展示（可滑动）；从弹层选中、不在常用里的运动拼接在最后
+const exTiles = computed(() => {
+  const byId = new Map(exCommon.value.map((it) => [it.id, it]));
+  const tiles = exFavIds.value.map((id) => byId.get(id)).filter(Boolean);
+  const pickedId = exForm.value.item_id;
+  if (pickedId && !tiles.some((t) => t.id === pickedId)) {
+    const picked = byId.get(pickedId);
+    if (picked) tiles.push(picked);
+  }
+  return tiles;
+});
+// scroll-into-view 目标：选中的非常用运动（拼接在队尾）的瓦片 id
+const exScrollInto = ref("");
+
+// ---- 选择类别 / 管理 弹层 ----
+const exSheet = ref("none"); // none | picker | manage
+const exFavDraft = ref([]); // 管理模式下的草稿顺序，确认才生效
+// 弹层内搜索（300ms 防抖）
 const exKeyword = ref("");
 const exResults = ref([]);
-const exList = ref([]);
-const exForm = ref({ item_id: null, name: "", duration_min: 30, intensity: 2 });
-const intensities = [
-  { value: 1, label: "轻松" },
-  { value: 2, label: "适中" },
-  { value: 3, label: "吃力" },
-];
-const pickedMet = ref(null);
-const exEstimate = ref(null);
 let exTimer = null;
-
 function onSearchExercise() {
   clearTimeout(exTimer);
   exTimer = setTimeout(async () => {
     try {
-      const res = await foodApi.exercises({ keyword: exKeyword.value });
-      exResults.value = res || [];
+      exResults.value = (await foodApi.exercises({ keyword: exKeyword.value })) || [];
     } catch (e) {
       exResults.value = [];
     }
   }, 300);
 }
+function openExPicker() {
+  exSheet.value = "picker";
+  // 弹层全屏浮层，同样要把自定义 TabBar 藏起来（uni.hideTabBar 无效）
+  setTabBarHidden(true);
+}
+function closeExSheet() {
+  exSheet.value = "none";
+  exKeyword.value = "";
+  exResults.value = [];
+  setTabBarHidden(false);
+}
+function openExManage() {
+  exFavDraft.value = exFavIds.value.slice();
+  exSheet.value = "manage";
+}
+function cancelExManage() {
+  exSheet.value = "picker";
+}
+function confirmExManage() {
+  exFavIds.value = exFavDraft.value.slice();
+  saveExFavs();
+  exSheet.value = "picker";
+}
+function favRemove(id) {
+  exFavDraft.value = exFavDraft.value.filter((x) => x !== id);
+}
+function favAdd(id) {
+  if (!exFavDraft.value.includes(id)) exFavDraft.value.push(id);
+}
+
+// 管理模式：长按瓦片进入拖拽，touchmove 按落点换位
+const dragIndex = ref(-1);
+let favRects = [];
+function queryFavRects() {
+  nextTick(() => {
+    uni
+      .createSelectorQuery()
+      .in(instance.proxy)
+      .selectAll(".fav-tile")
+      .boundingClientRect((rs) => { favRects = rs || []; })
+      .exec();
+  });
+}
+function onFavLongPress(i) {
+  dragIndex.value = i;
+  queryFavRects();
+  if (uni.vibrateShort) uni.vibrateShort({ type: "light" });
+}
+function onFavTouchMove(e) {
+  if (dragIndex.value < 0 || !favRects.length) return;
+  const t = e.touches && e.touches[0];
+  if (!t) return;
+  const idx = favRects.findIndex(
+    (r) => t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom
+  );
+  if (idx < 0 || idx === dragIndex.value) return;
+  const arr = exFavDraft.value.slice();
+  const [moved] = arr.splice(dragIndex.value, 1);
+  arr.splice(idx, 0, moved);
+  exFavDraft.value = arr;
+  dragIndex.value = idx;
+  queryFavRects();
+}
+function onFavTouchEnd() {
+  dragIndex.value = -1;
+}
+
+// 弹层里的分组：我的运动 + 库内其余分类（按库内出现顺序）
+const exFavItems = computed(() => {
+  const byId = new Map(exCommon.value.map((it) => [it.id, it]));
+  const ids = exSheet.value === "manage" ? exFavDraft.value : exFavIds.value;
+  return ids.map((id) => byId.get(id)).filter(Boolean);
+});
+const exOtherGroups = computed(() => {
+  const favSet = new Set(exSheet.value === "manage" ? exFavDraft.value : exFavIds.value);
+  const order = [];
+  const map = new Map();
+  for (const it of exCommon.value) {
+    const c = it.category || "其他";
+    if (favSet.has(it.id)) continue;
+    if (!map.has(c)) { map.set(c, []); order.push(c); }
+    map.get(c).push(it);
+  }
+  return order.map((c) => ({ name: c, items: map.get(c) }));
+});
 
 function pickExercise(e) {
   exForm.value.item_id = e.id;
   exForm.value.name = e.name;
   pickedMet.value = e.met_value;
-  calcEstimate();
+  exKcalManual.value = null; // 换运动 → 重新自动估算
+  // 选中的运动不在常用里（拼接在队尾）时，自动滚到最后让它露出来
+  if (!exFavIds.value.includes(e.id)) {
+    exScrollInto.value = "";
+    nextTick(() => { exScrollInto.value = "tile" + e.id; });
+  } else {
+    exScrollInto.value = "";
+  }
 }
 
-async function calcEstimate() {
-  if (!exForm.value.item_id || !exForm.value.duration_min) {
-    exEstimate.value = null;
-    return;
-  }
-  try {
-    const s = await statsApi.summary(curDate.value);
-    const w = s.weight_kg || 60;
-    exEstimate.value = Math.round(
-      (Number(pickedMet.value) * w * Number(exForm.value.duration_min)) / 60
-    );
-  } catch (e) {
-    exEstimate.value = null;
-  }
+function onPickFromPicker(it) {
+  pickExercise(it);
+  closeExSheet();
+}
+
+// 估算改纯本地：loadDay 已经带回 summary（含最近体重），不再单独发请求
+const estWeight = computed(() => Number(daySummary.value?.weight_kg) || 60);
+const exEstimate = computed(() => {
+  if (!exForm.value.item_id || !pickedMet.value || !exForm.value.duration_min) return null;
+  return Math.round(
+    (Number(pickedMet.value) * estWeight.value * Number(exForm.value.duration_min)) / 60
+  );
+});
+// 预计消耗：默认显示自动估算值，用户可直接改（改了就按手填值提交）
+const exKcalManual = ref(null);
+const exKcalShown = computed(() =>
+  exKcalManual.value != null ? exKcalManual.value : exEstimate.value != null ? exEstimate.value : ""
+);
+function onKcalInput(e) {
+  const v = e.detail ? e.detail.value : e.target && e.target.value;
+  exKcalManual.value = v === "" || v == null ? null : Number(v);
+}
+
+function stepDur(delta) {
+  let v = (Number(exForm.value.duration_min) || 0) + delta * 5;
+  if (v < 5) v = 5;
+  if (v > 480) v = 480;
+  exForm.value.duration_min = v;
+  exKcalManual.value = null; // 时长变了 → 重新自动估算
 }
 
 async function saveExercise() {
   const payload = {
     record_date: curDate.value,
     duration_min: Number(exForm.value.duration_min) || 0,
-    intensity: exForm.value.intensity,
+    intensity: 2, // 强度选择已从界面移除，后端默认「适中」
     name: exForm.value.name || "",
   };
   if (exForm.value.item_id) payload.item_id = exForm.value.item_id;
+  if (exKcalManual.value != null && exKcalManual.value > 0)
+    payload.calories = Number(exKcalManual.value); // 手填优先于估算（后端同规则）
   if (!payload.name && !payload.item_id)
     return uni.showToast({ title: "选一个运动或填名称", icon: "none" });
 
   await recordApi.addExercise(payload);
   uni.showToast({ title: "已记录", icon: "success" });
-  exForm.value = { item_id: null, name: "", duration_min: 30, intensity: 2 };
-  exKeyword.value = "";
-  exResults.value = [];
-  exEstimate.value = null;
+  exForm.value = { item_id: null, name: "", duration_min: 30 };
+  exKcalManual.value = null;
+  exScrollInto.value = "";
   loadDay();
 }
 
@@ -1361,6 +1736,34 @@ async function delExercise(id) {
   await recordApi.delExercise(id);
   loadDay();
 }
+
+// ---- 近 7 天消耗柱条：burn_kcal 即每日运动消耗（summary 服务口径），周末端已有序列接口 ----
+const exWeekRaw = ref([]);
+const exWeek = computed(() => {
+  const byDate = new Map(exWeekRaw.value.map((p) => [p.date, Math.round(p.burn || 0)]));
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const ds = addDays(todayStr, -i);
+    const wd = new Date(ds.replace(/-/g, "/")).getDay();
+    const kcal = byDate.get(ds) || 0;
+    days.push({ date: ds, label: `周${"日一二三四五六"[wd]}`, kcal, isToday: i === 0 });
+  }
+  const max = Math.max(...days.map((d) => d.kcal), 1);
+  days.forEach((d) => {
+    d.barH = d.kcal > 0 ? Math.max(Math.round((d.kcal / max) * 168), 20) : 6;
+  });
+  return days;
+});
+const exWeekDays = computed(() => exWeek.value.filter((d) => d.kcal > 0).length);
+const exWeekKcal = computed(() => exWeek.value.reduce((s, d) => s + d.kcal, 0));
+
+// 当日汇总（跟随查看日期）
+const exDayBurn = computed(() =>
+  exList.value.reduce((s, e) => s + (Number(e.calories) || 0), 0)
+);
+const exDayDuration = computed(() =>
+  exList.value.reduce((s, e) => s + (Number(e.duration_min) || 0), 0)
+);
 
 // ---------------- 载入 ----------------
 function onPhotoSaved(date) {
@@ -1373,7 +1776,7 @@ async function loadDay() {
   try {
     await user.ensureLogin();
     const d = curDate.value;
-    const [w, m, e, body, sum] = await Promise.all([
+    const [w, m, e, body, sum, wk] = await Promise.all([
       // 曲线按「记录次数」画，不是按天/周/月，所以要把全部历史都拉回来，
       // 只取最近 30 天会把更早的记录悄悄丢掉（看起来像数据没了）
       recordApi.listWeight({ start: "2000-01-01", end: today() }),
@@ -1383,6 +1786,8 @@ async function loadDay() {
       statsApi.body(90).catch(() => null),
       // 当日预算（今日热量 Hero 用）；失败只降级为不显示预算环
       statsApi.summary(d).catch(() => null),
+      // 近 7 天运动消耗序列（运动 tab 柱条）；失败只降级为空柱
+      statsApi.calories(7).catch(() => []),
     ]);
     // 统一按日期升序，不依赖接口返回顺序
     const asc = (w || []).slice().sort((a, b) => (a.record_date < b.record_date ? -1 : 1));
@@ -1392,6 +1797,8 @@ async function loadDay() {
     mealList.value = m || [];
     daySummary.value = sum;
     exList.value = e || [];
+    exWeekRaw.value = wk || [];
+    ensureExCommon(); // 常用运动瓦片（不阻塞首屏，失败下次再补）
     fillExistingWeight();
     loadLastMeal(); // 日期变了，「复制上一餐」的来源也要跟着换
     if (current.value === 0) nextTick(renderWeightCurve);
@@ -2076,12 +2483,7 @@ onShow(() => {
   }
 }
 
-/* ============ 日期条（胶囊：实心三角箭头 + 中间日期，点击弹日历） ============ */
-.date-bar {
-  display: flex;
-  justify-content: center;
-  padding: 16rpx var(--pad-x) 4rpx;
-}
+/* ============ 日期胶囊（三 tab 共用；各自收进卡头，.sm 为卡头小号） ============ */
 .date-pill {
   display: flex;
   align-items: center;
@@ -2148,16 +2550,6 @@ onShow(() => {
   align-items: center;
   min-width: 0;
 }
-.head-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  margin-right: 16rpx;
-  flex-shrink: 0;
-  &.c-green { background: var(--brand); }
-  &.c-amber { background: var(--amber-fill); }
-  &.c-blue  { background: var(--blue-fill); }
-}
 .card-title {
   font-size: 32rpx;
   font-weight: 600;
@@ -2198,9 +2590,6 @@ onShow(() => {
   color: var(--ink-2);
   margin-bottom: 12rpx;
 }
-.input-wrap {
-  position: relative;
-}
 .input {
   height: 92rpx;
   width: 100%;
@@ -2213,171 +2602,6 @@ onShow(() => {
   box-sizing: border-box;
   transition: border-color var(--d-fast) var(--e-out);
   &:focus { border-color: var(--brand); }
-}
-/* 大录入框：一屏唯一的视觉重心 */
-.big-input {
-  height: 112rpx;
-  font-size: 48rpx;
-  font-weight: 700;
-  letter-spacing: -1rpx;
-  font-variant-numeric: tabular-nums;
-}
-.unit-suffix {
-  position: absolute;
-  right: 24rpx;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 28rpx;
-  color: var(--ink-3);
-  font-weight: 500;
-}
-.big-input ~ .unit-suffix {
-  font-size: 32rpx;
-}
-
-/* ============ 主按钮 ============ */
-.btn {
-  width: 100%;
-  height: 100rpx;
-  border-radius: var(--r-pill);
-  background: var(--grad-brand);
-  color: var(--on-brand);
-  font-size: 32rpx;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 12rpx;
-  box-shadow: var(--shadow-btn);
-}
-button.btn {
-  line-height: 1.2;
-}
-.hint {
-  display: block;
-  text-align: center;
-  font-size: 22rpx;
-  color: var(--ink-3);
-  margin-top: 20rpx;
-}
-
-/* ============ 历史行 ============ */
-.row {
-  display: flex;
-  align-items: center;
-  padding: 16rpx 0;
-  &:not(:last-child) {
-    border-bottom: 1rpx solid var(--line);
-  }
-}
-.row-date {
-  width: 110rpx;
-  flex-shrink: 0;
-  .rd-main {
-    display: block;
-    font-size: 26rpx;
-    font-weight: 600;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-  }
-  .rd-sub {
-    display: block;
-    font-size: 18rpx;
-    color: var(--ink-3);
-    margin-top: 4rpx;
-    font-variant-numeric: tabular-nums;
-  }
-}
-.row-main {
-  font-size: 28rpx;
-  color: var(--ink);
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rm-num {
-  font-size: 32rpx;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.rm-unit {
-  font-size: 22rpx;
-  color: var(--ink-3);
-}
-.chip {
-  font-size: 18rpx;
-  padding: 4rpx 12rpx;
-  border-radius: var(--r-pill);
-  margin-left: 12rpx;
-  flex-shrink: 0;
-  &.blue {
-    color: var(--blue);
-    background: var(--blue-tint);
-  }
-  &.green {
-    color: var(--brand);
-    background: var(--brand-tint);
-  }
-}
-/* 删除：32px 图标块 + 隐形热区，避免与数值挤在一行误触 */
-.del {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: var(--red);
-  background: var(--red-tint);
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: var(--r-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-left: 12rpx;
-  position: relative;
-  &::after { content: ""; position: absolute; inset: -12rpx; }
-}
-.row-kcal {
-  text-align: right;
-  flex-shrink: 0;
-  margin-right: 8rpx;
-  .rk-num {
-    font-size: 28rpx;
-    font-weight: 600;
-    color: var(--brand);
-    font-variant-numeric: tabular-nums;
-  }
-  .rk-unit {
-    font-size: 20rpx;
-    color: var(--ink-3);
-  }
-  &.none {
-    font-size: 20rpx;
-    color: var(--amber);
-  }
-}
-.row-dur {
-  font-size: 20rpx;
-  color: var(--ink-3);
-  background: var(--surface-2);
-  padding: 6rpx 12rpx;
-  border-radius: var(--r-pill);
-  margin-right: 6rpx;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-.ex-ico {
-  width: 60rpx;
-  height: 60rpx;
-  background: var(--blue-tint);
-  border-radius: 18rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 30rpx;
-  margin-right: 16rpx;
-  flex-shrink: 0;
 }
 
 /* ============ 饮食面板：青绿主题（对齐首页/体重页主视觉） ============ */
@@ -3178,96 +3402,562 @@ button.btn {
   }
 }
 
-/* ============ 运动 ============ */
-.chip-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-  margin-bottom: 24rpx;
-}
-.chip {
-  display: flex;
-  align-items: center;
-  padding: 16rpx 24rpx;
-  background: var(--surface-2);
-  border-radius: var(--r-pill);
-  font-size: 26rpx;
-  color: var(--ink-2);
-  border: 1rpx solid transparent;
-  &.on {
-    background: var(--brand-tint);
-    color: var(--brand-deep);
-    border-color: var(--brand);
-    font-weight: 600;
+/* ============================================================
+   运动面板 v5（docs/../designs/exercise-redesign-v5.html）
+   形状系统：卡 56rpx / 内部模块 24rpx / 胶囊 999rpx / 步进钮正圆
+   间距尺度：8 / 16 / 20 / 24 / 28 / 36 / 40
+   色彩锁：消耗与千卡只在琥珀语境（am500/am700）；
+           交互选中态只在湖青语境（cy400/cy600）
+   ============================================================ */
+.panel-exercise {
+  /* V20 语义令牌局部化（本面板内生效），中性色一并切到 V20 冷绿灰 */
+  --surface-2: #eff3f1;
+  --cy50: #eff9fa;
+  --cy150: #c2e8ef;
+  --cy400: #2faac0;
+  --cy500: #0f8fa6;
+  --cy600: #0b7387;
+  --am50: #fef6ec;
+  --am500: #ce7226;
+  --am700: #87471c;
+
+  /* 卡片骨架与体重/饮食卡对齐：同上边距 / 圆角 / 内边距 / 描边 / 投影 */
+  .card {
+    margin-top: 36rpx;
+    border-radius: 56rpx;
+    padding: 31rpx;
+    border-color: rgba(23, 34, 30, 0.055);
+    box-shadow: 0 32rpx 84rpx rgba(29, 44, 38, 0.06);
   }
-}
-.chip-met {
-  font-size: 18rpx;
-  color: var(--brand);
-  margin-left: 8rpx;
-  background: var(--card);
-  padding: 4rpx 12rpx;
-  border-radius: var(--r-pill);
-}
-.estimate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: var(--brand-tint);
-  border-radius: var(--r-md);
-  padding: 24rpx;
-  margin-top: 16rpx;
-  .est-ico {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 8rpx;
-  }
-  .est-main {
+  .card-title {
     font-size: 30rpx;
-    font-weight: 600;
-    color: var(--brand-deep);
-  }
-  .est-sub {
-    font-size: 20rpx;
-    color: var(--ink-3);
-    margin-top: 6rpx;
+    font-weight: 800;
+    letter-spacing: -1rpx;
   }
 }
-.divider-line {
-  display: flex;
-  align-items: center;
-  margin: 6rpx 0 24rpx;
-  .dl-text {
-    font-size: 22rpx;
-    color: var(--ink-3);
-    padding: 0 20rpx;
-  }
-  &::before,
-  &::after {
-    content: "";
-    flex: 1;
-    height: 1rpx;
-    background: var(--line);
-  }
-}
-.intensity-row {
-  display: flex;
-  gap: 12rpx;
-}
-.intensity {
-  flex: 1;
+
+/* 卡头小色瓦：三张卡统一的视觉锚点 */
+.panel-exercise .head-tile {
+  flex: none;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 20rpx;
+  background: var(--cy50);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20rpx 0;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  font-size: 26rpx;
-  color: var(--ink-2);
-  &.on {
-    background: var(--brand-tint);
-    color: var(--brand-deep);
-    font-weight: 600;
-  }
+  margin-right: 12rpx;
 }
+.panel-exercise .head-l {
+  gap: 0;
+}
+.panel-exercise .list-tag {
+  margin-left: auto;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: 999rpx;
+  padding: 4rpx 18rpx;
+}
+
+/* —— ① 今日消耗 —— */
+.burn-big {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 28rpx;
+}
+.burn-num {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+.bn-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
+}
+.bn-num {
+  font-size: 96rpx;
+  font-weight: 800;
+  letter-spacing: -4rpx;
+  line-height: 1;
+  color: var(--am500);
+}
+.bn-unit {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.bn-label {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.tiles-stat {
+  display: flex;
+  gap: 16rpx;
+}
+.tile-stat {
+  width: 132rpx;
+  padding: 18rpx 0 16rpx;
+  border-radius: 24rpx;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+.tile-stat .tv {
+  font-size: 34rpx;
+  font-weight: 800;
+  letter-spacing: -1rpx;
+}
+.tile-stat .tv .u {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.tile-stat .tl {
+  font-size: 18rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* 近 7 天柱条：浅底面板 + 今天整列湖青浅底胶囊 */
+.week-panel {
+  margin-top: 28rpx;
+  background: var(--surface-2);
+  border-radius: 24rpx;
+  padding: 24rpx 16rpx 18rpx;
+}
+.week {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: 152rpx;
+  padding: 0 4rpx;
+}
+.wb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8rpx;
+  width: 84rpx;
+  height: 100%;
+  border-radius: 20rpx;
+}
+.wb.today {
+  background: var(--cy50);
+}
+.wb .kv {
+  font-size: 19rpx;
+  font-weight: 700;
+  color: var(--ink-2);
+  line-height: 1;
+}
+.wb .bar {
+  width: 36rpx;
+  border-radius: 12rpx 12rpx 6rpx 6rpx;
+  background: var(--cy150);
+}
+.wb.today .bar {
+  background: var(--cy500);
+}
+.wb.today .kv {
+  color: var(--cy600);
+  font-weight: 800;
+}
+.wb.empty .bar {
+  background: #dde5e1;
+  border-radius: 4rpx;
+}
+.wb-days {
+  display: flex;
+  justify-content: space-between;
+  padding: 12rpx 4rpx 0;
+}
+.wb-days .dl {
+  width: 84rpx;
+  text-align: center;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.wb-days .dl.today {
+  color: var(--cy600);
+  font-weight: 800;
+}
+.week-foot {
+  margin-top: 22rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.week-foot .b {
+  color: var(--ink-2);
+  font-weight: 800;
+}
+
+/* —— ② 记录运动：横滑大瓦（布局二：常用横滑 + 选中拼接 + 全部竖钮固定右缘） —— */
+.tile-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+.tile-wrap {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.tile-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.tile-scroll-inner {
+  display: inline-flex;
+  gap: 16rpx;
+  padding: 12rpx 2px 6rpx;
+}
+.tile {
+  position: relative;
+  width: 156rpx;
+  height: 164rpx;
+  border-radius: 32rpx;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+}
+.tile-hover {
+  opacity: 0.85;
+}
+.tile .t {
+  font-size: 23rpx;
+  font-weight: 700;
+  color: var(--ink-2);
+  max-width: 88%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 选中：无背景色，粗湖青内描边（不挤占布局） */
+.tile.on {
+  background: transparent;
+  box-shadow: inset 0 0 0 6rpx var(--cy400);
+}
+.tile.on .t {
+  color: var(--cy600);
+}
+/* 「全部」竖钮：固定右缘不随滑动，窄胶囊 + 竖排文字 */
+.more-btn {
+  flex: none;
+  width: 64rpx;
+  border-radius: 36rpx;
+  border: 3rpx solid rgba(13, 24, 21, 0.12);
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+}
+.more-btn .t {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--ink-3);
+  writing-mode: vertical-rl;
+  letter-spacing: 6rpx;
+}
+
+/* 时长 × 消耗：双大数字并排，同权重主数字 */
+.duo {
+  margin-top: 40rpx;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+.duo .cell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+}
+.duo .cap {
+  font-size: 23rpx;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.duo .big {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6rpx;
+}
+.duo .big .n {
+  width: 180rpx;
+  height: 88rpx;
+  text-align: center;
+  font-size: 78rpx;
+  font-weight: 800;
+  letter-spacing: -3rpx;
+  line-height: 1;
+  color: var(--ink);
+}
+.duo .kcal .big .n {
+  color: var(--am700);
+}
+.duo .big .u {
+  flex: none;
+  font-size: 25rpx;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.duo .kcal-ph {
+  color: rgba(135, 71, 28, 0.35);
+}
+.duo .steps {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+.duo .step-btn {
+  width: 66rpx;
+  height: 66rpx;
+  border-radius: 50%;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.duo .div {
+  flex: none;
+  width: 2rpx;
+  background: rgba(23, 34, 30, 0.08);
+  margin: 10rpx 0;
+}
+.duo .hint {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: rgba(135, 71, 28, 0.6);
+}
+.duo .hint.manual {
+  color: var(--am700);
+  font-weight: 800;
+}
+
+/* 主按钮：深湖青实底，规格同体重卡保存按钮 */
+.cta {
+  margin-top: 36rpx;
+  height: 88rpx;
+  border-radius: 30rpx;
+  background: var(--cy600);
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 20rpx 40rpx rgba(11, 115, 135, 0.18);
+}
+.cta-hover {
+  opacity: 0.9;
+}
+
+/* —— ③ 今天的运动 —— */
+.ex-list {
+  margin-top: 4rpx;
+}
+.ex-row {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  padding: 22rpx 0;
+}
+.ex-row + .ex-row {
+  border-top: 1rpx solid rgba(13, 24, 21, 0.08);
+}
+.ex-ico {
+  flex: none;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 24rpx;
+  background: var(--cy50);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ex-copy {
+  flex: 1;
+  min-width: 0;
+}
+.ex-copy .ex-name {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+.ex-copy .ex-dur {
+  display: block;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+  margin-top: 4rpx;
+}
+.ex-kcal {
+  flex: none;
+  font-size: 28rpx;
+  font-weight: 800;
+  color: var(--am700);
+}
+.ex-del {
+  flex: none;
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* —— ④ 弹层：选择运动类别 / 管理我的运动 —— */
+/* 骨架复用页面通用 .sheet-mask/.sheet（与饮食弹层同款），这里只加运动相关的皮 */
+.sheet-ex {
+  max-height: 88vh;
+}
+/* 弹层内搜索条 */
+.ex-search {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  background: var(--s3);
+  border-radius: 24rpx;
+  padding: 18rpx 24rpx;
+}
+.ex-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 52rpx;
+  font-size: 26rpx;
+  color: var(--ink);
+}
+.ex-search-ph {
+  color: var(--ink-3);
+}
+.ex-empty {
+  padding: 48rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.fav-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 28rpx 4rpx 16rpx;
+}
+.fg-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.fg-hint {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.fav-manage {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--cy600);
+  background: var(--cy50);
+  border-radius: 999rpx;
+  padding: 8rpx 20rpx;
+}
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16rpx;
+}
+.picker-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  padding: 26rpx 0 20rpx;
+  border-radius: 24rpx;
+  background: #f7f9fa;
+  border: 3rpx solid transparent;
+}
+.picker-hover {
+  opacity: 0.85;
+}
+.picker-tile .nm {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+}
+.picker-tile.on {
+  background: var(--cy50);
+  border-color: var(--cy400);
+}
+.picker-tile.on .nm {
+  color: var(--cy600);
+  font-weight: 700;
+}
+/* 拖拽中的瓦片：放大 + 投影浮起 */
+.fav-tile.dragging {
+  transform: scale(1.06);
+  box-shadow: 0 12rpx 28rpx rgba(29, 44, 38, 0.16);
+  z-index: 2;
+}
+/* 管理：− 移除（红）/ ＋ 添加（绿），右上角圆徽标 */
+.fav-badge {
+  position: absolute;
+  top: -12rpx;
+  right: -12rpx;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 800;
+  line-height: 42rpx;
+  text-align: center;
+}
+.fav-badge.minus {
+  background: #d04538;
+}
+.fav-badge.plus {
+  background: #0f8a60;
+}
+/* 管理态卡头：取消 / 确认 */
+.sh-cancel {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.sh-confirm {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: var(--cy600);
+}
+
 </style>

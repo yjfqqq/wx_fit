@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="我的热量测算" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F4F7F5" background-color-top="#F4F7F5" background-color-bottom="#F4F7F5" page-style="background-color:#F4F7F5"><navigation-bar title="我的热量测算" front-color="#000000" background-color="#F4F7F5" /></page-meta>
   <view class="page">
     <!-- ============ 每日预算（结论） ============ -->
     <view class="card hero-card">
@@ -13,7 +13,7 @@
         <text class="big-unit">kcal / 天</text>
       </view>
       <view class="empty" v-else>
-        <view class="empty-ico"><AppIcon name="flame" size="64" variant="amber" /></view>
+        <view class="empty-ico"><AppIcon name="flame" size="64" variant="amber-deep" /></view>
         <text class="empty-text">还无法测算</text>
         <text class="empty-sub">补全性别、年龄、身高和活动量后自动生成</text>
         <button class="link-btn" @click="goInfo">去完善资料</button>
@@ -27,44 +27,44 @@
         <text class="head-hint">Mifflin-St Jeor 公式</text>
       </view>
 
-      <view class="step">
-        <view class="step-l">
-          <text class="step-t">基础代谢 BMR</text>
-          <text class="step-s">{{ bmrNote }}</text>
+      <view class="calc-row">
+        <view class="calc-l">
+          <text class="calc-t">基础代谢 BMR</text>
+          <text class="calc-s">{{ bmrNote }}</text>
         </view>
-        <text class="step-v num">{{ num(plan.bmr) }}</text>
+        <text class="calc-v num">{{ num(plan.bmr) }}</text>
       </view>
 
-      <view class="step">
-        <view class="step-l">
-          <text class="step-t">活动系数</text>
-          <text class="step-s">{{ actNote }}</text>
+      <view class="calc-row">
+        <view class="calc-l">
+          <text class="calc-t">活动系数</text>
+          <text class="calc-s">{{ actNote }}</text>
         </view>
-        <text class="step-v num">× {{ factorText }}</text>
+        <text class="calc-v num">× {{ factorText }}</text>
       </view>
 
-      <view class="step sum">
-        <view class="step-l">
-          <text class="step-t">日常消耗 TDEE</text>
-          <text class="step-s">BMR × 活动系数</text>
+      <view class="calc-row sum">
+        <view class="calc-l">
+          <text class="calc-t">日常消耗 TDEE</text>
+          <text class="calc-s">BMR × 活动系数</text>
         </view>
-        <text class="step-v num">{{ num(plan.tdee) }}</text>
+        <text class="calc-v num">{{ num(plan.tdee) }}</text>
       </view>
 
-      <view class="step">
-        <view class="step-l">
-          <text class="step-t">每日缺口</text>
-          <text class="step-s">{{ deficitNote }}</text>
+      <view class="calc-row">
+        <view class="calc-l">
+          <text class="calc-t">每日缺口</text>
+          <text class="calc-s">{{ deficitNote }}</text>
         </view>
-        <text class="step-v num minus">{{ deficitText }}</text>
+        <text class="calc-v num minus">{{ deficitText }}</text>
       </view>
 
-      <view class="step total">
-        <view class="step-l">
-          <text class="step-t">建议摄入</text>
-          <text class="step-s">不低于基础代谢与安全下限</text>
+      <view class="calc-row total">
+        <view class="calc-l">
+          <text class="calc-t">建议摄入</text>
+          <text class="calc-s">不低于基础代谢与安全下限</text>
         </view>
-        <text class="step-v num">{{ num(plan.daily_budget) }}</text>
+        <text class="calc-v num">{{ num(plan.daily_budget) }}</text>
       </view>
     </view>
 
@@ -215,34 +215,59 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
+/* ============================================================
+   热量测算 · V20 语义令牌局部化（与首页/记录页同源）
+   骨架：卡 56rpx 圆角 / 31rpx 内边距 / 2rpx 淡描边 / 轻投影
+   主按钮：g700 实底 88rpx · 24rpx 圆角（去 v4 靛蓝渐变）
+   ============================================================ */
 .page {
+  --surface: #ffffff;
+  --surface-2: #eff3f1;
+  --line: rgba(23, 34, 30, 0.055);
+  --ink: #0d1815;
+  --ink-2: #4a5a54;
+  --ink-3: #64726c;
+  --g-tint: #f0f8f4;
+  --g300: #83cbae;
+  --g600: #0f8a60;
+  --g700: #0c6e4d;
+  --am-tint: #fef6ec;
+  --am500: #ce7226;
+  --am700: #87471c;
+  --red: #c0482b;
+  --red-tint: #fdedea;
+  --az-tint: #e8f0fd;
+  --az600: #2360c4;
+  --az400: #5795ee;
+
   min-height: 100vh;
   box-sizing: border-box;
-  background: var(--bg);
-  padding: var(--gap-card) 0 64rpx;
+  background: #f4f7f5;
+  padding: 20rpx 0 64rpx;
 }
 .card {
-  background: var(--card);
-  border: 1rpx solid var(--line);
-  border-radius: var(--r-lg);
-  padding: var(--pad-card);
-  margin: 0 var(--pad-x) var(--gap-card);
-  box-shadow: var(--shadow-card);
+  background: var(--surface);
+  border: 2rpx solid var(--line);
+  border-radius: 56rpx;
+  padding: 31rpx;
+  margin: 0 24rpx 20rpx;
+  box-shadow: 0 32rpx 84rpx rgba(29, 44, 38, 0.06);
 }
 .card-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   margin-bottom: 24rpx;
 }
 .card-title {
-  font-size: 32rpx;
-  font-weight: 600;
+  font-size: 31rpx;
+  font-weight: 800;
   color: var(--ink);
-  letter-spacing: -0.4rpx;
+  letter-spacing: -0.6rpx;
 }
 .head-hint {
   font-size: 21rpx;
+  font-weight: 600;
   color: var(--ink-3);
   flex-shrink: 0;
 }
@@ -256,21 +281,21 @@ onMounted(async () => {
 }
 .big {
   font-size: 88rpx;
-  font-weight: 700;
-  color: var(--brand);
+  font-weight: 800;
+  color: var(--g700);
   letter-spacing: -3rpx;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 .big-unit {
   font-size: 26rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-3);
 }
 .empty {
   text-align: center;
   padding: 24rpx 0 8rpx;
   .empty-ico { display: flex; justify-content: center; margin-bottom: 16rpx; }
-  .empty-text { display: block; font-size: 28rpx; font-weight: 600; color: var(--ink-2); }
+  .empty-text { display: block; font-size: 28rpx; font-weight: 700; color: var(--ink-2); }
   .empty-sub { display: block; font-size: 22rpx; color: var(--ink-3); margin-top: 8rpx; }
 }
 .link-btn {
@@ -278,46 +303,48 @@ onMounted(async () => {
   padding: 0 48rpx;
   height: 80rpx;
   line-height: 80rpx;
-  border-radius: var(--r-pill);
-  background: var(--grad-brand);
-  color: var(--on-brand);
+  border-radius: 24rpx;
+  background: var(--g700);
+  color: #ffffff;
   font-size: 28rpx;
-  font-weight: 700;
-  box-shadow: var(--shadow-btn);
+  font-weight: 800;
+  box-shadow: 0 10rpx 24rpx rgba(12, 110, 77, 0.22);
   &::after { display: none; }
 }
 
-/* 测算过程 */
-.step {
+/* 测算过程
+   注意：类名用 calc-row，不能用 .step——components.css 全局 .step 是
+   72×72rpx 的步进器按钮（固定宽高），scoped 盖不掉宽高会把行锁死挤压 */
+.calc-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20rpx;
   padding: 20rpx 0;
-  border-bottom: 1rpx solid var(--line);
+  border-bottom: 2rpx solid var(--line);
   &:last-child { border-bottom: none; }
-  .step-l { min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
-  .step-t { font-size: 26rpx; font-weight: 600; color: var(--ink); }
-  .step-s { font-size: 20rpx; color: var(--ink-3); }
-  .step-v { font-size: 30rpx; font-weight: 700; color: var(--ink); flex-shrink: 0; }
-  &.sum .step-v { color: var(--ink-2); }
-  .step-v.minus { color: var(--amber); }
+  .calc-l { min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+  .calc-t { font-size: 26rpx; font-weight: 700; color: var(--ink); }
+  .calc-s { font-size: 20rpx; font-weight: 600; color: var(--ink-3); }
+  .calc-v { font-size: 30rpx; font-weight: 800; color: var(--ink); flex-shrink: 0; }
+  &.sum .calc-v { color: var(--ink-2); }
+  .calc-v.minus { color: var(--am700); }
   &.total {
-    .step-v { color: var(--brand); font-size: 34rpx; }
+    .calc-v { color: var(--g700); font-size: 34rpx; }
   }
 }
 
 /* BMI */
 .pill {
   font-size: 21rpx;
-  font-weight: 700;
-  padding: 6rpx 16rpx;
-  border-radius: var(--r-pill);
+  font-weight: 800;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
   flex-shrink: 0;
-  &.g { color: var(--brand); background: var(--brand-tint); }
-  &.a { color: var(--amber); background: var(--amber-tint); }
+  &.g { color: var(--g600); background: var(--g-tint); }
+  &.a { color: var(--am700); background: var(--am-tint); }
   &.r { color: var(--red); background: var(--red-tint); }
-  &.b { color: var(--blue); background: var(--blue-tint); }
+  &.b { color: var(--az600); background: var(--az-tint); }
 }
 .bmi-row {
   display: flex;
@@ -326,7 +353,7 @@ onMounted(async () => {
 }
 .bmi-num {
   font-size: 56rpx;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink);
   letter-spacing: -2rpx;
   line-height: 1.1;
@@ -335,16 +362,22 @@ onMounted(async () => {
   flex: 1;
   min-width: 0;
 }
+/* 四段等分渐变：每段首尾都写停靠值，兼容不支持双位置颜色的旧 webview */
 .scale-bar {
   height: 12rpx;
-  border-radius: var(--r-pill);
-  background: linear-gradient(90deg, var(--blue-fill) 0 25%, var(--brand) 25% 50%, var(--amber-fill) 50% 75%, var(--red-fill) 75% 100%);
+  border-radius: 999rpx;
+  background: linear-gradient(90deg,
+    var(--az400) 0%, var(--az400) 25%,
+    var(--g600) 25%, var(--g600) 50%,
+    var(--am500) 50%, var(--am500) 75%,
+    var(--red) 75%, var(--red) 100%);
 }
 .scale-marks {
   display: flex;
   justify-content: space-between;
   margin-top: 12rpx;
-  font-size: 19rpx;
+  font-size: 20rpx;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
@@ -354,29 +387,30 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 16rpx 0;
-  border-bottom: 1rpx solid var(--line);
-  .k { font-size: 26rpx; color: var(--ink-2); }
-  .v { font-size: 28rpx; font-weight: 600; color: var(--ink); }
+  border-bottom: 2rpx solid var(--line);
+  .k { font-size: 26rpx; font-weight: 600; color: var(--ink-2); }
+  .v { font-size: 28rpx; font-weight: 700; color: var(--ink); }
 }
 .progress {
   margin-top: 24rpx;
 }
 .bar {
   height: 16rpx;
-  background: var(--surface-2);
-  border-radius: var(--r-pill);
+  background: rgba(13, 24, 21, 0.07);
+  border-radius: 999rpx;
   overflow: hidden;
 }
 .fill {
   height: 100%;
-  background: var(--grad-brand);
-  border-radius: var(--r-pill);
+  background: var(--g600);
+  border-radius: 999rpx;
 }
 .bar-ends {
   display: flex;
   justify-content: space-between;
   margin-top: 12rpx;
   font-size: 22rpx;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
@@ -384,29 +418,29 @@ onMounted(async () => {
 .actions {
   display: flex;
   gap: 16rpx;
-  margin: 0 var(--pad-x);
+  margin: 4rpx 24rpx 0;
 }
 .act-btn {
   flex: 1;
   margin: 0;
   height: 88rpx;
   line-height: 88rpx;
-  border-radius: var(--r-pill);
-  background: var(--grad-brand);
-  color: var(--on-brand);
+  border-radius: 24rpx;
+  background: var(--g700);
+  color: #ffffff;
   font-size: 29rpx;
-  font-weight: 700;
-  box-shadow: var(--shadow-btn);
+  font-weight: 800;
+  box-shadow: 0 12rpx 26rpx rgba(12, 110, 77, 0.22);
   &::after { display: none; }
   &.ghost {
     background: var(--surface-2);
     color: var(--ink-2);
     box-shadow: none;
-    border: 1rpx solid var(--line);
+    border: 2rpx solid var(--line);
   }
 }
 .disclaimer {
-  margin: 24rpx var(--pad-x) 0;
+  margin: 24rpx 24rpx 0;
   font-size: 20rpx;
   color: var(--ink-3);
   text-align: center;

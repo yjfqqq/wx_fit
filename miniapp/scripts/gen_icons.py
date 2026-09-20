@@ -35,10 +35,13 @@ TABBAR_ICONS = {
 # 页面图标：输出文件名 -> (Tabler 图标名, 实际需要的颜色变体)。
 # 只声明代码中使用到的图标和变体，避免下载完整图标库。
 PAGE_ICONS = {
+    "activity": ("activity", ("default", "cyan")),
     "alert-circle": ("alert-circle", ("amber", "default")),
     "alert-triangle": ("alert-triangle", ("amber", "white")),
     "arrow-right": ("arrow-right", ("default",)),
+    "barbell": ("barbell", ("cyan",)),
     "bell": ("bell", ("brand",)),
+    "bike": ("bike", ("default", "cyan")),
     "bolt": ("bolt", ("default", "white")),
     "bread": ("bread", ("cyan", "carb")),
     "bulb": ("bulb", ("amber",)),
@@ -55,11 +58,12 @@ PAGE_ICONS = {
     "database-export": ("database-export", ("blue",)),
     "drop": ("droplet", ("azure", "water")),
     "edit": ("edit", ("default", "brand")),
-    "flame": ("flame", ("amber", "white", "brand", "green", "energy")),
+    "flame": ("flame", ("amber", "white", "brand", "green", "energy", "amber-deep")),
     "gender-female": ("gender-female", ("default", "brand")),
     "gender-male": ("gender-male", ("default", "brand")),
     "heartbeat": ("heartbeat", ("brand", "default")),
     "help-circle": ("help-circle", ("default",)),
+    "list-details": ("list-details", ("cyan",)),
     # 餐次图标：与 record 页 mt1~mt4 的配色一一对应（早=琥珀 / 午=品牌绿 / 晚=蓝 / 加餐=中性）
     "meal-sunrise": ("sunrise", ("amber",)),
     "meal-sun": ("sun", ("brand",)),
@@ -70,13 +74,14 @@ PAGE_ICONS = {
     "photo": ("photo", ("default", "brand")),
     "plus": ("plus", ("default", "white", "brand", "green")),
     "refresh": ("refresh", ("brand",)),
-    "run": ("run", ("blue", "white", "brand", "cyan", "sport")),
+    "run": ("run", ("default", "blue", "white", "brand", "cyan", "sport")),
     "scale": ("scale", ("default", "brand", "green")),
-    "search": ("search", ("default",)),
+    "search": ("search", ("default", "cyan")),
     "settings": ("settings", ("azure", "water", "sport")),
     "shoe": ("shoe", ("default", "brand", "blue", "cyan", "sport")),
     "sparkles": ("sparkles", ("white", "brand")),
     "star": ("star", ("default", "amber")),
+    "swimming": ("swimming", ("default", "cyan")),
     "target": ("target", ("brand", "blue", "white", "green", "sport")),
     "trend-down": ("trending-down", ("green", "default")),
     "trend-up": ("trending-up", ("amber", "amber-deep")),
@@ -84,6 +89,7 @@ PAGE_ICONS = {
     "trash": ("trash", ("default", "danger")),
     "trophy": ("trophy", ("brand", "white")),
     "user-edit": ("user-edit", ("default",)),
+    "walk": ("walk", ("default", "cyan")),
 }
 
 COLORS = {
