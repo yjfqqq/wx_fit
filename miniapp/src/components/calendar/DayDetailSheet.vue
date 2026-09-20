@@ -41,7 +41,7 @@
           <!-- 体重 -->
           <view class="block">
             <view class="b-head">
-              <AppIcon name="scale" size="30" variant="brand" />
+              <AppIcon name="scale" size="30" color="var(--icon-weight)" />
               <text class="b-title">体重</text>
             </view>
             <view class="b-row">
@@ -56,7 +56,7 @@
           <!-- 饮食 -->
           <view class="block">
             <view class="b-head">
-              <AppIcon name="tools-kitchen-2" size="30" variant="amber" />
+              <AppIcon name="tools-kitchen-2" size="30" color="var(--icon-food)" />
               <text class="b-title">饮食</text>
             </view>
             <view class="b-row">
@@ -77,7 +77,7 @@
           <!-- 步数 -->
           <view class="block" v-if="detail.steps.available">
             <view class="b-head">
-              <AppIcon name="shoe" size="30" variant="brand" />
+              <AppIcon name="shoe" size="30" color="var(--icon-exercise)" />
               <text class="b-title">步数</text>
             </view>
             <view class="b-row">
@@ -91,7 +91,7 @@
           <!-- 运动（不参与评分，只展示） -->
           <view class="block">
             <view class="b-head">
-              <AppIcon name="run" size="30" variant="brand" />
+              <AppIcon name="run" size="30" color="var(--icon-exercise)" />
               <text class="b-title">运动</text>
             </view>
             <template v-if="detail.exercise.hasExercise">
@@ -322,7 +322,7 @@ const makeupList = computed(() => {
 .mask {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--color-text-alpha-0-45);
   opacity: 0;
   transition: opacity var(--d-base) var(--e-out);
   &.show {
@@ -578,7 +578,7 @@ const makeupList = computed(() => {
   border: 1rpx solid var(--line);
   &.primary {
     background: var(--grad-brand);
-    color: #fff;
+    color: var(--on-brand);
     border: none;
     box-shadow: var(--shadow-btn);
   }

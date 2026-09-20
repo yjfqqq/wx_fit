@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="个人资料" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="个人资料" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 基础资料 ============ -->
     <view class="card">

@@ -1,4 +1,5 @@
 import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
+import T, { alpha } from "@/styles/tokens";
 
 /**
  * 周报分享图绘制（Canvas 2D，微信小程序）
@@ -21,26 +22,33 @@ export const CARD_W = 375;
 const PAD = 16;
 const INNER_W = CARD_W - PAD * 2; // 343
 
-// 与 App.vue「晨蓝 v4」设计令牌保持一致（canvas 不支持 CSS 变量）
+// Color System v3：与 styles/tokens.js 同源（canvas 不支持 CSS 变量）
 const C = {
-  brand: "#3B49B8",
-  brandDeep: "#2C378F",
-  brandTint: "#E9EBFC",
-  ink: "#141A33",
-  ink2: "#3A4363",
-  ink3: "#5A6485",
-  ink4: "#656E8C", // 弱化标签用
-  bg: "#F1F3F9",
-  surface2: "#ECEEF6", // 中性浅灰（运动格）
-  card: "#ffffff",
-  line: "#DFE3EE",
-  red: "#A8322A",
-  redTint: "#FDECEA",
-  amber: "#8A5300",
-  amberTint: "#FFF3DC",
-  blue: "#0B6A99",
-  blueTint: "#E3F1FA",
-  white: "#ffffff",
+  brand: T.brand600,
+  brandDeep: T.brand700,
+  brandTint: T.brandTint,
+  brand400: T.brand400,
+  ink: T.ink,
+  ink2: T.ink2,
+  ink3: T.ink3,
+  ink4: T.ink3, // 弱化标签用
+  bg: T.bg,
+  surface2: T.surface2, // 中性浅灰（运动格）
+  card: T.surface,
+  line: T.line,
+  red: T.danger,
+  redTint: T.dangerTint,
+  amber: T.warn,
+  amberTint: T.warnTint,
+  blue: T.iconExercise,
+  blueTint: T.iconExerciseBg,
+  white: T.onBrand,
+  // 功能图标色（只用于图标与极小状态点）
+  iconWeight: T.iconWeight,
+  iconFood: T.iconFood,
+  iconExercise: T.iconExercise,
+  iconWater: T.iconWater,
+  iconAi: T.iconAi,
 };
 
 const FONT = "sans-serif";
@@ -95,7 +103,7 @@ const TABLER_PATHS = {
 // 兜底描边色：与各数据格 PNG 图标的取色保持一致
 const V_ICON_COLORS = {
   "calendar-week": C.brand,
-  flame: C.amber,
+  flame: C.iconFood,
   run: C.blue,
   bolt: C.ink2,
 };
@@ -465,7 +473,7 @@ function drawAvatar(ctx, img, cx, cy, r) {
     const dh = img.height * scale;
     ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
   } else {
-    ctx.fillStyle = "rgba(255,255,255,0.24)";
+    ctx.fillStyle = alpha(T.surface, 0.24);
     ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
   }
   ctx.restore();
@@ -474,7 +482,7 @@ function drawAvatar(ctx, img, cx, cy, r) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.strokeStyle = alpha(T.surface, 0.7);
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
@@ -509,10 +517,10 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, CARD_W, layout.height);
 
-  // ---------------- 头部渐变（v4 --grad-brand：#4A5BD6 → #2C378F）
+  // ---------------- 头部（Fresh Mint：白底墨色文字）
   const g = ctx.createLinearGradient(0, 0, CARD_W, layout.headerH);
-  g.addColorStop(0, "#4A5BD6");
-  g.addColorStop(1, "#2C378F");
+  g.addColorStop(0, C.card);
+  g.addColorStop(1, C.card);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CARD_W, layout.headerH);
 
@@ -526,27 +534,27 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
 
     ctx.textAlign = "center";
     font(ctx, 24, true);
-    ctx.fillStyle = C.white;
+    ctx.fillStyle = C.ink;
     ctx.fillText("我的减肥周报", cx, 96);
 
     font(ctx, 13);
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillStyle = C.ink3;
     ctx.fillText(layout.rangeText, cx, 134);
     ctx.textAlign = "left";
   } else {
     // 无头像：左对齐紧凑版式
     font(ctx, 28, true);
-    ctx.fillStyle = C.white;
+    ctx.fillStyle = C.ink;
     ctx.fillText("我的减肥周报", 24, 48);
 
     font(ctx, 13);
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillStyle = C.ink3;
     ctx.fillText(layout.rangeText, 24, 86);
   }
 
   // ---------------- 主卡
   ctx.save();
-  ctx.shadowColor = "rgba(15,36,25,0.14)";
+  ctx.shadowColor = alpha(T.ink, 0.14);
   ctx.shadowBlur = 20;
   ctx.shadowOffsetY = 4;
   fillRRect(ctx, PAD, layout.mainY, INNER_W, layout.mainH, 18, C.card);
@@ -571,8 +579,8 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
     const bh = 24;
     const bx = PAD + INNER_W - 20 - bw;
     const by2 = y - 1;
-    fillRRect(ctx, bx, by2, bw, bh, 12, flat ? C.bg : down ? C.brandTint : C.redTint);
-    ctx.fillStyle = flat ? C.ink3 : down ? C.brand : C.red;
+    fillRRect(ctx, bx, by2, bw, bh, 12, flat ? C.bg : down ? C.brandTint : C.surface2);
+    ctx.fillStyle = flat ? C.ink3 : down ? C.brand : C.ink3;
     ctx.textAlign = "center";
     ctx.fillText(txt, bx + bw / 2, by2 + 5);
     ctx.textAlign = "left";
@@ -627,7 +635,7 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
       const chg = c.change;
       if (chg != null && Math.abs(chg) >= 0.05) {
         font(ctx, 10, true);
-        ctx.fillStyle = chg < 0 ? C.brand : C.red;
+        ctx.fillStyle = chg < 0 ? C.brand : C.ink3;
         ctx.fillText(
           `${chg < 0 ? "↓" : "↑"}${Math.abs(chg).toFixed(1)}`,
           bx + lw + 6 + vw + 2 + uw + 6,
@@ -691,7 +699,7 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
   // ---------------- 点评卡
   if (layout.blocks.length) {
     ctx.save();
-    ctx.shadowColor = "rgba(15,36,25,0.08)";
+    ctx.shadowColor = alpha(T.ink, 0.08);
     ctx.shadowBlur = 14;
     ctx.shadowOffsetY = 3;
     fillRRect(ctx, PAD, layout.adviceY, INNER_W, layout.adviceH, 18, C.card);

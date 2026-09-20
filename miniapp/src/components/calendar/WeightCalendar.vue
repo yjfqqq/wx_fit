@@ -48,7 +48,7 @@
           <text class="lg-t">步数</text>
         </view>
         <view class="lg">
-          <AppIcon name="run" size="26" variant="brand" />
+          <AppIcon name="run" size="26" color="var(--icon-exercise)" />
           <text class="lg-t">运动</text>
         </view>
       </view>
@@ -489,7 +489,7 @@ defineExpose({ refresh });
   display: flex;
   align-items: center;
   gap: 10rpx;
-  color: #fff;
+  color: var(--on-brand);
   font-size: 28rpx;
   font-weight: 600;
 }

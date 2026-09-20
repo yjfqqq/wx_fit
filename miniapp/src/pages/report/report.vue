@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="我的周报" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="我的周报" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 头部：周报区间 + 翻周 ============ -->
     <view class="hero">
@@ -600,8 +600,8 @@ onShareAppMessage(() => ({
   background: var(--brand-tint);
 }
 .lvl.warn {
-  color: var(--amber, #8a5a00);
-  background: var(--amber-tint, #fff4dc);
+  color: var(--amber, var(--icon-warn));
+  background: var(--amber-tint, var(--warn-tint));
 }
 .lvl.bad {
   color: var(--red);
@@ -630,7 +630,7 @@ onShareAppMessage(() => ({
   color: var(--brand);
 }
 .body-chg.r {
-  color: var(--red);
+  color: var(--up);
 }
 
 /* ---------- 数据网格 ---------- */
@@ -699,8 +699,8 @@ onShareAppMessage(() => ({
   height: 36rpx;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--brand-tint);
-  color: var(--brand);
+  background: var(--surface-2);
+  color: var(--ink-2);
   font-size: 22rpx;
   font-weight: 700;
   display: flex;

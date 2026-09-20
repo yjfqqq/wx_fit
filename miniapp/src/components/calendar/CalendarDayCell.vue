@@ -12,7 +12,7 @@
   >
     <!-- 运动标记：不参与评分，只做状态展示，尺寸刻意压小 -->
     <view class="c-run" v-if="day.exercise">
-      <AppIcon name="run" size="18" variant="brand" />
+      <AppIcon name="run" size="18" color="var(--icon-exercise)" />
     </view>
 
     <!-- 等级色只落在日期圆环上，不再铺满整格：解决「深一块浅一块」的碎感 -->

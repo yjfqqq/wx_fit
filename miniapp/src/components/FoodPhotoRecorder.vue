@@ -8,7 +8,7 @@
         <text class="pr-entry-sub">{{ entrySub }}</text>
       </view>
       <view class="pr-badge">
-        <AppIcon name="sparkles" size="26" variant="brand" />
+        <AppIcon name="sparkles" size="26" color="var(--icon-ai)" />
         <text class="pr-badge-txt">AI</text>
       </view>
       <view class="pr-chev" :class="{ open: expanded }"><AppIcon name="chevron-down" size="32" /></view>
@@ -362,10 +362,10 @@ async function save() {
   gap: 6rpx;
   padding: 6rpx 14rpx;
   border-radius: var(--r-pill);
-  background: var(--brand-tint);
+  background: var(--color-ai-soft);
   flex-shrink: 0;
 }
-.pr-badge-txt { font-size: 21rpx; font-weight: 700; color: var(--brand); }
+.pr-badge-txt { font-size: 21rpx; font-weight: 700; color: var(--color-ai); }
 .pr-chev { flex-shrink: 0; transition: transform var(--d-base) var(--e-out); }
 .pr-chev.open { transform: rotate(180deg); }
 
@@ -382,7 +382,7 @@ async function save() {
   padding: 32rpx;
   border: 2rpx dashed var(--line-strong);
   border-radius: var(--r-md);
-  background: var(--brand-tint);
+  background: var(--surface-2);
   transition: transform var(--d-fast) var(--e-out), opacity var(--d-fast) var(--e-out);
 }
 .pr-shoot-hover { transform: scale(0.985); }
@@ -415,7 +415,7 @@ async function save() {
   left: 0;
   right: 0;
   height: 140rpx;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+  background: linear-gradient(180deg, var(--color-surface-alpha-0), var(--color-surface-alpha-0-45), var(--color-surface-alpha-0));
   animation: pr-scan 1.6s linear infinite;
 }
 @keyframes pr-scan {
@@ -429,9 +429,9 @@ async function save() {
   transform: translateX(-50%);
   padding: 8rpx 20rpx;
   border-radius: var(--r-pill);
-  background: rgba(15, 36, 25, 0.72);
+  background: var(--color-text-alpha-0-72);
   font-size: 22rpx;
-  color: #fff;
+  color: var(--on-brand);
   white-space: nowrap;
 }
 .pr-shot-acts { display: flex; gap: var(--gap-item); margin-top: var(--gap-label); }

@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F4F7F5" background-color-top="#F4F7F5" background-color-bottom="#F4F7F5" page-style="background-color:#F4F7F5"><navigation-bar title="我的热量测算" front-color="#000000" background-color="#F4F7F5" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="我的热量测算" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 每日预算（结论） ============ -->
     <view class="card hero-card">
@@ -13,7 +13,7 @@
         <text class="big-unit">kcal / 天</text>
       </view>
       <view class="empty" v-else>
-        <view class="empty-ico"><AppIcon name="flame" size="64" variant="amber-deep" /></view>
+        <view class="empty-ico"><AppIcon name="flame" size="64" color="var(--icon-food)" /></view>
         <text class="empty-text">还无法测算</text>
         <text class="empty-sub">补全性别、年龄、身高和活动量后自动生成</text>
         <button class="link-btn" @click="goInfo">去完善资料</button>
@@ -72,10 +72,10 @@
     <view class="card" v-if="plan && plan.bmi != null">
       <view class="card-head">
         <text class="card-title">身体质量指数 BMI</text>
-        <text class="pill" :class="bmiClass">{{ plan.bmi_level }}</text>
+        <text class="pill" :class="bmiClass" :style="{ color: bmiColor(plan.bmi), backgroundColor: 'var(--surface-2)' }">{{ plan.bmi_level }}</text>
       </view>
       <view class="bmi-row">
-        <text class="bmi-num num">{{ plan.bmi }}</text>
+        <text class="bmi-num num" :style="{ color: bmiColor(plan.bmi) }">{{ plan.bmi }}</text>
         <view class="bmi-scale">
           <view class="scale-bar" />
           <view class="scale-marks">
@@ -122,6 +122,7 @@
 </template>
 
 <script setup>
+import { bmiColor } from "@/styles/tokens";
 import { ref, computed, onMounted } from "vue";
 import { authApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
@@ -221,28 +222,24 @@ onMounted(async () => {
    主按钮：g700 实底 88rpx · 24rpx 圆角（去 v4 靛蓝渐变）
    ============================================================ */
 .page {
-  --surface: #ffffff;
-  --surface-2: #eff3f1;
-  --line: rgba(23, 34, 30, 0.055);
-  --ink: #0d1815;
-  --ink-2: #4a5a54;
-  --ink-3: #64726c;
-  --g-tint: #f0f8f4;
-  --g300: #83cbae;
-  --g600: #0f8a60;
-  --g700: #0c6e4d;
-  --am-tint: #fef6ec;
-  --am500: #ce7226;
-  --am700: #87471c;
-  --red: #c0482b;
-  --red-tint: #fdedea;
-  --az-tint: #e8f0fd;
-  --az600: #2360c4;
-  --az400: #5795ee;
+  /* v3：全部改为指向全局令牌的别名；--surface / --surface-2 / --line / --ink*
+     直接继承全局，不在本地重复定义（避免自引用） */
+  --g-tint: var(--brand-tint);
+  --g300: var(--brand-400);
+  --g600: var(--brand-600);
+  --g700: var(--brand-700);
+  --am-tint: var(--warn-tint);
+  --am500: var(--icon-warn);
+  --am700: var(--icon-warn);
+  --red: var(--danger);
+  --red-tint: var(--danger-tint);
+  --az-tint: var(--brand-tint);
+  --az600: var(--brand-400);
+  --az400: var(--brand-400);
 
   min-height: 100vh;
   box-sizing: border-box;
-  background: #f4f7f5;
+  background: var(--bg);
   padding: 20rpx 0 64rpx;
 }
 .card {
@@ -251,7 +248,7 @@ onMounted(async () => {
   border-radius: 56rpx;
   padding: 31rpx;
   margin: 0 24rpx 20rpx;
-  box-shadow: 0 32rpx 84rpx rgba(29, 44, 38, 0.06);
+  box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
 }
 .card-head {
   display: flex;
@@ -282,7 +279,7 @@ onMounted(async () => {
 .big {
   font-size: 88rpx;
   font-weight: 800;
-  color: var(--g700);
+  color: var(--ink);
   letter-spacing: -3rpx;
   line-height: 1.05;
 }
@@ -304,11 +301,11 @@ onMounted(async () => {
   height: 80rpx;
   line-height: 80rpx;
   border-radius: 24rpx;
-  background: var(--g700);
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--on-brand);
   font-size: 28rpx;
   font-weight: 800;
-  box-shadow: 0 10rpx 24rpx rgba(12, 110, 77, 0.22);
+  box-shadow: 0 10rpx 24rpx var(--color-primary-alpha-0-22);
   &::after { display: none; }
 }
 
@@ -328,9 +325,9 @@ onMounted(async () => {
   .calc-s { font-size: 20rpx; font-weight: 600; color: var(--ink-3); }
   .calc-v { font-size: 30rpx; font-weight: 800; color: var(--ink); flex-shrink: 0; }
   &.sum .calc-v { color: var(--ink-2); }
-  .calc-v.minus { color: var(--am700); }
+  .calc-v.minus { color: var(--ink); }
   &.total {
-    .calc-v { color: var(--g700); font-size: 34rpx; }
+    .calc-v { color: var(--ink); font-size: 34rpx; }
   }
 }
 
@@ -367,10 +364,10 @@ onMounted(async () => {
   height: 12rpx;
   border-radius: 999rpx;
   background: linear-gradient(90deg,
-    var(--az400) 0%, var(--az400) 25%,
-    var(--g600) 25%, var(--g600) 50%,
-    var(--am500) 50%, var(--am500) 75%,
-    var(--red) 75%, var(--red) 100%);
+    var(--color-bmi-low) 0%, var(--color-bmi-low) 25%,
+    var(--color-bmi-normal) 25%, var(--color-bmi-normal) 50%,
+    var(--color-bmi-high) 50%, var(--color-bmi-high) 75%,
+    var(--color-bmi-obese) 75%, var(--color-bmi-obese) 100%);
 }
 .scale-marks {
   display: flex;
@@ -396,7 +393,7 @@ onMounted(async () => {
 }
 .bar {
   height: 16rpx;
-  background: rgba(13, 24, 21, 0.07);
+  background: var(--color-text-alpha-0-07);
   border-radius: 999rpx;
   overflow: hidden;
 }
@@ -426,11 +423,11 @@ onMounted(async () => {
   height: 88rpx;
   line-height: 88rpx;
   border-radius: 24rpx;
-  background: var(--g700);
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--on-brand);
   font-size: 29rpx;
   font-weight: 800;
-  box-shadow: 0 12rpx 26rpx rgba(12, 110, 77, 0.22);
+  box-shadow: 0 12rpx 26rpx var(--color-primary-alpha-0-22);
   &::after { display: none; }
   &.ghost {
     background: var(--surface-2);

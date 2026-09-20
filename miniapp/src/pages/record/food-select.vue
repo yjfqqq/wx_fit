@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="选择食物" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="选择食物" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 三个 Tab：常吃 / 日常 / 自定义 ============ -->
     <view class="ftabs" role="tablist" aria-label="食物来源">
@@ -78,7 +78,7 @@
         <!-- 图片：有就用真实图，没有用项目统一的食物占位图 -->
         <image v-if="f.image" :src="f.image" class="row-img" mode="aspectFill" />
         <view v-else class="row-img ph" :class="{ 'ph-custom': f.is_custom }">
-          <AppIcon name="tools-kitchen-2" size="44" :variant="f.is_custom ? 'amber' : 'brand'" />
+          <AppIcon name="tools-kitchen-2" size="44" color="var(--icon-food)" />
         </view>
 
         <view class="row-main">
@@ -571,7 +571,7 @@ async function addSelected() {
 .page {
   min-height: 100vh;
   padding: 24rpx var(--pad-x) calc(200rpx + env(safe-area-inset-bottom));
-  background: #f4f6f7;
+  background: var(--bg);
   box-sizing: border-box;
 }
 
@@ -585,7 +585,7 @@ async function addSelected() {
   display: flex;
   gap: 6rpx;
   padding: 6rpx;
-  background: #f1f3f5;
+  background: var(--surface-2);
   border-radius: var(--r-md);
 }
 .ftab {
@@ -595,14 +595,14 @@ async function addSelected() {
   padding: 16rpx 0;
   font-size: 27rpx;
   font-weight: 600;
-  color: #929ba8;
+  color: var(--ink-3);
   border-radius: 16rpx;
   transition: all var(--d-fast) var(--e-out);
   &.on {
-    background: #ffffff;
-    color: #176f56;
+    background: var(--surface);
+    color: var(--brand-600);
     font-weight: 700;
-    box-shadow: 0 2rpx 6rpx rgba(20, 26, 51, 0.05);
+    box-shadow: 0 2rpx 6rpx var(--color-text-alpha-0-05);
   }
 }
 
@@ -614,8 +614,8 @@ async function addSelected() {
   height: 80rpx;
   margin-top: 20rpx;
   padding: 0 22rpx;
-  background: #ffffff;
-  border: 1rpx solid #e4e8ea;
+  background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: var(--r-md);
 }
 .search-input {
@@ -623,17 +623,17 @@ async function addSelected() {
   min-width: 0;
   height: 100%;
   font-size: 27rpx;
-  color: #293344;
+  color: var(--ink-2);
 }
 .search-ph {
-  color: #929ba8;
+  color: var(--ink-3);
 }
 .search-clear {
   width: 44rpx;
   height: 44rpx;
   border-radius: 50%;
-  background: #f1f3f5;
-  color: #929ba8;
+  background: var(--surface-2);
+  color: var(--ink-3);
   font-size: 30rpx;
   line-height: 40rpx;
   text-align: center;
@@ -656,15 +656,15 @@ async function addSelected() {
   padding: 10rpx 26rpx;
   font-size: 24rpx;
   font-weight: 600;
-  color: #6b7684;
-  background: #ffffff;
-  border: 1rpx solid #e4e8ea;
+  color: var(--ink-3);
+  background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: var(--r-pill);
   transition: all var(--d-fast) var(--e-out);
   &.on {
-    background: #e5f3ee;
-    border-color: #99cbb9;
-    color: #176f56;
+    background: var(--brand-tint);
+    border-color: var(--brand-400);
+    color: var(--brand-600);
   }
 }
 
@@ -675,15 +675,15 @@ async function addSelected() {
   gap: 18rpx;
   margin-top: 20rpx;
   padding: 24rpx 26rpx;
-  background: #ffffff;
-  border: 1rpx dashed #c8d4d0;
+  background: var(--surface);
+  border: 1rpx dashed var(--surface-3);
   border-radius: var(--r-md);
 }
 .ce-plus {
   width: 56rpx;
   height: 56rpx;
   border-radius: 18rpx;
-  background: #e5f3ee;
+  background: var(--brand-tint);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -697,13 +697,13 @@ async function addSelected() {
   display: block;
   font-size: 28rpx;
   font-weight: 600;
-  color: #293344;
+  color: var(--ink-2);
 }
 .ce-sub {
   display: block;
   margin-top: 4rpx;
   font-size: 22rpx;
-  color: #929ba8;
+  color: var(--ink-3);
 }
 
 /* ============ 食物列表 ============ */
@@ -716,13 +716,13 @@ async function addSelected() {
   gap: 20rpx;
   padding: 20rpx;
   margin-bottom: 16rpx;
-  background: #f7f9fa;
+  background: var(--surface-2);
   border: 1rpx solid transparent;
   border-radius: 24rpx;
   transition: background var(--d-fast) var(--e-out), border-color var(--d-fast) var(--e-out);
   &.sel {
-    background: #f0f8f5;
-    border-color: #99cbb9;
+    background: var(--surface-2);
+    border-color: var(--brand-400);
   }
 }
 .row-img {
@@ -731,16 +731,16 @@ async function addSelected() {
   border-radius: 22rpx;
   flex: none;
   display: block;
-  background: #f0f8f5;
+  background: var(--surface-2);
 }
 .row-img.ph {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #eef5f2;
+  background: var(--surface-2);
 }
 .row-img.ph.ph-custom {
-  background: #fdf5e8;
+  background: var(--warn-tint);
 }
 .row-main {
   flex: 1;
@@ -756,7 +756,7 @@ async function addSelected() {
   min-width: 0;
   font-size: 28rpx;
   font-weight: 600;
-  color: #293344;
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -777,7 +777,7 @@ async function addSelected() {
   display: block;
   margin-top: 6rpx;
   font-size: 22rpx;
-  color: #929ba8;
+  color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -792,7 +792,7 @@ async function addSelected() {
 .row-kcal {
   font-size: 25rpx;
   font-weight: 700;
-  color: #293344;
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 /* + / ✓：本次是否加入当前餐次，与右上角 ★ 收藏互不干扰 */
@@ -800,14 +800,14 @@ async function addSelected() {
   width: 52rpx;
   height: 52rpx;
   border-radius: 50%;
-  background: #e5f3ee;
+  background: var(--brand-tint);
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
   transition: background var(--d-fast) var(--e-out);
   &.on {
-    background: #19805f;
+    background: var(--brand-600);
   }
 }
 
@@ -815,7 +815,7 @@ async function addSelected() {
   padding: 24rpx 0;
   text-align: center;
   font-size: 24rpx;
-  color: #176f56;
+  color: var(--brand-600);
   font-weight: 600;
 }
 
@@ -827,13 +827,13 @@ async function addSelected() {
   display: block;
   font-size: 28rpx;
   font-weight: 600;
-  color: #6b7684;
+  color: var(--ink-3);
 }
 .empty-s {
   display: block;
   margin-top: 10rpx;
   font-size: 23rpx;
-  color: #929ba8;
+  color: var(--ink-3);
 }
 
 /* ============ 底部固定操作栏 ============ */
@@ -848,9 +848,9 @@ async function addSelected() {
   gap: 24rpx;
   padding: 18rpx var(--pad-x);
   padding-bottom: calc(18rpx + env(safe-area-inset-bottom));
-  background: #ffffff;
-  border-top: 1rpx solid #e4e8ea;
-  box-shadow: 0 -8rpx 24rpx rgba(20, 26, 51, 0.06);
+  background: var(--surface);
+  border-top: 1rpx solid var(--line);
+  box-shadow: 0 -8rpx 24rpx var(--color-text-alpha-0-06);
 }
 .bar-sum {
   flex: 1;
@@ -859,20 +859,20 @@ async function addSelected() {
 .bs-l {
   display: block;
   font-size: 22rpx;
-  color: #929ba8;
+  color: var(--ink-3);
 }
 .bs-v {
   display: block;
   margin-top: 4rpx;
   font-size: 30rpx;
   font-weight: 700;
-  color: #293344;
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .bs-meal {
   font-size: 22rpx;
   font-weight: 500;
-  color: #929ba8;
+  color: var(--ink-3);
 }
 .bar-btn {
   flex: none;
@@ -880,8 +880,8 @@ async function addSelected() {
   height: 88rpx;
   padding: 0 32rpx;
   border-radius: var(--r-md);
-  background: #19805f;
-  color: #ffffff;
+  background: var(--brand-600);
+  color: var(--on-brand);
   font-size: 30rpx;
   font-weight: 600;
   display: flex;
@@ -892,7 +892,7 @@ async function addSelected() {
     opacity: 0.88;
   }
   &.off {
-    background: #c9d3d0;
+    background: var(--surface-3);
   }
 }
 </style>

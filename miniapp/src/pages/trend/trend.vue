@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="趋势" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="趋势" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- 趋势 / 日历 二级切换（日历归属「数据」模块，不新增底部 Tab） -->
     <view class="subtabs" role="tablist" aria-label="趋势与日历切换">
@@ -192,7 +192,7 @@
 
       <button class="ai-btn" :disabled="aiLoading" @click="runAiAnalysis">
         <view class="ai-btn-content" v-if="!aiLoading">
-          <AppIcon name="sparkles" size="34" variant="white" />
+          <AppIcon name="sparkles" size="34" color="var(--on-brand)" />
           <text>{{ aiResult ? "重新分析" : "一键分析" }}</text>
         </view>
         <text v-else>分析中…</text>
@@ -222,6 +222,7 @@ import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 import WeightCalendar from "@/components/calendar/WeightCalendar.vue";
 import uCharts from "@qiun/ucharts";
+import T from "@/styles/tokens";
 
 // === 趋势 / 日历 二级切换 ===
 const tab = ref("trend");
@@ -448,7 +449,7 @@ const chartSeries = computed(() => {
       name: "实测" + activeLabel.value,
       pointShape: "circle",
       textSize: 9,
-      textColor: "#0A7A4E",
+      textColor: T.brand600,
       formatter: (v) => Number(v).toFixed(dec),
       data: bodyPoints.value.map((p) => (p.value == null ? null : Number(p.value))),
     },
@@ -537,15 +538,14 @@ function computeRange() {
 function buildOpts() {
   const { min, max, split, decimals } = computeRange();
   // 主题感知：深色模式下把图表字面量配色切到暗色板（canvas 不支持 CSS 变量）
-  // v4「晨蓝」：与 App.vue 令牌同源 —— brand #3B49B8 / avg #1187C0
+  // Color System v3：与 styles/tokens.js 同源 —— 图表不彩虹化，一律 brand 三阶
   const c = {
-    bg: "#FFFFFF",
-    axis: "#5A6485",
-    line: "#DFE3EE",
-    brand: "#3B49B8",
-    ink: "#141A33",
-    // 均线换成蓝色系，跟靛蓝主色区分开（--blue-fill #1187C0）
-    avg: "#1187C0",
+    bg: T.chartBg,
+    axis: T.axis,
+    line: T.grid,
+    brand: T.data1,
+    ink: T.ink,
+    avg: T.data2,
   };
   const display = centerSparseChart(chartCats.value, chartSeries.value);
   return {
@@ -695,13 +695,13 @@ function niceCalMax() {
 }
 
 function buildCalOpts() {
-  // v4「晨蓝」：摄入 = 靛蓝 --brand，消耗 = 天蓝 --blue-fill（与首页图标三色一致）
+  // Fresh Mint：摄入橙、消耗蓝，双色实心柱。
   const c = {
-    bg: "#FFFFFF",
-    axis: "#5A6485",
-    line: "#DFE3EE",
-    intake: "#3B49B8",
-    burn: "#1187C0",
+    bg: T.chartBg,
+    axis: T.axis,
+    line: T.grid,
+    intake: T.iconFood,
+    burn: T.iconExercise,
   };
   const display = centerSparseChart(
     calories.value.map((item, index, list) =>
@@ -765,12 +765,12 @@ function buildCalOpts() {
     extra: {
       column: {
         width: 10,
-        // opacity = 从顶部半透明渐变到底部实色，配合圆角就是官方「圆角+渐变+半透明」样式
-        linearType: "opacity",
+        // 热量收支采用实色，保留原柱宽和圆角。
+        linearType: "none",
         linearOpacity: 0.3,
         barBorderRadius: [5, 5, 0, 0],
         seriesGap: 2,
-        activeBgColor: "#000000",
+        activeBgColor: T.mask,
         activeBgOpacity: 0.06,
       },
       tooltip: {
@@ -779,7 +779,7 @@ function buildCalOpts() {
         borderWidth: 1,
         borderColor: c.intake,
         bgColor: c.bg,
-        fontColor: "#141A33",
+        fontColor: T.ink,
       },
     },
   };
@@ -1076,14 +1076,14 @@ defineExpose({ load });
     width: 14rpx;
     height: 14rpx;
     border-radius: 50%;
-    background: var(--blue);
+    background: var(--data-2);
   }
   &.bar-in {
-    background: var(--brand);
+    background: var(--color-food);
     width: 18rpx;
   }
   &.bar-out {
-    background: var(--blue-fill);
+    background: var(--color-exercise);
     width: 18rpx;
   }
 }
@@ -1168,7 +1168,7 @@ defineExpose({ load });
   .rn-v {
     font-size: 28rpx;
     font-weight: 700;
-    &.up { color: var(--red); }
+    &.up { color: var(--up); }
     &.down { color: var(--brand-deep); }
   }
 }
@@ -1184,7 +1184,7 @@ defineExpose({ load });
     font-weight: 700;
     color: var(--ink);
     &.up {
-      color: var(--red);
+      color: var(--up);
     }
     &.down {
       color: var(--brand-deep);
@@ -1215,7 +1215,7 @@ defineExpose({ load });
   width: 170rpx;
   height: 170rpx;
   border-radius: 50%;
-  background: conic-gradient(var(--brand) 0 100%);
+  background: conic-gradient(var(--color-ai) 0 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1233,7 +1233,7 @@ defineExpose({ load });
 .score {
   font-size: 56rpx;
   font-weight: 700;
-  color: var(--brand-deep);
+  color: var(--ink);
   line-height: 1;
 }
 .score-label {
@@ -1297,18 +1297,19 @@ defineExpose({ load });
   border-radius: var(--r-sm);
   margin-bottom: 12rpx;
 }
+/* v3：风险提醒属于「提醒」语义，不用危险色 */
 .risk {
-  background: var(--red-tint);
-  color: var(--red);
+  background: var(--warn-tint);
+  color: var(--warn);
 }
 .tip {
-  background: var(--brand-tint);
-  color: var(--brand);
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 
 /* AI 一键分析 */
 .c-ai {
-  background: var(--grad-brand);
+  background: var(--color-ai);
 }
 .ai-summary {
   font-size: 26rpx;
@@ -1334,8 +1335,8 @@ defineExpose({ load });
   padding: 6rpx 20rpx;
   border-radius: var(--r-pill);
   &.is-ai {
-    color: var(--brand-deep);
-    background: var(--brand-tint);
+    color: var(--color-ai);
+    background: var(--color-ai-soft);
     font-weight: 600;
   }
 }
@@ -1355,12 +1356,12 @@ defineExpose({ load });
   box-shadow: var(--shadow-btn);
   font-size: 30rpx;
   font-weight: 600;
-  color: #fff;
+  color: var(--on-brand);
   border: none;
   &::after { border: none; }
   &[disabled] {
     opacity: 0.6;
-    color: #fff;
+    color: var(--on-brand);
   }
 }
 .ai-btn-content {

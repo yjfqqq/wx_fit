@@ -1,3 +1,4 @@
+@import "./tokens.wxss";
 /* 底部导航栏：贴底通栏与页面连成一体，顶部两角胶囊式大圆角，磨砂半透明底 */
 .tb {
   position: fixed;
@@ -6,11 +7,11 @@
   bottom: 0;
   z-index: 200;
   border-radius: 44rpx 44rpx 0 0;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--color-surface-alpha-0-72);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  border-top: 1rpx solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 -6rpx 24rpx rgba(22, 33, 29, 0.06);
+  border-top: 1rpx solid var(--color-surface-alpha-0-65);
+  box-shadow: 0 -6rpx 24rpx var(--color-text-alpha-0-06);
   padding-bottom: constant(safe-area-inset-bottom);
   padding-bottom: env(safe-area-inset-bottom);
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease;
@@ -95,11 +96,11 @@
   font-size: 24rpx;
   line-height: 1;
   font-weight: 700;
-  color: #64726c;
+  color: var(--color-text-tertiary);
   transition: color 200ms ease;
 }
 .tb-item.on .tb-txt {
-  color: #0c6e4d;
+  color: var(--color-primary);
 }
 
 /* 按压反馈：整项降不透明度 */
@@ -110,9 +111,9 @@
 /* 不支持背景模糊时退化为接近的不透明底，保证文字对比度与层次 */
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .tb {
-    background: #ffffff;
-    border-top-color: rgba(13, 24, 21, 0.06);
-    box-shadow: 0 -6rpx 24rpx rgba(22, 33, 29, 0.08);
+    background: var(--color-surface);
+    border-top-color: var(--color-text-alpha-0-06);
+    box-shadow: 0 -6rpx 24rpx var(--color-text-alpha-0-08);
   }
 }
 

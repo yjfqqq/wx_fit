@@ -1,8 +1,8 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="记录" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="记录" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 分段切换（运动选择弹层打开时隐藏，与饮食 AI 识别弹层行为一致） ============ -->
-    <view class="tabs" :style="exSheet !== 'none' ? 'visibility: hidden' : ''" role="tablist" aria-label="记录类型">
+    <view class="tabs" :style="[exSheet !== 'none' ? 'visibility: hidden' : '', { '--record-tab-color': current === 1 ? 'var(--color-food)' : current === 2 ? 'var(--color-exercise)' : 'var(--color-primary)', '--record-tab-soft': current === 1 ? 'var(--color-food-soft)' : current === 2 ? 'var(--color-exercise-soft)' : 'var(--color-primary-pale)' }]" role="tablist" aria-label="记录类型">
       <view
         v-for="(t, i) in tabs"
         :key="i"
@@ -24,7 +24,7 @@
       <view class="wc-card">
         <view class="wc-head">
           <view class="wc-title-wrap">
-            <AppIcon name="scale" size="38" variant="green" />
+            <AppIcon name="scale" size="38" color="var(--icon-weight)" />
             <text class="wc-title">记录体重</text>
           </view>
           <!-- 日期胶囊（侧边）：实心三角切日，点日期弹日历 -->
@@ -115,10 +115,10 @@
         </view>
         <view class="mini-block bmi-block" v-if="trendBmi">
           <view class="bmi-head">
-            <text class="mini-label" :class="bmiTone">BMI {{ trendBmi.value }}（{{ trendBmi.level || "--" }}）</text>
+            <text class="mini-label" :class="bmiTone" :style="{ color: bmiColor(trendBmi.value) }">BMI {{ trendBmi.value }}（{{ trendBmi.level || "--" }}）</text>
             <text class="bmi-hint">中国成人标准 18.5 / 24 / 28</text>
           </view>
-          <view class="bmi-bar"><view class="bmi-cursor" :style="{ left: bmiCursorLeft }" /></view>
+          <view class="bmi-bar"><view class="bmi-cursor" :style="{ left: bmiCursorLeft, backgroundColor: bmiColor(trendBmi.value) }" /></view>
           <view class="bmi-marks"><text>偏瘦</text><text>正常</text><text>超重</text><text>肥胖</text></view>
         </view>
       </view>
@@ -158,7 +158,7 @@
       <view class="card diet-hero">
         <view class="hero-top">
           <view class="head-l">
-            <AppIcon name="tools-kitchen-2" size="38" variant="brand" />
+            <AppIcon name="tools-kitchen-2" size="38" color="var(--icon-food)" />
             <text class="card-title">饮食摄入</text>
           </view>
           <!-- 日期胶囊（侧边）：与体重卡同款 -->
@@ -195,7 +195,7 @@
           <view class="macro-item" v-for="m in dietMacros" :key="m.label">
             <view
               class="macro-ring"
-              :style="{ background: `conic-gradient(${m.color} ${m.pct}%, var(--surface-2) 0)` }"
+              :style="{ background: `conic-gradient(${m.color} ${m.pct}%, var(--color-line) 0)` }"
             >
               <view class="macro-hole">
                 <text class="mr-pct num">{{ m.pctText }}%</text>
@@ -211,7 +211,7 @@
       <view class="card meal-card">
         <!-- 卡头：记录饮食 -->
         <view class="meal-card-head">
-          <AppIcon name="flame" size="38" variant="brand" />
+          <AppIcon name="flame" size="38" color="var(--icon-food)" />
           <text class="meal-card-title">记录饮食</text>
         </view>
 
@@ -227,7 +227,7 @@
             @click="switchMeal(m.value)"
           >
             <view class="mt-line">
-              <AppIcon :name="m.icon" size="36" :variant="m.variant" />
+              <AppIcon :name="m.icon" size="36" :variant="m.variant" color="var(--color-food)" />
               <text class="mt-name">{{ m.label }}</text>
             </view>
             <text class="mt-state" :class="{ done: mealHas(m.value) }">
@@ -273,7 +273,7 @@
         <view class="meal-entries">
           <view class="entry" @click="openSheet('photo')">
             <view class="entry-ico e-ai">
-              <AppIcon name="sparkles" size="30" variant="brand" />
+              <AppIcon name="sparkles" size="30" color="var(--icon-ai)" />
             </view>
             <view class="entry-copy">
               <text class="entry-t">AI识别</text>
@@ -373,7 +373,7 @@
         <view class="card-head">
           <view class="head-l">
             <view class="head-tile">
-              <AppIcon name="activity" size="36" variant="cyan" />
+              <AppIcon name="activity" size="36" color="var(--icon-exercise)" />
             </view>
             <text class="card-title">{{ isToday ? "今日消耗" : "当日消耗" }}</text>
           </view>
@@ -545,7 +545,7 @@
             </view>
             <text class="ex-kcal num" v-if="e.calories != null">{{ e.calories }} 千卡</text>
             <view class="ex-del hit" aria-label="删除这条运动" @click="delExercise(e.id)">
-              <AppIcon name="trash" size="30" variant="default" />
+              <AppIcon name="trash" size="30" variant="danger" />
             </view>
           </view>
         </view>
@@ -736,6 +736,7 @@ import {
   weightUnitLabel,
 } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
+import T, { bmiColor, alpha } from "@/styles/tokens";
 import FoodPhotoRecorder from "@/components/FoodPhotoRecorder.vue";
 import DietScoreCard from "@/components/DietScoreCard.vue";
 import { calculateDietScore, getExpectedDayProgress } from "@/utils/dietScore";
@@ -1114,10 +1115,10 @@ function drawRuler() {
     const mid = i % 5 === 0;
     const tw = (major ? 2 : 1) * d;
     const th = (major ? 21 : mid ? 15 : 10) * d;
-    ctx.fillStyle = major ? "rgba(49,93,80,0.38)" : "rgba(49,93,80,0.23)";
+    ctx.fillStyle = major ? alpha(T.brand600, 0.38) : alpha(T.brand600, 0.23);
     ctx.fillRect(x - tw / 2, baseY - th, tw, th);
     if (major) {
-      ctx.fillStyle = "#83908a";
+      ctx.fillStyle = T.ink3;
       ctx.fillText(String(Number((min + i * step).toFixed(1))), x, H - 6 * d);
     }
   }
@@ -1125,9 +1126,9 @@ function drawRuler() {
   const iy = 7 * d;
   const ih = 34 * d;
   const iw = 2 * d;
-  ctx.fillStyle = "rgba(49,93,80,0.08)";
+  ctx.fillStyle = alpha(T.brand600, 0.08);
   ctx.fillRect(cx - iw / 2 - 4 * d, iy - 4 * d, iw + 8 * d, ih + 8 * d);
-  ctx.fillStyle = "#315d50";
+  ctx.fillStyle = T.brand600;
   if (typeof ctx.roundRect === "function") {
     ctx.beginPath();
     ctx.roundRect(cx - iw / 2, iy, iw, ih, iw / 2);
@@ -1195,7 +1196,7 @@ function confirmDelWeight(w) {
     title: "删除这条记录？",
     content: `${w.record_date.slice(5).replace("-", "/")} ${formatWeight(w.weight_kg)} ${weightUnitLabel.value}，删除后不可恢复`,
     confirmText: "删除",
-    confirmColor: "#D04538",
+    confirmColor: T.danger,
     success: (r) => {
       if (r.confirm) delWeight(w.id);
     },
@@ -1317,9 +1318,9 @@ const dietMacros = computed(() => {
     };
   };
   return [
-    mk("碳水", "carbs", "#0f8a60", t?.carbs),
-    mk("蛋白质", "protein", "#a8620a", t?.protein),
-    mk("脂肪", "fat", "#1187c0", t?.fat),
+    mk("碳水", "carbs", T.carb, t?.carbs),
+    mk("蛋白质", "protein", T.protein, t?.protein),
+    mk("脂肪", "fat", T.fat, t?.fat),
   ];
 });
 
@@ -1814,12 +1815,12 @@ const instance = getCurrentInstance();
 const dpr = uni.getSystemInfoSync().pixelRatio || 2;
 let curveToken = 0; // 防止旧画布回调重画（v-if 重建 / 快速切 tab）
 
-// 记录页绿色系配色（canvas 读不到 CSS 变量，写字面量）
-const CURVE_STROKE = "#416B5B";
-const CURVE_END = "#274D42";
-const CURVE_HALO = "rgba(65, 107, 91, 0.16)";
-const CURVE_FILL_TOP = "rgba(65, 107, 91, 0.16)";
-const CURVE_FILL_BOTTOM = "rgba(65, 107, 91, 0)";
+// Canvas 从共享 Token 读取 Fresh Mint 体重趋势颜色。
+const CURVE_STROKE = T.brand600;
+const CURVE_END = T.brand700;
+const CURVE_HALO = alpha(T.brand600, 0.16);
+const CURVE_FILL_TOP = alpha(T.brand600, 0.16);
+const CURVE_FILL_BOTTOM = alpha(T.brand600, 0);
 
 function renderWeightCurve() {
   curveToken += 1;
@@ -1874,8 +1875,8 @@ function renderWeightCurve() {
       const ys = vals.map((v) => padTop + ((max - v) / (max - min)) * plotH);
 
       // 轴/刻度配色：中性灰，深浅主题都可读
-      const AXIS = "rgba(127, 127, 127, 0.42)";
-      const LABEL = "#8a948e";
+      const AXIS = T.grid;
+      const LABEL = T.ink3;
 
       // 2. x 轴线（日期所在底线；左侧竖轴去掉，更干净）
       ctx.strokeStyle = AXIS;
@@ -1938,7 +1939,7 @@ function renderWeightCurve() {
         // 数值标签（末点强调色）
         ctx.font = isLast ? "bold 12px sans-serif" : "11px sans-serif";
         ctx.textBaseline = "bottom";
-        ctx.fillStyle = isLast ? CURVE_END : "#5f6f67";
+        ctx.fillStyle = isLast ? CURVE_END : T.ink2;
         ctx.fillText(vals[i].toFixed(1), xs[i], ys[i] - 7);
 
         // 日期刻度
@@ -2012,9 +2013,9 @@ onShow(() => {
   margin: 36rpx var(--pad-x) 0;
   padding: 31rpx;
   border-radius: 56rpx;
-  background: #ffffff;
-  border: 1rpx solid rgba(23, 34, 30, 0.055);
-  box-shadow: 0 32rpx 84rpx rgba(29, 44, 38, 0.06);
+  background: var(--surface);
+  border: 1rpx solid var(--color-text-alpha-0-055);
+  box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
 }
 .wc-head {
   display: flex;
@@ -2032,7 +2033,7 @@ onShow(() => {
   font-size: 30rpx;
   font-weight: 800;
   letter-spacing: -1rpx;
-  color: #17221e;
+  color: var(--ink);
 }
 
 /* 大数字体重（weight-display） */
@@ -2048,7 +2049,7 @@ onShow(() => {
   line-height: 0.9;
   letter-spacing: -5rpx;
   font-weight: 800;
-  color: #17221e;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
   transition: transform var(--d-base) var(--e-out);
   &.dragging {
@@ -2063,15 +2064,15 @@ onShow(() => {
   font-size: 88rpx;
   font-weight: 800;
   letter-spacing: -4rpx;
-  color: #17221e;
-  border-bottom: 4rpx solid rgba(49, 93, 80, 0.3);
+  color: var(--ink);
+  border-bottom: 4rpx solid var(--color-primary-alpha-0-3);
   background: transparent;
   font-variant-numeric: tabular-nums;
 }
 .w-unit {
   font-size: 30rpx;
   font-weight: 800;
-  color: #697a72;
+  color: var(--ink-2);
 }
 
 /* 刻度尺（v8：胶囊槽；卡片改白底后用浅灰绿凹槽） */
@@ -2080,8 +2081,8 @@ onShow(() => {
   margin-top: 56rpx;
   height: 140rpx;
   border-radius: 38rpx;
-  background: #f4f6f4;
-  border: 1rpx solid rgba(49, 93, 80, 0.08);
+  background: var(--surface-2);
+  border: 1rpx solid var(--color-primary-alpha-0-08);
   overflow: hidden;
 }
 .ruler-canvas {
@@ -2095,7 +2096,7 @@ onShow(() => {
   text-align: center;
   font-size: 20rpx;
   font-weight: 700;
-  color: #798680;
+  color: var(--ink-3);
   transition: color var(--d-fast) var(--e-out);
 }
 
@@ -2109,9 +2110,9 @@ onShow(() => {
   width: 176rpx;
   height: 86rpx;
   border-radius: 29rpx;
-  background: #ffffff;
-  border: 1rpx solid rgba(49, 93, 80, 0.18);
-  color: #527363;
+  background: var(--surface);
+  border: 1rpx solid var(--color-primary-alpha-0-18);
+  color: var(--ink-2);
   font-size: 24rpx;
   font-weight: 800;
   display: flex;
@@ -2120,21 +2121,21 @@ onShow(() => {
   flex: none;
 }
 .wc-cancel-hover {
-  background: #edf4f0;
+  background: var(--surface-2);
 }
 .wc-save {
   flex: 1;
   min-width: 0;
   height: 86rpx;
   border-radius: 29rpx;
-  background: #274d42;
-  color: #ffffff;
+  background: var(--color-primary);
+  color: var(--on-brand);
   font-size: 28rpx;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 20rpx 40rpx rgba(39, 77, 66, 0.15);
+  box-shadow: 0 20rpx 40rpx var(--color-primary-alpha-0-15);
 }
 .wc-save-hover {
   opacity: 0.92;
@@ -2156,12 +2157,12 @@ onShow(() => {
 .st-b {
   font-size: 30rpx;
   font-weight: 800;
-  color: #17221e;
+  color: var(--ink);
 }
 .st-s {
   font-size: 18rpx;
   font-weight: 700;
-  color: #76817a;
+  color: var(--ink-2);
 }
 
 /* 趋势卡（trend-card）：白底，标题+图标进卡内 */
@@ -2169,9 +2170,9 @@ onShow(() => {
   margin: 36rpx var(--pad-x) 0;
   padding: 27rpx 25rpx 22rpx;
   border-radius: 47rpx;
-  background: #ffffff;
-  border: 1rpx solid rgba(23, 34, 30, 0.055);
-  box-shadow: 0 22rpx 62rpx rgba(29, 44, 38, 0.045);
+  background: var(--surface);
+  border: 1rpx solid var(--color-text-alpha-0-055);
+  box-shadow: 0 22rpx 62rpx var(--color-text-alpha-0-045);
 }
 .trend-head {
   display: flex;
@@ -2186,7 +2187,7 @@ onShow(() => {
 .trend-title {
   font-size: 30rpx;
   font-weight: 800;
-  color: #17221e;
+  color: var(--ink);
 }
 /* 变化胶囊：文案化表达（轻了/重了/持平），浅色底 + 同系深色字 */
 .delta-chip {
@@ -2196,16 +2197,17 @@ onShow(() => {
   font-size: 24rpx;
   font-weight: 800;
   letter-spacing: -0.5rpx;
-  background: rgba(23, 34, 30, 0.06);
-  color: #586b62;
+  background: var(--color-text-alpha-0-06);
+  color: var(--ink-2);
 }
 .delta-chip.down {
-  background: rgba(65, 107, 91, 0.14);
-  color: #2f7a55;
+  background: var(--color-primary-alpha-0-14);
+  color: var(--brand-600);
 }
+/* v3：体重上升用中性，不用红色 */
 .delta-chip.up {
-  background: rgba(155, 110, 88, 0.16);
-  color: #9b6e58;
+  background: var(--color-text-alpha-0-06);
+  color: var(--ink-3);
 }
 /* 双迷你图：体重（柱+均线）/ BMI（平滑面积线），各自独立量程 */
 .mini-block {
@@ -2219,17 +2221,17 @@ onShow(() => {
   margin-bottom: 6rpx;
   font-size: 25rpx;
   font-weight: 800;
-  color: #527363;
+  color: var(--ink-2);
 }
 /* BMI 标题颜色跟随分级 */
 .mini-label.good {
-  color: #2f7a55;
+  color: var(--brand-600);
 }
 .mini-label.warn {
-  color: #c08a2d;
+  color: var(--icon-warn);
 }
 .mini-label.bad {
-  color: #c4694f;
+  color: var(--icon-danger);
 }
 .mini-chart {
   position: relative;
@@ -2244,7 +2246,7 @@ onShow(() => {
 .bmi-hint {
   font-size: 22rpx;
   font-weight: 700;
-  color: #8a958f;
+  color: var(--ink-3);
 }
 .bmi-bar {
   position: relative;
@@ -2252,10 +2254,10 @@ onShow(() => {
   border-radius: 999rpx;
   background: linear-gradient(
     90deg,
-    #6c9bd1 0 20.6%,
-    #416b5b 20.6% 52.9%,
-    #d9a05b 52.9% 76.5%,
-    #c4694f 76.5% 100%
+    var(--color-bmi-low) 0 20.6%,
+    var(--color-bmi-normal) 20.6% 52.9%,
+    var(--color-bmi-high) 52.9% 76.5%,
+    var(--color-bmi-obese) 76.5% 100%
   );
 }
 .bmi-cursor {
@@ -2265,8 +2267,8 @@ onShow(() => {
   height: 28rpx;
   margin-left: -4rpx;
   border-radius: 999rpx;
-  background: #17221e;
-  box-shadow: 0 0 0 4rpx #ffffff;
+  background: var(--ink);
+  box-shadow: 0 0 0 4rpx var(--surface);
 }
 .bmi-marks {
   display: flex;
@@ -2274,7 +2276,7 @@ onShow(() => {
   margin-top: 16rpx;
   font-size: 22rpx;
   font-weight: 700;
-  color: #76817a;
+  color: var(--ink-2);
 }
 .tc-empty {
   position: absolute;
@@ -2289,7 +2291,7 @@ onShow(() => {
   padding: 0 40rpx;
   text-align: center;
   font-size: 20rpx;
-  color: #7e8983;
+  color: var(--ink-3);
 }
 .trend-canvas {
   width: 100%;
@@ -2302,9 +2304,9 @@ onShow(() => {
   margin: 0 var(--pad-x);
   overflow: hidden;
   border-radius: 44rpx;
-  background: #ffffff;
-  border: 1rpx solid rgba(23, 34, 30, 0.055);
-  box-shadow: 0 22rpx 62rpx rgba(29, 44, 38, 0.045);
+  background: var(--surface);
+  border: 1rpx solid var(--color-text-alpha-0-055);
+  box-shadow: 0 22rpx 62rpx var(--color-text-alpha-0-045);
 }
 .hist-row {
   min-height: 107rpx;
@@ -2313,7 +2315,7 @@ onShow(() => {
   grid-template-columns: 70rpx minmax(0, 1fr) auto 60rpx;
   gap: 18rpx;
   align-items: center;
-  border-bottom: 1rpx solid rgba(23, 34, 30, 0.06);
+  border-bottom: 1rpx solid var(--color-text-alpha-0-06);
   &:last-child {
     border-bottom: 0;
   }
@@ -2322,7 +2324,7 @@ onShow(() => {
   width: 70rpx;
   height: 70rpx;
   border-radius: 24rpx;
-  background: #eef4f0;
+  background: var(--surface-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2331,14 +2333,14 @@ onShow(() => {
   display: block;
   font-size: 26rpx;
   font-weight: 700;
-  color: #22302a;
+  color: var(--ink);
 }
 .hi-time {
   display: block;
   margin-top: 6rpx;
   font-size: 21rpx;
   font-weight: 600;
-  color: #818b85;
+  color: var(--ink-3);
 }
 .hi-right {
   text-align: right;
@@ -2347,7 +2349,7 @@ onShow(() => {
   display: block;
   font-size: 30rpx;
   font-weight: 800;
-  color: #31473e;
+  color: var(--ink);
 }
 .hi-del {
   display: flex;
@@ -2364,17 +2366,17 @@ onShow(() => {
   bottom: 0;
   left: 0;
   z-index: 200;
-  background: rgba(15, 23, 20, 0.46);
+  background: var(--color-text-alpha-0-46);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .cal-panel {
   width: 650rpx;
-  background: #ffffff;
+  background: var(--surface);
   border-radius: 44rpx;
   padding: 32rpx 26rpx 24rpx;
-  box-shadow: 0 30rpx 80rpx rgba(29, 44, 38, 0.22);
+  box-shadow: 0 30rpx 80rpx var(--color-text-alpha-0-22);
 }
 .cal-head {
   display: flex;
@@ -2385,7 +2387,7 @@ onShow(() => {
   width: 64rpx;
   height: 64rpx;
   border-radius: 20rpx;
-  background: #f3f4ef;
+  background: var(--surface-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2393,7 +2395,7 @@ onShow(() => {
 .cal-month {
   font-size: 30rpx;
   font-weight: 800;
-  color: #21322a;
+  color: var(--ink);
 }
 .cal-week-row {
   display: grid;
@@ -2404,7 +2406,7 @@ onShow(() => {
   text-align: center;
   font-size: 24rpx;
   font-weight: 800;
-  color: #6d7a74;
+  color: var(--ink-2);
 }
 .cal-grid {
   display: grid;
@@ -2418,7 +2420,7 @@ onShow(() => {
   align-items: center;
   justify-content: center;
   &:active {
-    background: #eef4f0;
+    background: var(--surface-2);
   }
 }
 /* 选中圈画在数字上（60rpx 小圆），而不是整个格子 */
@@ -2430,7 +2432,7 @@ onShow(() => {
   text-align: center;
   font-size: 27rpx;
   font-weight: 700;
-  color: #3a4363;
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .cal-cell.off {
@@ -2438,16 +2440,16 @@ onShow(() => {
 }
 /* 今天：绿色描边圆圈 + 加粗绿字（与选中态的实心圆区分） */
 .cal-cell.today .cal-d {
-  color: #274d42;
+  color: var(--brand-700);
   font-weight: 800;
-  border: 3rpx solid #274d42;
+  border: 3rpx solid var(--brand-700);
   box-sizing: border-box;
 }
 .cal-cell.sel .cal-d {
-  background: #274d42;
-  color: #ffffff;
+  background: var(--brand-700);
+  color: var(--on-brand);
   font-weight: 800;
-  border: 3rpx solid #274d42;
+  border: 3rpx solid var(--brand-700);
   box-sizing: border-box;
 }
 
@@ -2476,10 +2478,10 @@ onShow(() => {
   border-radius: var(--r-pill);
   transition: all var(--d-base) var(--e-out);
   &.on {
-    background: #274d42;
-    color: var(--on-brand);
+    background: var(--record-tab-soft);
+    color: var(--record-tab-color);
     font-weight: 600;
-    box-shadow: 0 16rpx 36rpx rgba(39, 77, 66, 0.18);
+    box-shadow: 0 16rpx 36rpx var(--color-text-alpha-0-08);
   }
 }
 
@@ -2607,20 +2609,21 @@ onShow(() => {
 /* ============ 饮食面板：青绿主题（对齐首页/体重页主视觉） ============ */
 /* 局部重映射品牌令牌，面板内所有 var(--brand*) 自动转青绿，撤出只改这一处 */
 .panel-diet {
-  --brand: #0c6e4d;
-  --brand-fill: #0f8a60;
-  --brand-deep: #0a5540;
-  --brand-tint: #e2f3ea;
-  --grad-brand: linear-gradient(135deg, #16a06f 0%, #0a5540 100%);
-  --shadow-btn: 0 10rpx 24rpx rgba(15, 122, 74, 0.24);
+  /* v3：本地令牌改为指向全局令牌的别名，不再重复定义色值 */
+  --brand: var(--brand-600);
+  --brand-fill: var(--brand-600);
+  --brand-deep: var(--brand-700);
+  /* --brand-tint / --grad-brand 直接继承全局，不在本地重复定义（避免自引用） */
+  --grad-brand: var(--brand-600);
+  --shadow-btn: 0 10rpx 24rpx var(--color-primary-alpha-0-24);
 
   /* 卡片骨架与体重卡 wc-card 对齐：同上边距 / 圆角 / 内边距 / 描边 / 投影 */
   .card {
     margin-top: 36rpx;
     border-radius: 56rpx;
     padding: 31rpx;
-    border-color: rgba(23, 34, 30, 0.055);
-    box-shadow: 0 32rpx 84rpx rgba(29, 44, 38, 0.06);
+    border-color: var(--color-text-alpha-0-055);
+    box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
   }
 }
 
@@ -2697,7 +2700,7 @@ onShow(() => {
 }
 /* 开口圆弧仪表：240° 弧 + 底部 120° 开口（不封口），--p 为进度对应的锥形占比 */
 .arc-gauge {
-  --arc-color: #0f8a60;
+  --arc-color: var(--color-food);
   width: 280rpx;
   height: 280rpx;
   border-radius: 50%;
@@ -2710,7 +2713,7 @@ onShow(() => {
   position: relative;
   flex-shrink: 0;
   &.over {
-    --arc-color: #ce7226;
+    --arc-color: var(--icon-warn);
   }
 }
 .arc-hole {
@@ -2737,7 +2740,7 @@ onShow(() => {
 }
 .arc-sub {
   font-size: 20rpx;
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-weight: 600;
   margin-top: 6rpx;
 }
@@ -2783,7 +2786,7 @@ onShow(() => {
 }
 .macro-val {
   font-size: 21rpx;
-  color: var(--ink-3);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -2810,7 +2813,7 @@ onShow(() => {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6rpx;
   padding: 6rpx;
-  background: #f4f6f7;
+  background: var(--bg);
   border-radius: 30rpx;
 }
 .meal-tab {
@@ -2826,8 +2829,8 @@ onShow(() => {
   background: transparent;
   transition: background var(--d-fast) var(--e-out), box-shadow var(--d-fast) var(--e-out);
   &.on {
-    background: #ffffff;
-    box-shadow: 0 4rpx 12rpx rgba(25, 45, 55, 0.06);
+    background: var(--surface);
+    box-shadow: 0 4rpx 12rpx var(--color-text-alpha-0-06);
   }
 }
 .mt-line {
@@ -2840,12 +2843,12 @@ onShow(() => {
 .mt-name {
   font-size: 27rpx;
   font-weight: 600;
-  color: #667181;
+  color: var(--ink-3);
   line-height: 1.2;
   white-space: nowrap;
 }
 .meal-tab.on .mt-name {
-  color: #176f56;
+  color: var(--color-food);
   font-weight: 700;
 }
 /* 第二行只表达「已记录 / 未记录」，热量不放这里 */
@@ -2853,15 +2856,15 @@ onShow(() => {
   margin-top: 4rpx;
   font-size: 21rpx;
   font-weight: 600;
-  color: #a0a8b3;
+  color: var(--ink-3);
   line-height: 1.2;
   white-space: nowrap;
   &.done {
-    color: #41846f;
+    color: var(--color-food);
   }
 }
 .meal-tab.on .mt-state {
-  color: #347f68;
+  color: var(--color-food);
 }
 /* 当前餐次标题 + 总热量 pill */
 .meal-cur {
@@ -2881,7 +2884,7 @@ onShow(() => {
   width: 12rpx;
   height: 12rpx;
   border-radius: 50%;
-  background: #16805f;
+  background: var(--color-food);
   flex: none;
 }
 .meal-cur-title {
@@ -2894,21 +2897,21 @@ onShow(() => {
   flex: none;
   font-size: 23rpx;
   font-weight: 700;
-  color: #23765e;
-  background: #eaf5f1;
+  color: var(--ink);
+  background: var(--surface-2);
   padding: 8rpx 20rpx;
   border-radius: var(--r-pill);
   font-variant-numeric: tabular-nums;
   &.none {
-    color: #939ca8;
-    background: #f2f5f6;
+    color: var(--ink);
+    background: var(--bg);
   }
 }
 
 /* 食物列表：一个大浅灰圆角容器 + 行间细分割线（不单卡） */
 .mf-list {
   margin-top: 20rpx;
-  background: #f7f9fa;
+  background: var(--surface-2);
   border-radius: 20rpx;
   padding: 6rpx 24rpx;
 }
@@ -2918,7 +2921,7 @@ onShow(() => {
   gap: 16rpx;
   padding: 20rpx 0;
   & + .mf-row {
-    border-top: 1rpx solid #eef1f2;
+    border-top: 1rpx solid var(--surface-2);
   }
 }
 .mf-name {
@@ -2934,7 +2937,7 @@ onShow(() => {
   text-align: right;
   font-size: 22rpx;
   font-weight: 500;
-  color: #a0a8b3;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .mf-kcal {
@@ -2943,7 +2946,7 @@ onShow(() => {
   text-align: right;
   font-size: 24rpx;
   font-weight: 600;
-  color: #5a6a75;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2951,7 +2954,7 @@ onShow(() => {
 .meal-empty {
   margin-top: 20rpx;
   min-height: 190rpx;
-  background: #f8fafb;
+  background: var(--surface-2);
   border-radius: 20rpx;
   display: flex;
   flex-direction: column;
@@ -2962,20 +2965,20 @@ onShow(() => {
 .me-t {
   font-size: 26rpx;
   font-weight: 600;
-  color: #667181;
+  color: var(--ink-3);
 }
 .me-s {
   font-size: 22rpx;
-  color: #a0a8b3;
+  color: var(--ink-3);
 }
 /* 空餐次的捷径：一键复制上一次同餐次 */
 .meal-copy {
   margin-top: 20rpx;
   padding: 14rpx 34rpx;
   border-radius: var(--r-pill);
-  background: #ffffff;
-  border: 1rpx solid #d9e8e2;
-  color: #17745a;
+  background: var(--surface);
+  border: 1rpx solid var(--brand-tint);
+  color: var(--brand-600);
   font-size: 24rpx;
   font-weight: 600;
   transition: opacity var(--d-fast) var(--e-out);
@@ -2989,8 +2992,8 @@ onShow(() => {
   margin-top: 20rpx;
   height: 86rpx;
   border-radius: var(--r-pill);
-  background: #e7f4ef;
-  color: #17745a;
+  background: var(--brand-tint);
+  color: var(--brand-600);
   font-size: 28rpx;
   font-weight: 700;
   display: flex;
@@ -3021,13 +3024,13 @@ onShow(() => {
     opacity: 0.65;
   }
   &.on .entry-t {
-    color: #176f56;
+    color: var(--brand-600);
   }
 }
 .entry-sep {
   flex: none;
   width: 1rpx;
-  background: #eef1f2;
+  background: var(--surface-2);
   margin: 12rpx 0;
 }
 .entry-ico {
@@ -3039,10 +3042,10 @@ onShow(() => {
   justify-content: center;
   flex: none;
   &.e-ai {
-    background: #eaf3fb;
+    background: var(--color-ai-soft);
   }
   &.e-quick {
-    background: #e9f4ef;
+    background: var(--surface-2);
   }
 }
 .entry-copy {
@@ -3059,7 +3062,7 @@ onShow(() => {
 }
 .entry-s {
   font-size: 20rpx;
-  color: #a0a8b3;
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
@@ -3069,7 +3072,7 @@ onShow(() => {
   position: fixed;
   inset: 0;
   z-index: 98;
-  background: rgba(13, 24, 21, 0.4);
+  background: var(--color-text-alpha-0-4);
   animation: sheet-fade var(--d-fast) var(--e-out);
 }
 .sheet {
@@ -3078,10 +3081,10 @@ onShow(() => {
   right: 0;
   bottom: 0;
   z-index: 99;
-  background: #ffffff;
+  background: var(--surface);
   border-radius: 40rpx 40rpx 0 0;
   padding: 16rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -18rpx 55rpx rgba(22, 33, 29, 0.17);
+  box-shadow: 0 -18rpx 55rpx var(--color-text-alpha-0-17);
   max-height: 84vh;
   overflow-y: auto;
   box-sizing: border-box;
@@ -3099,7 +3102,7 @@ onShow(() => {
   width: 72rpx;
   height: 8rpx;
   border-radius: 4rpx;
-  background: #e8ecef;
+  background: var(--line);
   margin: 4rpx auto 16rpx;
 }
 .sheet-head {
@@ -3117,8 +3120,8 @@ onShow(() => {
   width: 52rpx;
   height: 52rpx;
   border-radius: 50%;
-  background: #f2f5f6;
-  color: #9aa3ae;
+  background: var(--bg);
+  color: var(--ink-3);
   font-size: 34rpx;
   line-height: 50rpx;
   text-align: center;
@@ -3128,7 +3131,7 @@ onShow(() => {
   width: 100%;
   min-height: 180rpx;
   box-sizing: border-box;
-  background: #f7f9fa;
+  background: var(--surface-2);
   border-radius: 20rpx;
   padding: 22rpx 24rpx;
   font-size: 28rpx;
@@ -3136,13 +3139,13 @@ onShow(() => {
   line-height: 1.5;
 }
 .sheet-ph {
-  color: #a0a8b3;
+  color: var(--ink-3);
 }
 .sheet-note {
   display: block;
   margin: 14rpx 4rpx 0;
   font-size: 22rpx;
-  color: #a0a8b3;
+  color: var(--ink-3);
 }
 .sheet .kb-items {
   margin-top: 20rpx;
@@ -3152,8 +3155,8 @@ onShow(() => {
   height: 92rpx;
   margin-top: 24rpx;
   border-radius: var(--r-pill);
-  background: #17745a;
-  color: #ffffff;
+  background: var(--brand-600);
+  color: var(--on-brand);
   font-size: 30rpx;
   font-weight: 700;
   display: flex;
@@ -3168,8 +3171,8 @@ onShow(() => {
   }
   &.save {
     margin-top: 16rpx;
-    background: #e7f4ef;
-    color: #17745a;
+    background: var(--brand-tint);
+    color: var(--brand-600);
   }
 }
 
@@ -3195,7 +3198,7 @@ onShow(() => {
 }
 .chip-kcal {
   font-size: 21rpx;
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-weight: 600;
 }
 .favorite-mark {
@@ -3393,7 +3396,7 @@ onShow(() => {
   .ae-num {
     font-size: 32rpx;
     font-weight: 700;
-    color: var(--brand-deep);
+    color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
   .ae-unit {
@@ -3411,23 +3414,23 @@ onShow(() => {
    ============================================================ */
 .panel-exercise {
   /* V20 语义令牌局部化（本面板内生效），中性色一并切到 V20 冷绿灰 */
-  --surface-2: #eff3f1;
-  --cy50: #eff9fa;
-  --cy150: #c2e8ef;
-  --cy400: #2faac0;
-  --cy500: #0f8fa6;
-  --cy600: #0b7387;
-  --am50: #fef6ec;
-  --am500: #ce7226;
-  --am700: #87471c;
+  /* v3：--surface-2 直接继承全局，不再本地覆盖 */
+  --cy50: var(--color-exercise-soft);
+  --cy150: var(--color-exercise-secondary);
+  --cy400: var(--color-exercise);
+  --cy500: var(--color-exercise);
+  --cy600: var(--color-exercise);
+  --am50: var(--icon-food-bg);
+  --am500: var(--icon-warn);
+  --am700: var(--icon-warn);
 
   /* 卡片骨架与体重/饮食卡对齐：同上边距 / 圆角 / 内边距 / 描边 / 投影 */
   .card {
     margin-top: 36rpx;
     border-radius: 56rpx;
     padding: 31rpx;
-    border-color: rgba(23, 34, 30, 0.055);
-    box-shadow: 0 32rpx 84rpx rgba(29, 44, 38, 0.06);
+    border-color: var(--color-text-alpha-0-055);
+    box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
   }
   .card-title {
     font-size: 30rpx;
@@ -3483,7 +3486,7 @@ onShow(() => {
   font-weight: 800;
   letter-spacing: -4rpx;
   line-height: 1;
-  color: var(--am500);
+  color: var(--ink);
 }
 .bn-unit {
   font-size: 24rpx;
@@ -3571,7 +3574,7 @@ onShow(() => {
   font-weight: 800;
 }
 .wb.empty .bar {
-  background: #dde5e1;
+  background: var(--line);
   border-radius: 4rpx;
 }
 .wb-days {
@@ -3659,7 +3662,7 @@ onShow(() => {
   flex: none;
   width: 64rpx;
   border-radius: 36rpx;
-  border: 3rpx solid rgba(13, 24, 21, 0.12);
+  border: 3rpx solid var(--color-text-alpha-0-12);
   background: transparent;
   display: flex;
   flex-direction: column;
@@ -3712,7 +3715,7 @@ onShow(() => {
   color: var(--ink);
 }
 .duo .kcal .big .n {
-  color: var(--am700);
+  color: var(--ink);
 }
 .duo .big .u {
   flex: none;
@@ -3721,7 +3724,7 @@ onShow(() => {
   color: var(--ink-3);
 }
 .duo .kcal-ph {
-  color: rgba(135, 71, 28, 0.35);
+  color: var(--color-text-disabled);
 }
 .duo .steps {
   display: flex;
@@ -3740,16 +3743,16 @@ onShow(() => {
 .duo .div {
   flex: none;
   width: 2rpx;
-  background: rgba(23, 34, 30, 0.08);
+  background: var(--color-text-alpha-0-08);
   margin: 10rpx 0;
 }
 .duo .hint {
   font-size: 20rpx;
   font-weight: 600;
-  color: rgba(135, 71, 28, 0.6);
+  color: var(--color-text-tertiary);
 }
 .duo .hint.manual {
-  color: var(--am700);
+  color: var(--ink-2);
   font-weight: 800;
 }
 
@@ -3758,14 +3761,14 @@ onShow(() => {
   margin-top: 36rpx;
   height: 88rpx;
   border-radius: 30rpx;
-  background: var(--cy600);
-  color: #ffffff;
+  background: var(--color-primary);
+  color: var(--on-brand);
   font-size: 28rpx;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 20rpx 40rpx rgba(11, 115, 135, 0.18);
+  box-shadow: 0 20rpx 40rpx var(--color-primary-alpha-0-18);
 }
 .cta-hover {
   opacity: 0.9;
@@ -3782,7 +3785,7 @@ onShow(() => {
   padding: 22rpx 0;
 }
 .ex-row + .ex-row {
-  border-top: 1rpx solid rgba(13, 24, 21, 0.08);
+  border-top: 1rpx solid var(--color-text-alpha-0-08);
 }
 .ex-ico {
   flex: none;
@@ -3815,7 +3818,7 @@ onShow(() => {
   flex: none;
   font-size: 28rpx;
   font-weight: 800;
-  color: var(--am700);
+  color: var(--ink);
 }
 .ex-del {
   flex: none;
@@ -3897,7 +3900,7 @@ onShow(() => {
   gap: 8rpx;
   padding: 26rpx 0 20rpx;
   border-radius: 24rpx;
-  background: #f7f9fa;
+  background: var(--surface-2);
   border: 3rpx solid transparent;
 }
 .picker-hover {
@@ -3925,7 +3928,7 @@ onShow(() => {
 /* 拖拽中的瓦片：放大 + 投影浮起 */
 .fav-tile.dragging {
   transform: scale(1.06);
-  box-shadow: 0 12rpx 28rpx rgba(29, 44, 38, 0.16);
+  box-shadow: 0 12rpx 28rpx var(--color-text-alpha-0-16);
   z-index: 2;
 }
 /* 管理：− 移除（红）/ ＋ 添加（绿），右上角圆徽标 */
@@ -3936,17 +3939,17 @@ onShow(() => {
   width: 44rpx;
   height: 44rpx;
   border-radius: 50%;
-  color: #ffffff;
+  color: var(--on-brand);
   font-size: 30rpx;
   font-weight: 800;
   line-height: 42rpx;
   text-align: center;
 }
 .fav-badge.minus {
-  background: #d04538;
+  background: var(--icon-danger);
 }
 .fav-badge.plus {
-  background: #0f8a60;
+  background: var(--brand-600);
 }
 /* 管理态卡头：取消 / 确认 */
 .sh-cancel {

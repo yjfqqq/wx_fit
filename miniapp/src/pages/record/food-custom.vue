@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="自定义食物" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="自定义食物" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <view class="card">
       <view class="card-head">
@@ -96,7 +96,7 @@
         <text class="count-tag">{{ list.length }} 个</text>
       </view>
       <view class="row" v-for="f in list" :key="f.id">
-        <view class="row-ico"><AppIcon name="tools-kitchen-2" size="38" variant="amber" /></view>
+        <view class="row-ico"><AppIcon name="tools-kitchen-2" size="38" color="var(--icon-food)" /></view>
         <view class="row-main">
           <text class="fname">{{ f.name }}</text>
           <text class="fsub">1{{ f.common_unit }} {{ f.unit_weight_g }}g · {{ f.calories_per_100g }} 千卡/100g</text>
@@ -375,13 +375,13 @@ onShow(() => {
     border-radius: 50%;
     margin-bottom: 8rpx;
     &.p {
-      background: var(--brand);
+      background: var(--color-protein);
     }
     &.c {
-      background: var(--amber);
+      background: var(--color-carb);
     }
     &.f {
-      background: var(--blue);
+      background: var(--color-fat);
     }
   }
   .macro-name {

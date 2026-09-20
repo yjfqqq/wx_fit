@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F4F7F5" background-color-top="#F4F7F5" background-color-bottom="#F4F7F5" page-style="background-color:#F4F7F5"><navigation-bar title="首页" front-color="#000000" background-color="#F4F7F5" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="首页" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 顶部问候 ============ -->
     <view class="greeting">
@@ -11,7 +11,7 @@
     <view class="hero">
       <view class="hero-top">
         <view class="hero-title">
-          <AppIcon name="scale" size="40" variant="green" />
+          <AppIcon name="scale" size="40" color="var(--icon-weight)" />
           <text class="eyebrow">今日体重</text>
         </view>
         <text class="record-state" :class="{ none: !chartPoints.length }">{{ lastWeightText }}</text>
@@ -47,7 +47,7 @@
           </view>
           <view class="hs-sep" />
           <view class="hs-item">
-            <AppIcon :name="monthChange.icon" :variant="monthChange.iconVar" size="40" />
+            <AppIcon :name="monthChange.icon" :color="monthChange.cls === 'down' ? 'var(--brand-600)' : 'var(--ink-3)'" size="40" />
             <text class="hs-label">本月</text>
             <text class="hs-val num" :class="monthChange.cls">{{ monthChange.value }}</text>
             <text v-if="monthChange.unit" class="hs-unit num" :class="monthChange.cls">{{ monthChange.unit }}</text>
@@ -63,7 +63,7 @@
     <view class="energy">
       <view class="energy-head">
         <view class="energy-label">
-          <AppIcon name="flame" size="40" variant="energy" />
+          <AppIcon name="flame" size="40" color="var(--icon-food)" />
           <text>今日能量</text>
         </view>
       </view>
@@ -107,17 +107,17 @@
       <!-- 营养构成：实际 vs 目标（目标按每日预算 × 标准减脂供能比现算） -->
       <view class="nutrient-panel" v-if="macroTargets" role="img" :aria-label="'蛋白质 ' + protein + ' 克、碳水 ' + carbs + ' 克、脂肪 ' + fat + ' 克，目标分别为 ' + macroTargets.p + '、' + macroTargets.c + '、' + macroTargets.f + ' 克'">
         <view class="nutrient-row">
-          <view class="n-name"><AppIcon name="meat" size="32" variant="protein" /><text>蛋白质</text></view>
+          <view class="n-name"><AppIcon name="meat" size="32" color="var(--color-protein)" /><text>蛋白质</text></view>
           <view class="n-track"><view class="n-fill p" :style="{ width: macroProgress.p + '%' }" /></view>
           <view class="n-value"><text class="nv-b num">{{ protein }}g</text><text class="nv-s num">/ {{ macroTargets.p }}g</text></view>
         </view>
         <view class="nutrient-row">
-          <view class="n-name"><AppIcon name="bread" size="32" variant="carb" /><text>碳水</text></view>
+          <view class="n-name"><AppIcon name="bread" size="32" color="var(--color-carb)" /><text>碳水</text></view>
           <view class="n-track"><view class="n-fill c" :style="{ width: macroProgress.c + '%' }" /></view>
           <view class="n-value"><text class="nv-b num">{{ carbs }}g</text><text class="nv-s num">/ {{ macroTargets.c }}g</text></view>
         </view>
         <view class="nutrient-row">
-          <view class="n-name"><AppIcon name="cheese" size="32" variant="fat" /><text>脂肪</text></view>
+          <view class="n-name"><AppIcon name="cheese" size="32" color="var(--color-fat)" /><text>脂肪</text></view>
           <view class="n-track"><view class="n-fill f" :style="{ width: macroProgress.f + '%' }" /></view>
           <view class="n-value"><text class="nv-b num">{{ fat }}g</text><text class="nv-s num">/ {{ macroTargets.f }}g</text></view>
         </view>
@@ -130,11 +130,11 @@
       <view class="metric-card steps-card" hover-class="mcard-hover" @click="onStepsTap">
         <view class="m-head">
           <view class="m-title">
-            <AppIcon name="shoe" size="40" variant="sport" />
+            <AppIcon name="shoe" size="40" color="var(--icon-exercise)" />
             <text class="mt-b">步数</text>
           </view>
           <view class="cfg-btn hit" hover-class="cfg-hover" @click.stop="openStepSheet">
-            <AppIcon name="target" size="40" variant="sport" />
+            <AppIcon name="target" size="40" color="var(--icon-neutral)" />
           </view>
         </view>
         <view class="step-core">
@@ -146,7 +146,7 @@
               </view>
               <view class="sr-center">
                 <view class="sr-walk">
-                  <AppIcon name="run" size="64" variant="sport" />
+                  <AppIcon name="run" size="64" color="var(--icon-exercise)" />
                 </view>
               </view>
             </view>
@@ -167,7 +167,7 @@
       <view class="metric-card water-card">
         <view class="m-head">
           <view class="m-title">
-            <AppIcon name="drop" size="40" variant="water" />
+            <AppIcon name="drop" size="40" color="var(--icon-water)" />
             <text class="mt-b">饮水</text>
           </view>
           <view class="cfg-btn hit" hover-class="cfg-hover" @click="openWaterSheet">
@@ -237,7 +237,7 @@
             <view class="mwt-fill" :style="{ width: r.trackPct + '%' }" />
           </view>
         </view>
-        <view class="check-status" :class="r.statusCls">{{ r.statusText }}</view>
+        <view class="check-status" :class="r.statusCls" :style="{ color: `var(--color-${r.key === 'meal' ? 'food' : r.key})`, backgroundColor: `var(--color-${r.key === 'meal' ? 'food' : r.key}-soft)` }">{{ r.statusText }}</view>
       </view>
     </view>
 
@@ -427,6 +427,7 @@ import {
   syncWeRunSteps,
 } from "@/utils/werun";
 import AppIcon from "@/components/AppIcon.vue";
+import T, { alpha } from "@/styles/tokens";
 
 const user = useUserStore();
 const summary = ref(null);
@@ -529,7 +530,8 @@ const ringStyle = computed(() => {
   const pct = budget.value
     ? (Math.min(intake.value / budget.value, 1.5) / 1.5) * 100
     : 0;
-  const color = isOver.value ? "#CE7226" : "#1AA375"; // V20：brand-500 / amber-500
+  // Fresh Mint：正常能量圆环为饮食橙，超预算保留提醒色。
+  const color = isOver.value ? T.warn : T.iconFood;
   return {
     background: `conic-gradient(${color} ${pct}%, var(--t-s3) ${pct}%)`,
   };
@@ -615,12 +617,12 @@ const instance = getCurrentInstance();
 const dpr = uni.getSystemInfoSync().pixelRatio || 2;
 let chartToken = 0;
 
-// 设计稿 V19/V20 趋势线配色：青绿描边 + 端点强调
-const CHART_STROKE = "#0F8A60";
-const CHART_END = "#0A5540";
-const CHART_HALO = "rgba(26, 163, 117, 0.16)";
-const CHART_FILL_TOP = "rgba(26, 163, 117, 0.16)";
-const CHART_FILL_BOTTOM = "rgba(26, 163, 117, 0)";
+// Color System v3：趋势线配色统一走品牌色（图表不彩虹化）
+const CHART_STROKE = T.brand600;
+const CHART_END = T.brand700;
+const CHART_HALO = alpha(T.brand600, 0.16);
+const CHART_FILL_TOP = alpha(T.brand600, 0.16);
+const CHART_FILL_BOTTOM = alpha(T.brand600, 0);
 
 function renderHeroChart() {
   chartToken += 1;
@@ -674,9 +676,9 @@ function renderHeroChart() {
           : vals.map((_, i) => padLeft + (plotW * i) / (n - 1));
       const ys = vals.map((v) => padTop + ((max - v) / (max - min)) * plotH);
 
-      // 轴/刻度配色：中性灰，深浅主题都可读
-      const AXIS = "rgba(127, 127, 127, 0.42)";
-      const LABEL = "#8a948e";
+      // 轴/刻度配色：v3 中性灰绿
+      const AXIS = T.grid;
+      const LABEL = T.ink3;
 
       // 2. x 轴线（日期所在底线；左侧竖轴去掉，更干净）
       ctx.strokeStyle = AXIS;
@@ -739,7 +741,7 @@ function renderHeroChart() {
         // 数值标签（末点强调色）
         ctx.font = isLast ? "bold 12px sans-serif" : "11px sans-serif";
         ctx.textBaseline = "bottom";
-        ctx.fillStyle = isLast ? CHART_END : "#5f6f67";
+        ctx.fillStyle = isLast ? CHART_END : T.ink2;
         ctx.fillText(vals[i].toFixed(1), xs[i], ys[i] - 7);
 
         // 日期刻度
@@ -954,7 +956,7 @@ const stepRingStyle = computed(() => {
   // 半圆环：可用弧只有上半 180°，进度按半圆刻度折算（100% = 填满半圆）
   const p = Math.max(0, Math.min(100, stepPct.value)) / 2;
   return {
-    background: `conic-gradient(from 270deg, var(--t-cy500) 0turn ${p}%, rgba(15, 143, 166, 0.14) ${p}% 50%, transparent 50% 1turn)`,
+    background: `conic-gradient(from 270deg, var(--color-exercise) 0turn ${p}%, var(--color-line) ${p}% 50%, transparent 50% 1turn)`,
   };
 });
 
@@ -1098,42 +1100,44 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 
 <style scoped lang="scss">
 /* ============================================================
-   首页色彩令牌（青绿为主色：运动=湖青 饮水=晴蓝 饮食=琥珀）
+   Color System v3：首页本地令牌全部改为「指向全局令牌的别名」，
+   不再重复定义色值；改品牌色只需改 App.vue 一处。
+   原则：功能色只属于图标，普通数字/标题/进度条/图表一律中性或品牌色。
    ============================================================ */
 .page {
   /* ---- 中性 ---- */
-  --t-bg: #f4f7f5;
-  --t-surface: #ffffff;
-  --t-s3: #eff3f1;
-  --t-ink: #0d1815;
-  --t-ink-2: #4a5a54;
-  --t-ink-3: #64726c;
-  --t-line: rgba(13, 24, 21, 0.08);
+  --t-bg: var(--bg);
+  --t-surface: var(--surface);
+  --t-s3: var(--color-line);
+  --t-ink: var(--ink);
+  --t-ink-2: var(--ink-2);
+  --t-ink-3: var(--ink-3);
+  --t-line: var(--line);
 
-  /* ---- 主色 · 青绿 ---- */
-  --t-g50: #f0f8f4;
-  --t-g300: #83cbae;
-  --t-g600: #0f8a60;
-  --t-g700: #0c6e4d;
-  --t-g800: #0a5540;
+  /* ---- Fresh Mint 品牌色 ---- */
+  --t-g50: var(--brand-tint);
+  --t-g300: var(--brand-400);
+  --t-g600: var(--brand-600);
+  --t-g700: var(--brand-700);
+  --t-g800: var(--brand-700);
 
-  /* ---- 运动 · 湖青 / 饮水 · 晴蓝 / 饮食 · 琥珀 ---- */
-  --t-cy50: #eff9fa;
-  --t-cy400: #2faac0;
-  --t-cy500: #0f8fa6;
-  --t-cy600: #0b7387;
-  --t-az100: #dce9fd;
-  --t-az300: #8bb7f5;
-  --t-az400: #5795ee;
-  --t-az600: #2360c4;
-  --t-az700: #1c4c9c;
-  --t-am50: #fef6ec;
-  --t-am500: #ce7226;
-  --t-am700: #87471c;
+  /* ---- 功能色：图标和对应的小面积可视化 ---- */
+  --t-cy50: var(--icon-water-bg);
+  --t-cy400: var(--icon-water);
+  --t-cy500: var(--icon-water);
+  --t-cy600: var(--icon-water);
+  --t-az100: var(--color-water-soft);
+  --t-az300: var(--color-water);
+  --t-az400: var(--color-water);
+  --t-az600: var(--color-water);
+  --t-az700: var(--color-water);
+  --t-am50: var(--icon-food-bg);
+  --t-am500: var(--icon-food);
+  --t-am700: var(--icon-warn);
 
-  /* 全局公共类 .delta（.up/.down 方向色）在本页的语义色重定向 */
-  --down: #0c6e4d;
-  --red: #c0482b;
+  /* 全局公共类 .delta（.up/.down 方向色）：下降=品牌，上升=中性（不用红） */
+  --down: var(--brand-600);
+  --red: var(--danger);
 
   background: var(--t-bg);
   /* 底部留出自定义 tabBar（100rpx + 安全区）的高度，避免最后一行被浮层压住 */
@@ -1173,8 +1177,8 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   overflow: hidden;
   border-radius: 68rpx;
   background: var(--t-surface);
-  border: 2rpx solid rgba(13, 24, 21, 0.06);
-  box-shadow: 0 24rpx 68rpx rgba(22, 33, 29, 0.05);
+  border: 2rpx solid var(--color-text-alpha-0-06);
+  box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);
   padding: 38rpx 36rpx 36rpx;
 }
 .hero-top {
@@ -1228,7 +1232,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .weight-unit {
   font-size: 34rpx;
   font-weight: 800;
-  color: var(--t-g700);
+  color: var(--color-text-tertiary);
   padding-bottom: 0;
 }
 .chart-box {
@@ -1254,10 +1258,10 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   gap: 16rpx;
   font-size: 25rpx;
   font-weight: 750;
-  color: var(--t-g700);
+  color: var(--ink-2);
 }
 .goal-pct {
-  color: var(--t-g800);
+  color: var(--ink);
   font-weight: 800;
 }
 .goal-track {
@@ -1301,26 +1305,27 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .hs-val {
   font-size: 30rpx;
   font-weight: 800;
-  color: var(--t-g800);
+  /* v3：普通数值用主文字；下降=品牌；上升=中性（不用红/橙） */
+  color: var(--ink);
   white-space: nowrap;
   &.down {
-    color: var(--t-g700);
+    color: var(--brand-600);
   }
   &.up {
-    color: var(--t-am700);
+    color: var(--ink-3);
   }
 }
 /* 单位：与前面标签同档小字 */
 .hs-unit {
   font-size: 26rpx;
   font-weight: 700;
-  color: var(--t-g800);
+  color: var(--ink);
   white-space: nowrap;
   &.down {
-    color: var(--t-g700);
+    color: var(--brand-600);
   }
   &.up {
-    color: var(--t-am700);
+    color: var(--ink-3);
   }
 }
 /* 靶心：直接用 🎯 emoji */
@@ -1360,8 +1365,8 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   padding: 34rpx 32rpx 30rpx;
   border-radius: 56rpx;
   background: var(--t-surface);
-  border: 2rpx solid rgba(13, 24, 21, 0.06);
-  box-shadow: 0 24rpx 68rpx rgba(22, 33, 29, 0.05);
+  border: 2rpx solid var(--color-text-alpha-0-06);
+  box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);
 }
 .energy-head {
   display: flex;
@@ -1472,7 +1477,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
     position: absolute;
     inset: 18rpx;
     border-radius: 50%;
-    background: #ffffff;
+    background: var(--surface);
   }
 }
 .ring-core {
@@ -1511,7 +1516,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   align-items: center;
   gap: 20rpx;
   min-height: 84rpx;
-  border-top: 2rpx solid rgba(13, 24, 21, 0.055);
+  border-top: 2rpx solid var(--color-text-alpha-0-055);
   &:first-of-type {
     border-top: 0;
   }
@@ -1527,7 +1532,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .n-track {
   height: 12rpx;
   border-radius: var(--r-pill);
-  background: rgba(13, 24, 21, 0.07);
+  background: var(--color-line);
   overflow: hidden;
 }
 .n-fill {
@@ -1535,13 +1540,13 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   height: 100%;
   border-radius: var(--r-pill);
   &.p {
-    background: var(--t-g600);
+    background: var(--color-protein);
   }
   &.c {
-    background: var(--t-cy600);
+    background: var(--color-carb);
   }
   &.f {
-    background: var(--t-am500);
+    background: var(--color-fat);
   }
 }
 .n-value {
@@ -1575,8 +1580,8 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   min-height: 408rpx;
   padding: 28rpx 26rpx 26rpx;
   border-radius: 52rpx;
-  border: 2rpx solid rgba(13, 24, 21, 0.055);
-  box-shadow: 0 24rpx 68rpx rgba(22, 33, 29, 0.05);
+  border: 2rpx solid var(--color-text-alpha-0-055);
+  box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);
   background: var(--t-surface);
   position: relative;
   overflow: hidden;
@@ -1684,7 +1689,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   text-align: center;
   font-size: 20rpx;
   font-weight: 700;
-  color: var(--t-cy600);
+  color: var(--color-exercise);
   opacity: 0.85;
 }
 .sr-sep {
@@ -1709,20 +1714,20 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .cup-glass {
   width: 100rpx;
   height: 152rpx;
-  border: 6rpx solid var(--t-az400);
+  border: 6rpx solid var(--color-water);
   border-top-width: 4rpx;
   border-radius: 18rpx 18rpx 34rpx 34rpx;
   overflow: hidden;
   position: relative;
   background: var(--t-surface);
-  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 2rpx 0 var(--color-surface-alpha-0-65);
 }
 .cup-fill {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--t-az400);
+  background: var(--color-water);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -1734,7 +1739,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   z-index: 2;
   font-size: 20rpx;
   font-weight: 850;
-  color: #ffffff;
+  color: var(--on-brand);
 }
 /* 旋转液体：大圆角方块（同水体色）在杯内旋转，顶边即起伏的水面线；
    顶部高出水面线 15~40rpx 形成波峰，底部深入杯底无缝衔接 */
@@ -1744,7 +1749,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   width: 240rpx;
   height: 240rpx;
   border-radius: 42%;
-  background: var(--t-az400);
+  background: var(--color-water);
   animation: wave-rotate 6s linear infinite;
 }
 @keyframes wave-rotate {
@@ -1768,11 +1773,11 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   font-size: 64rpx;
   line-height: 1;
   font-weight: 800;
-  color: var(--t-az700);
+  color: var(--ink);
 }
 .wh-cups-s {
   font-size: 24rpx;
-  color: var(--t-az600);
+  color: var(--ink-3);
   font-weight: 750;
 }
 /* 底部一行：饮水量 / 目标。四个元素同号同高、紧凑居中，
@@ -1805,12 +1810,12 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   font-size: 36rpx;
   line-height: 1.1;
   font-weight: 700;
-  color: var(--t-az300);
+  color: var(--ink-3);
 }
 .wh-unit {
   font-size: 36rpx;
   line-height: 1.1;
-  color: var(--t-az600);
+  color: var(--ink-3);
   font-weight: 700;
 }
 .water-add {
@@ -1818,20 +1823,20 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   width: 100%;
   height: 80rpx;
   border-radius: 28rpx;
-  background: var(--t-az600);
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--on-brand);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12rpx;
   font-size: 24rpx;
   font-weight: 850;
-  box-shadow: 0 16rpx 36rpx rgba(35, 96, 196, 0.2);
+  box-shadow: 0 16rpx 36rpx var(--color-primary-alpha-0-2);
   position: relative;
   z-index: 2;
 }
 .wa-hover {
-  background: var(--t-az700);
+  background: var(--brand-press);
   transform: scale(0.985);
 }
 /* 设置入口 */
@@ -1853,7 +1858,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .sheet-mask {
   position: fixed;
   inset: 0;
-  background: rgba(13, 24, 21, 0.4);
+  background: var(--color-text-alpha-0-4);
   z-index: 98;
   animation: mask-fade 0.2s ease both;
 }
@@ -1869,7 +1874,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   background: var(--t-surface);
   border-radius: 40rpx 40rpx 0 0;
   padding: 16rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -18rpx 55rpx rgba(22, 33, 29, 0.17);
+  box-shadow: 0 -18rpx 55rpx var(--color-text-alpha-0-17);
   animation: sheet-up 0.28s var(--e-out) both;
 }
 @keyframes mask-fade {
@@ -1886,7 +1891,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   width: 76rpx;
   height: 8rpx;
   border-radius: var(--r-pill);
-  background: #bcc9c3;
+  background: var(--ink-4);
   margin: 8rpx auto 20rpx;
 }
 .sheet-head {
@@ -1949,16 +1954,16 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   align-items: center;
   justify-content: center;
   &.active {
-    background: var(--t-az600);
-    color: #ffffff;
+    background: var(--brand);
+    color: var(--on-brand);
   }
 }
 .sheet-save {
   margin-top: 36rpx;
   height: 88rpx;
   border-radius: 24rpx;
-  background: var(--t-az600);
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--on-brand);
   font-size: 28rpx;
   font-weight: 800;
   display: flex;
@@ -2024,7 +2029,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   &.on {
     background: var(--t-surface);
     color: var(--t-az600);
-    box-shadow: 0 4rpx 14rpx rgba(22, 33, 29, 0.08);
+    box-shadow: 0 4rpx 14rpx var(--color-text-alpha-0-08);
   }
 }
 
@@ -2092,7 +2097,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
     background: var(--t-az600);
   }
   &.lv3 .wcal-d {
-    color: #ffffff;
+    color: var(--on-brand);
   }
   &.sel {
     border: 4rpx solid var(--t-az700);
@@ -2202,8 +2207,8 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   padding: 24rpx;
   border-radius: 52rpx;
   background: var(--t-surface);
-  border: 2rpx solid rgba(13, 24, 21, 0.055);
-  box-shadow: 0 24rpx 68rpx rgba(22, 33, 29, 0.05);
+  border: 2rpx solid var(--color-text-alpha-0-055);
+  box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);
 }
 /* 卡内标题：图标 + 字号与上方「微信步数 / 饮水」卡头完全同源（.mt-b 30rpx） */
 .tc-head {
@@ -2245,7 +2250,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   align-items: center;
   gap: 20rpx;
   padding: 18rpx 0;
-  border-bottom: 2rpx solid rgba(13, 24, 21, 0.065);
+  border-bottom: 2rpx solid var(--color-text-alpha-0-065);
   &:last-of-type {
     border-bottom: 0;
   }
@@ -2285,7 +2290,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   height: 10rpx;
   max-width: 360rpx;
   border-radius: var(--r-pill);
-  background: var(--t-az100);
+  background: var(--color-line);
   margin-top: 10rpx;
   overflow: hidden;
 }
@@ -2293,7 +2298,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   display: block;
   height: 100%;
   border-radius: var(--r-pill);
-  background: linear-gradient(90deg, var(--t-az300), var(--t-az600));
+  background: var(--color-water);
   transition: width var(--d-base) var(--e-out);
 }
 .check-status {

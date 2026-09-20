@@ -1,0 +1,157 @@
+=== 文件数 ===
+42
+
+=== 颜色总数（去重）===
+hex: 32  rgba: 50
+总去重: 82  总出现次数: 296
+
+=== 按色相分组 ===
+
+[白] 8 个
+   #f6f7f5  x75    白  | 15 个文件
+   #ffffff  x12    白  | 5 个文件
+   #f2f4f2  x4     白  | App.vue, styles/tokens.js
+   #ebf3f3  x2     白  | App.vue, styles/tokens.js
+   #ecf2f5  x2     白  | App.vue, styles/tokens.js
+   #edf2ef  x2     白  | App.vue, styles/tokens.js
+   #f1eef3  x2     白  | App.vue, styles/tokens.js
+   #f1f6f3  x1     白  | App.vue
+
+[灰] 7 个
+   #e8ece9  x8     灰  | App.vue, styles/tokens.js
+   #939c97  x7     灰  | App.vue, pages.json, styles/tokens.js
+   #5f6a65  x5     灰  | App.vue, styles/tokens.js
+   #e9efec  x4     灰  | App.vue, styles/tokens.js
+   #a9b2ad  x2     灰  | App.vue, styles/tokens.js
+   #b4bab6  x2     灰  | App.vue, styles/tokens.js
+   #d5dbd7  x2     灰  | App.vue, styles/tokens.js
+
+[灰(低饱和)] 5 个
+   #f7ecea  x4     灰(低饱和)  | App.vue, styles/tokens.js
+   #f7f0e5  x4     灰(低饱和)  | App.vue, styles/tokens.js
+   #a3b8ae  x2     灰(低饱和)  | App.vue, styles/tokens.js
+   #f6eee8  x2     灰(低饱和)  | App.vue, styles/tokens.js
+   #e9ebfc  x1     灰(低饱和)  | App.vue
+
+[青绿] 4 个
+   #557268  x13    青绿  | App.vue, pages.json, styles/tokens.js
+   #7e9a8c  x6     青绿  | App.vue, styles/tokens.js
+   #41594f  x4     青绿  | App.vue, styles/tokens.js
+   #56858b  x2     青绿  | App.vue, styles/tokens.js
+
+[近黑] 2 个
+   #000000  x11    近黑  | 11 个文件
+   #1e2522  x2     近黑  | App.vue, styles/tokens.js
+
+[橙] 2 个
+   #9a733b  x6     橙  | App.vue, styles/tokens.js
+   #a86f46  x3     橙  | App.vue, styles/tokens.js
+
+[红] 1 个
+   #9a5148  x6     红  | App.vue, styles/tokens.js
+
+[绿] 1 个
+   #60786b  x3     绿  | App.vue, styles/tokens.js
+
+[青] 1 个
+   #587a90  x3     青  | App.vue, styles/tokens.js
+
+[紫] 1 个
+   #756a82  x2     紫  | App.vue, styles/tokens.js
+
+=== 每文件颜色数（前 40）===
+App.vue                                               37 种    81 次  主色: #557268, #ffffff, #e8ece9, #7e9a8c
+styles/tokens.js                                      31 种    43 次  主色: #ffffff, #e8ece9, #939c97, #557268
+pages/record/record.vue                               29 种    45 次  主色: #f6f7f5, rgba(30,37,34,0.055), rgba(30,37,34,0.06), rgba(85,114,104,0.08)
+pages/index/index.vue                                 15 种    26 次  主色: #f6f7f5, rgba(30,37,34,0.05), rgba(30,37,34,0.055), rgba(85,114,104,0.16)
+pages/profile/plan.vue                                 5 种    10 次  主色: #f6f7f5, rgba(85,114,104,0.22), #000000, rgba(30,37,34,0.06)
+utils/share-card.js                                    5 种     6 次  主色: rgba(255,255,255,0.85), rgba(255,255,255,0.24), rgba(255,255,255,0.7), rgba(30,37,34,0.14)
+pages.json                                             4 种    16 次  主色: #f6f7f5, #939c97, #557268, #ffffff
+pages/profile/profile.vue                              4 种     9 次  主色: #f6f7f5, rgba(85,114,104,0.20), #000000, rgba(30,37,34,0.15)
+pages/record/food-select.vue                           4 种     8 次  主色: #f6f7f5, #000000, rgba(30,37,34,0.05), rgba(30,37,34,0.06)
+components/FoodPhotoRecorder.vue                       3 种     4 次  主色: rgba(255,255,255,0), rgba(255,255,255,0.45), rgba(30,37,34,0.72)
+pages/trend/trend.vue                                  3 种     7 次  主色: #f6f7f5, #000000, #ffffff
+styles/components.css                                  3 种     3 次  主色: rgba(85,114,104,0.12), rgba(154,81,72,0.1), rgba(30,37,34,0.06)
+components/DietScoreCard.vue                           2 种     2 次  主色: rgba(30,37,34,0.055), rgba(30,37,34,0.06)
+pages/profile/goal.vue                                 2 种     6 次  主色: #f6f7f5, #000000
+pages/profile/health.vue                               2 种     6 次  主色: #f6f7f5, #000000
+pages/profile/info.vue                                 2 种     6 次  主色: #f6f7f5, #000000
+pages/record/food-custom.vue                           2 种     6 次  主色: #f6f7f5, #000000
+pages/report/report.vue                                2 种     6 次  主色: #f6f7f5, #000000
+pages/trend/detail.vue                                 2 种     5 次  主色: #f6f7f5, #ffffff
+components/calendar/DayDetailSheet.vue                 1 种     1 次  主色: rgba(30,37,34,0.45)
+
+=== 全局 CSS 变量定义 ===
+--amber                  #9a733b (App.vue)
+--amber-fill             #9a733b (App.vue)
+--amber-tint             #f7f0e5 (App.vue)
+--axis                   #939c97 (App.vue)
+--bg                     #f6f7f5 (App.vue)
+--blue                   #5f6a65 (App.vue)
+--blue-fill              #7e9a8c (App.vue)
+--blue-tint              #f2f4f2 (App.vue)
+--brand                  #557268 (App.vue)
+--brand-300              #a3b8ae (App.vue)
+--brand-400              #7e9a8c (App.vue)
+--brand-600              #557268 (App.vue)
+--brand-700              #41594f (App.vue)
+--brand-deep             #41594f (App.vue)
+--brand-fill             #557268 (App.vue)
+--brand-light            #7e9a8c (App.vue)
+--brand-press            #41594f (App.vue)
+--brand-tint             #e9efec (App.vue)
+--brand-tint-50          #f1f6f3 (App.vue)
+--card                   #ffffff (App.vue)
+--chart-bg               #ffffff (App.vue)
+--chart-line             #e8ece9 (App.vue)
+--danger                 #9a5148 (App.vue)
+--danger-tint            #f7ecea (App.vue)
+--data-1                 #557268 (App.vue)
+--data-2                 #7e9a8c (App.vue)
+--data-3                 #a9b2ad (App.vue)
+--dot-food               #a86f46 (App.vue)
+--dot-off                #e8ece9 (App.vue)
+--dot-on                 #557268 (App.vue)
+--dot-steps              #587a90 (App.vue)
+--dot-weight             #60786b (App.vue)
+--down                   #557268 (App.vue)
+--down-tint              #e9efec (App.vue)
+--good-tint              #e9efec (App.vue)
+--grad-blue              #557268 (App.vue)
+--grad-brand             #557268 (App.vue)
+--grid                   rgba(30, 37, 34, 0.07) (App.vue)
+--icon-ai                #756a82 (App.vue)
+--icon-ai-bg             #f1eef3 (App.vue)
+--icon-danger            #9a5148 (App.vue)
+--icon-danger-bg         #f7ecea (App.vue)
+--icon-exercise          #587a90 (App.vue)
+--icon-exercise-bg       #ecf2f5 (App.vue)
+--icon-food              #a86f46 (App.vue)
+--icon-food-bg           #f6eee8 (App.vue)
+--icon-neutral           #5f6a65 (App.vue)
+--icon-neutral-bg        #f2f4f2 (App.vue)
+--icon-warn              #9a733b (App.vue)
+--icon-warn-bg           #f7f0e5 (App.vue)
+--icon-water             #56858b (App.vue)
+--icon-water-bg          #ebf3f3 (App.vue)
+--icon-weight            #60786b (App.vue)
+--icon-weight-bg         #edf2ef (App.vue)
+--ink                    #1e2522 (App.vue)
+--ink-2                  #5f6a65 (App.vue)
+--ink-3                  #939c97 (App.vue)
+--ink-4                  #b4bab6 (App.vue)
+--line                   #e8ece9 (App.vue)
+--line-strong            #d5dbd7 (App.vue)
+--mask                   rgba(30, 37, 34, 0.45) (App.vue)
+--on-brand               #ffffff (App.vue)
+--red                    #9a5148 (App.vue)
+--red-fill               #9a5148 (App.vue)
+--red-tint               #f7ecea (App.vue)
+--ring-track             #e8ece9 (App.vue)
+--sheet-bg               #ffffff (App.vue)
+--surface                #ffffff (App.vue)
+--surface-2              #f2f4f2 (App.vue)
+--surface-3              #e8ece9 (App.vue)
+--up                     #939c97 (App.vue)
+--warn                   #9a733b (App.vue)
+--warn-tint              #f7f0e5 (App.vue)

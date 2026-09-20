@@ -1,11 +1,11 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9"><navigation-bar title="我的健康档案" front-color="#000000" background-color="#F1F3F9" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="我的健康档案" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 档案摘要：BMI 为主数字 ============ -->
     <view class="card hero-card">
       <view class="card-head">
         <view class="head-l">
-          <AppIcon name="heartbeat" size="40" variant="brand" />
+          <AppIcon name="heartbeat" size="40" color="var(--icon-neutral)" />
           <text class="card-title">健康档案</text>
         </view>
         <text class="pill" :class="summaryTone">{{ summaryText }}</text>
@@ -13,11 +13,11 @@
 
       <view class="bmi-row" v-if="bmi != null">
         <view class="bmi-main">
-          <text class="bmi-num num">{{ bmi }}</text>
+          <text class="bmi-num num" :style="{ color: bmiColor(bmi) }">{{ bmi }}</text>
           <text class="bmi-tag">BMI</text>
         </view>
         <view class="bmi-side">
-          <text class="bmi-lvl" :class="bmiToneClass">{{ bmiLevel || "--" }}</text>
+          <text class="bmi-lvl" :class="bmiToneClass" :style="{ color: bmiColor(bmi) }">{{ bmiLevel || "--" }}</text>
           <text class="bmi-note">{{ bmiNote }}</text>
         </view>
       </view>
@@ -25,7 +25,7 @@
       <view class="scale" v-if="bmi != null">
         <view class="scale-bar">
           <view class="scale-fill" />
-          <view class="scale-cursor" :style="{ left: cursorLeft }" />
+          <view class="scale-cursor" :style="{ left: cursorLeft, backgroundColor: bmiColor(bmi) }" />
         </view>
         <view class="scale-marks">
           <text>偏瘦</text><text>正常</text><text>超重</text><text>肥胖</text>
@@ -211,6 +211,7 @@
 </template>
 
 <script setup>
+import { bmiColor } from "@/styles/tokens";
 import { computed, ref } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { authApi, statsApi } from "@/api";
@@ -706,10 +707,10 @@ onShow(() => {
   overflow: visible;
   background: linear-gradient(
     90deg,
-    var(--blue-fill) 0 20.6%,
-    var(--brand) 20.6% 52.9%,
-    var(--amber-fill) 52.9% 76.5%,
-    var(--red-fill) 76.5% 100%
+    var(--color-bmi-low) 0 20.6%,
+    var(--color-bmi-normal) 20.6% 52.9%,
+    var(--color-bmi-high) 52.9% 76.5%,
+    var(--color-bmi-obese) 76.5% 100%
   );
 }
 .scale-fill { height: 100%; }
@@ -931,11 +932,11 @@ onShow(() => {
   .pv { font-size: 36rpx; font-weight: 700; color: var(--ink); }
   .pl { font-size: 20rpx; color: var(--ink-3); margin-top: 8rpx; }
   &.hl {
-    background: var(--brand-tint);
+    background: var(--surface-2);
     border-radius: var(--r-md);
     padding: 16rpx 8rpx;
-    .pv { color: var(--brand-deep); }
-    .pl { color: var(--brand-deep); font-weight: 500; }
+    .pv { color: var(--ink); }
+    .pl { color: var(--ink); font-weight: 500; }
   }
 }
 .plan-sep {
@@ -956,8 +957,8 @@ onShow(() => {
     font-size: 44rpx;
     font-weight: 700;
     color: var(--ink);
-    &.hl { color: var(--brand-deep); }
-    &.up { color: var(--red); }
+    &.hl { color: var(--ink); }
+    &.up { color: var(--up); }
   }
   .sl {
     display: block;

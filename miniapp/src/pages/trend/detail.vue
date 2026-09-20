@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F1F3F9" background-color-top="#F1F3F9" background-color-bottom="#F1F3F9" page-style="background-color:#F1F3F9" />
+<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8" />
   <view class="detail-page">
     <view class="topbar" :style="{ paddingRight: menuInset + 'px' }">
       <view class="topbar-left">
@@ -103,6 +103,7 @@ import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
+import T from "@/styles/tokens";
 
 // 日视图与概览页同一口径：轴上的点 = 真实记录（不按自然日补空桶）。
 // 一屏显示 7 条（modes 里的 itemCount），更早的记录靠左右滑动查看，所以这里不能截断数据。
@@ -295,7 +296,7 @@ const visibleSeries = computed(() => {
       name: primaryName,
       pointShape: "circle",
       textSize: 9,
-      textColor: "#0A7A4E",
+      textColor: T.brand600,
       // 日视图只有 7 个点，数值直接标在点上；周/月/年点多，标了会糊成一片
       formatter: (value) => (isDay ? Number(value).toFixed(decimals.value) : ""),
       data: displayAxisData.value.map((item) => item.value),
@@ -421,15 +422,14 @@ function computeRange() {
 }
 
 function chartColors() {
-  // v4「晨蓝」：与 App.vue 令牌同源（brand #3B49B8 / avg #1187C0）
+  // Color System v3：与 styles/tokens.js 同源 —— 图表不彩虹化，一律 brand 三阶
   return {
-    bg: "#FFFFFF",
-    axis: "#5A6485",
-    grid: "#DFE3EE",
-    brand: "#3B49B8",
-    ink: "#141A33",
-    // 均线用蓝色系，跟靛蓝主色区分开
-    avg: "#1187C0",
+    bg: T.chartBg,
+    axis: T.axis,
+    grid: T.grid,
+    brand: T.data1,
+    ink: T.ink,
+    avg: T.data2,
   };
 }
 
@@ -744,7 +744,7 @@ onUnload(destroyChart);
   font-size: 17px;
   line-height: 1.1;
   font-weight: 700;
-  &.up { color: var(--red); }
+  &.up { color: var(--up); }
   &.down { color: var(--brand-deep); }
 }
 .summary-caption {
@@ -814,7 +814,7 @@ onUnload(destroyChart);
   margin-right: 5px;
   border-radius: 50%;
   &.raw { background: var(--brand); }
-  &.avg { background: var(--blue); }
+  &.avg { background: var(--data-2); }
 }
 
 @media (max-width: 720px) {
