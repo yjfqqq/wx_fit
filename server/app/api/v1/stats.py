@@ -1,6 +1,6 @@
 """趋势页数据与本地规则分析"""
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -32,11 +32,15 @@ from app.services.calc import (
     predict_goal_date,
     weekly_change_rate,
 )
+from app.services.ai_analysis import analyze, gather_stats, rule_analysis
 from app.services.summary import get_body_series, get_weight_series
 from app.schemas.auth import PlanOut
 from app.core.time import today_cn
 
 router = APIRouter(prefix="/stats", tags=["统计"])
+
+# 连续记录天数最多往前回溯多少天（够覆盖一整年）
+LOOKBACK_DAYS = 400
 
 
 def _profile_map(db: Session, user_id: int) -> tuple[UserProfile | None, Goal | None]:
@@ -219,15 +223,21 @@ def overview(
     if start_weight is not None and current is not None:
         total_lost = round(start_weight - current, 2)
 
+    # 连续记录天数：一次取回近 LOOKBACK 天汇总，再从今天往前数
     streak = 0
     cur = end
-    while True:
-        s = db.scalar(
-            select(DailySummary).where(
-                DailySummary.user_id == user.id, DailySummary.summary_date == cur
-            )
+    recent = db.scalars(
+        select(DailySummary)
+        .where(
+            DailySummary.user_id == user.id,
+            DailySummary.summary_date >= end - timedelta(days=LOOKBACK_DAYS),
         )
-        if s and (s.meal_count or s.exercise_count or s.weight_kg is not None):
+        .order_by(DailySummary.summary_date.desc())
+    ).all()
+    for s in recent:
+        if s.summary_date != cur:
+            break  # 当天没记录，连续就此断掉
+        if s.meal_count or s.exercise_count or s.weight_kg is not None:
             streak += 1
             cur -= timedelta(days=1)
         else:
@@ -322,8 +332,6 @@ def analysis(
     db: Session = Depends(get_db),
 ):
     """纯规则引擎输出洞察：评分、阶段判断、风险提醒、下一步建议"""
-    from app.services.ai_analysis import gather_stats, rule_analysis
-
     return rule_analysis(gather_stats(db, user.id, days))
 
 
@@ -338,6 +346,4 @@ def ai_analysis(
     优先调用 AI 模型输出；未配 KEY、超时、余额不足、接口失败时
     自动回退本地规则分析，source 字段标明实际来源。
     """
-    from app.services.ai_analysis import analyze
-
     return analyze(db, user.id, days)

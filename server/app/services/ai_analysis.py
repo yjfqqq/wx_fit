@@ -7,7 +7,7 @@
 
 import json
 import logging
-from datetime import date, timedelta
+from datetime import timedelta
 
 import httpx
 from sqlalchemy import func, select
@@ -180,7 +180,7 @@ def rule_analysis(s: dict) -> dict:
     completeness = s["completeness"]
     hit_rate = s["hit_rate"]
     budget = s["budget"]
-    profile, goal = s["profile"], s["goal"]
+    goal = s["goal"]
 
     # 趋势方向
     if rate is None:

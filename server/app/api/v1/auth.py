@@ -83,6 +83,25 @@ def _profile_out(user: User, profile: UserProfile | None) -> ProfileOut:
     )
 
 
+def _get_or_create_profile(db: Session, user_id: int) -> UserProfile:
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
+    if profile is None:
+        profile = UserProfile(user_id=user_id)
+        db.add(profile)
+        db.flush()
+    return profile
+
+
+def _store_avatar(user: User, data: bytes, ext: str) -> None:
+    """头像主存数据库（容器磁盘不可持久化）；本地文件仅作兼容保留"""
+    user.avatar_data = data
+    user.avatar_mime = _MIME_BY_EXT.get(ext, "image/png")
+    try:
+        user.avatar_url = _save_avatar_file(user.id, data, ext)
+    except OSError:  # 只读文件系统等情况不影响主流程
+        pass
+
+
 def _read_limited(stream, limit: int) -> bytes:
     """边读边判大小，超限立刻停。
 
@@ -189,16 +208,10 @@ def upload_avatar(
             status.HTTP_400_BAD_REQUEST, "头像仅支持 jpg / png / webp 格式"
         )
 
-    user.avatar_data = data
-    user.avatar_mime = _MIME_BY_EXT.get(ext, "image/png")
-    try:
-        user.avatar_url = _save_avatar_file(user.id, data, ext)
-    except OSError:
-        pass
+    _store_avatar(user, data, ext)
     db.commit()
 
-    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    return _profile_out(user, profile)
+    return _profile_out(user, _get_or_create_profile(db, user.id))
 
 
 @router.post(
@@ -234,16 +247,10 @@ def upload_avatar_base64(
         )
 
     # 主存数据库（容器磁盘不可持久化，重启/扩缩容就没了）；本地文件仅作兼容保留
-    user.avatar_data = data
-    user.avatar_mime = _MIME_BY_EXT.get(ext, "image/png")
-    try:
-        user.avatar_url = _save_avatar_file(user.id, data, ext)
-    except OSError:  # 只读文件系统等情况不影响主流程
-        pass
+    _store_avatar(user, data, ext)
     db.commit()
 
-    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    return _profile_out(user, profile)
+    return _profile_out(user, _get_or_create_profile(db, user.id))
 
 
 @router.get(
@@ -274,12 +281,9 @@ def get_avatar_data(user: User = Depends(get_current_user)):
 
 @router.get("/me", response_model=ProfileOut, summary="当前用户资料")
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    if profile is None:
-        profile = UserProfile(user_id=user.id)
-        db.add(profile)
-        db.commit()
-        db.refresh(profile)
+    profile = _get_or_create_profile(db, user.id)
+    db.commit()
+    db.refresh(profile)
     return _profile_out(user, profile)
 
 
@@ -289,11 +293,7 @@ def update_profile(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    if profile is None:
-        profile = UserProfile(user_id=user.id)
-        db.add(profile)
-        db.flush()
+    profile = _get_or_create_profile(db, user.id)
 
     for field in ("gender", "birthday", "height_cm", "activity_level"):
         value = getattr(body, field)

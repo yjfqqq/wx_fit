@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-import app.models
+import app.models  # noqa: F401  确保全部模型已注册
 from app.api.v1 import food_text, records
 from app.core.config import settings
 from app.core.database import Base, get_db
@@ -77,7 +77,7 @@ class TextEstimateTest(unittest.TestCase):
 
         original = httpx.AsyncClient
         with patch(
-            "app.services.food_text.httpx.AsyncClient",
+            "app.services.ai_client.httpx.AsyncClient",
             side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
         ):
             return self.client.post("/foods/text/estimate", json={"text": text})

@@ -1,10 +1,10 @@
 """食物库、自定义食物、运动库查询"""
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-
-from datetime import date, timedelta
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
@@ -144,10 +144,6 @@ def delete_custom_food(
 # ---------------------------------------------------------------- 收藏 / 常吃
 
 
-def _fav_out(f: FavoriteFood) -> FavoriteOut:
-    return FavoriteOut.model_validate(f)
-
-
 @router.get("/foods/favorites", response_model=list[FavoriteOut], summary="我的收藏食物")
 def list_favorites(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
@@ -157,7 +153,7 @@ def list_favorites(
         .where(FavoriteFood.user_id == user.id)
         .order_by(FavoriteFood.use_count.desc(), FavoriteFood.id.desc())
     ).all()
-    return [_fav_out(r) for r in rows]
+    return [FavoriteOut.model_validate(r) for r in rows]
 
 
 @router.get(
@@ -270,7 +266,7 @@ def add_favorite(
         fav.name = body.name
     db.commit()
     db.refresh(fav)
-    return _fav_out(fav)
+    return FavoriteOut.model_validate(fav)
 
 
 @router.delete("/foods/favorites/{fav_id}", summary="取消收藏")

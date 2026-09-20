@@ -15,15 +15,6 @@ from app.models.record import WeightRecord
 from app.services.wx_message import send_remind
 
 
-def _now_local() -> datetime:
-    """统一用北京时间判断，不依赖容器时区（镜像未设 TZ 时 datetime.now() 是 UTC）。
-
-    过去这里用 zoneinfo + utcnow 偏移自己算了一遍，现在收敛到 app.core.time，
-    和 records / stats / calc 等业务模块共用同一套实现，避免两处漂移。
-    """
-    return now_cn_naive()
-
-
 def send_pending_reminds(
     force: bool = False,
     now: datetime | None = None,
@@ -39,7 +30,7 @@ def send_pending_reminds(
     if not settings.WX_TEMPLATE_ID:
         return {"skipped": "WX_TEMPLATE_ID 未配置，提醒功能未启用"}
 
-    now = now or _now_local()
+    now = now or now_cn_naive()
     if not force and now.hour != settings.WX_REMIND_HOUR:
         return {"skipped": f"当前 {now.hour} 点 ≠ 设定 {settings.WX_REMIND_HOUR} 点"}
 

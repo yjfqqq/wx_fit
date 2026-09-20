@@ -5,15 +5,12 @@ chat/completions，只把输入从「图片」换成「用户口述的一餐」�
 用户输入仅本次转发，不存储、不写入日志。
 """
 
-import asyncio
-import json
-
-import httpx
 from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.core.config import settings
 from app.schemas.food_photo import RecognitionOut
+from app.services.ai_client import chat_json
 
 
 def text_estimate_configured() -> bool:
@@ -38,34 +35,19 @@ async def estimate_food_text(text: str) -> RecognitionOut:
         raise HTTPException(503, "热量估算暂未开通，可手填或用食物库")
     timeout = min(max(settings.AI_TIMEOUT, 1), 12)
     try:
-        # 限制整个调用时间，而非仅限制单次网络读取，为云托管响应留出余量。
-        async with asyncio.timeout(timeout):
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(
-                    settings.AI_API_BASE.strip().rstrip("/") + "/chat/completions",
-                    headers={"Authorization": f"Bearer {settings.AI_API_KEY.strip()}"},
-                    json={
-                        "model": settings.AI_MODEL.strip(),
-                        "thinking": {"type": "disabled"},
-                        "response_format": {"type": "json_object"},
-                        "messages": [
-                            {"role": "system", "content": PROMPT},
-                            {"role": "user", "content": f"我吃了：{text}"},
-                        ],
-                        "max_tokens": 1000,
-                    },
-                )
-                response.raise_for_status()
-                content = response.json()["choices"][0]["message"]["content"]
-                # 兼容部分模型包裹的 Markdown，其他异常输出一律拒绝。
-                if content.strip().startswith("```"):
-                    content = "\n".join(content.strip().splitlines()[1:-1])
-                result = RecognitionOut.model_validate(json.loads(content))
-    except (TimeoutError, httpx.TimeoutException):
-        raise HTTPException(504, "估算超时，请重试") from None
-    except httpx.HTTPError:
-        raise HTTPException(502, "估算服务暂时不可用，请稍后重试") from None
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, ValidationError):
+        data = await chat_json(
+            [
+                {"role": "system", "content": PROMPT},
+                {"role": "user", "content": f"我吃了：{text}"},
+            ],
+            settings.AI_MODEL,
+            timeout,
+            timeout_msg="估算超时，请重试",
+            unavailable_msg="估算服务暂时不可用，请稍后重试",
+            malformed_msg="估算结果不完整，请重试",
+        )
+        result = RecognitionOut.model_validate(data)
+    except ValidationError:
         raise HTTPException(502, "估算结果不完整，请重试") from None
     if not result.items:
         raise HTTPException(422, "没看懂这餐吃了什么，换个说法再试试")

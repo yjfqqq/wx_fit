@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.time import TZ_CN, today_cn
 from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
 from app.models.food_photo import PhotoMealSubmission
 from app.models.record import (
@@ -17,7 +18,7 @@ from app.models.record import (
     StepRecord,
     WeightRecord,
 )
-from app.models.user import User, UserProfile
+from app.models.user import User
 from app.schemas.record import (
     CopyMealIn,
     ExerciseIn,
@@ -34,8 +35,7 @@ from app.schemas.record import (
 from app.services.calc import estimate_exercise_calories
 from app.services.summary import recalc_daily_summary
 from app.services.wechat import WeChatLoginError, code2session_ex
-from app.services.werun import _TZ_CN, decrypt_werun
-from app.core.time import today_cn
+from app.services.werun import decrypt_werun
 
 router = APIRouter(prefix="/records", tags=["记录"])
 
@@ -49,6 +49,31 @@ def _weight_kg_for_calc(db: Session, user_id: int) -> float:
         .limit(1)
     )
     return float(row) if row else 60.0
+
+
+def _delete_record(db: Session, model, record_id: int, user_id: int) -> None:
+    """删除一条归属当前用户的记录，删除后重算当日汇总"""
+    rec = db.get(model, record_id)
+    if rec is None or rec.user_id != user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "记录不存在")
+    day = rec.record_date
+    db.delete(rec)
+    db.commit()
+    recalc_daily_summary(db, user_id, day)
+    db.commit()
+
+
+def _bump_favorite(db: Session, user_id: int, source: str, ref_id: int) -> None:
+    """一键记录过的食物自动计入「常吃」，收藏项顺带累计使用次数"""
+    fav = db.scalar(
+        select(FavoriteFood).where(
+            FavoriteFood.user_id == user_id,
+            FavoriteFood.source == source,
+            FavoriteFood.ref_id == ref_id,
+        )
+    )
+    if fav is not None:
+        fav.use_count = (fav.use_count or 0) + 1
 
 
 @router.delete("/all", summary="清除当前用户的全部记录")
@@ -134,20 +159,11 @@ def delete_weight(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    rec = db.get(WeightRecord, record_id)
-    if rec is None or rec.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "记录不存在")
-    day = rec.record_date
-    db.delete(rec)
-    db.commit()
-    recalc_daily_summary(db, user.id, day)
-    db.commit()
+    _delete_record(db, WeightRecord, record_id, user.id)
     return {"ok": True}
 
 
 # ------------------------------ 饮食 ------------------------------
-
-
 @router.post("/meal", response_model=MealOut, summary="记录饮食")
 def add_meal(
     body: MealIn,
@@ -180,15 +196,7 @@ def add_meal(
         rec.carbs = round(float(food.carbs) * ratio, 1)
 
         # 一键记录过的食物自动计入「常吃」，收藏项也顺带累计使用次数
-        fav = db.scalar(
-            select(FavoriteFood).where(
-                FavoriteFood.user_id == user.id,
-                FavoriteFood.source == body.food_source,
-                FavoriteFood.ref_id == body.food_id,
-            )
-        )
-        if fav is not None:
-            fav.use_count = (fav.use_count or 0) + 1
+        _bump_favorite(db, user.id, body.food_source, body.food_id)
     elif body.calories is not None:
         # 快速记录：热量来自 AI 估算或用户手填，没有三大营养素
         rec.calories = round(body.calories, 1)
@@ -236,15 +244,7 @@ def add_meal_batch(
         rows.append(rec)
 
         # 与单条记录一致：记过的收藏食物累计使用次数，常吃排序靠它
-        fav = db.scalar(
-            select(FavoriteFood).where(
-                FavoriteFood.user_id == user.id,
-                FavoriteFood.source == item.food_source,
-                FavoriteFood.ref_id == food.id,
-            )
-        )
-        if fav is not None:
-            fav.use_count = (fav.use_count or 0) + 1
+        _bump_favorite(db, user.id, item.food_source, food.id)
 
     db.add_all(rows)
     db.commit()
@@ -367,14 +367,7 @@ def delete_meal(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    rec = db.get(MealRecord, record_id)
-    if rec is None or rec.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "记录不存在")
-    day = rec.record_date
-    db.delete(rec)
-    db.commit()
-    recalc_daily_summary(db, user.id, day)
-    db.commit()
+    _delete_record(db, MealRecord, record_id, user.id)
     return {"ok": True}
 
 
@@ -404,7 +397,7 @@ async def sync_steps(
         steps = item.get("step")
         if ts is None or steps is None:
             continue
-        day = datetime.fromtimestamp(int(ts), tz=_TZ_CN).date()
+        day = datetime.fromtimestamp(int(ts), tz=TZ_CN).date()
         rec = db.scalar(
             select(StepRecord).where(
                 StepRecord.user_id == user.id, StepRecord.record_date == day
@@ -503,12 +496,5 @@ def delete_exercise(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    rec = db.get(ExerciseRecord, record_id)
-    if rec is None or rec.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "记录不存在")
-    day = rec.record_date
-    db.delete(rec)
-    db.commit()
-    recalc_daily_summary(db, user.id, day)
-    db.commit()
+    _delete_record(db, ExerciseRecord, record_id, user.id)
     return {"ok": True}

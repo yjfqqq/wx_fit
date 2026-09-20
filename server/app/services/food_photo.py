@@ -1,16 +1,14 @@
 """照片仅在本次调用中转发到配置的视觉服务，不存储或写入日志。"""
 
-import asyncio
 import base64
 import binascii
-import json
 
-import httpx
 from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.core.config import settings
 from app.schemas.food_photo import RecognitionOut
+from app.services.ai_client import chat_json
 
 
 def vision_configured() -> bool:
@@ -52,37 +50,22 @@ async def recognize_food(value: str) -> RecognitionOut:
         raise HTTPException(503, "拍照识别暂未开通，请先使用快速记录或食物库")
     timeout = min(max(settings.FOOD_VISION_TIMEOUT, 1), 12)
     try:
-        # 限制整个调用时间，而非仅限制单次网络读取，为云托管响应留出余量。
-        async with asyncio.timeout(timeout):
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(
-                    settings.AI_API_BASE.strip().rstrip("/") + "/chat/completions",
-                    headers={"Authorization": f"Bearer {settings.AI_API_KEY.strip()}"},
-                    json={
-                        "model": settings.FOOD_VISION_MODEL.strip(),
-                        "thinking": {"type": "disabled"},
-                        "response_format": {"type": "json_object"},
-                        "messages": [
-                            {"role": "system", "content": PROMPT},
-                            {"role": "user", "content": [
-                                {"type": "image_url", "image_url": {"url": data_uri}},
-                                {"type": "text", "text": "识别这张食物照片，只返回JSON。"},
-                            ]},
-                        ],
-                        "max_tokens": 1000,
-                    },
-                )
-                response.raise_for_status()
-                content = response.json()["choices"][0]["message"]["content"]
-                # 兼容部分模型包裹的 Markdown，其他异常输出一律拒绝。
-                if content.strip().startswith("```"):
-                    content = "\n".join(content.strip().splitlines()[1:-1])
-                result = RecognitionOut.model_validate(json.loads(content))
-    except (TimeoutError, httpx.TimeoutException):
-        raise HTTPException(504, "识别超时，请重试或换一张更清晰的照片") from None
-    except httpx.HTTPError:
-        raise HTTPException(502, "识别服务暂时不可用，请稍后重试") from None
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, ValidationError):
+        data = await chat_json(
+            [
+                {"role": "system", "content": PROMPT},
+                {"role": "user", "content": [
+                    {"type": "image_url", "image_url": {"url": data_uri}},
+                    {"type": "text", "text": "识别这张食物照片，只返回JSON。"},
+                ]},
+            ],
+            settings.FOOD_VISION_MODEL,
+            timeout,
+            timeout_msg="识别超时，请重试或换一张更清晰的照片",
+            unavailable_msg="识别服务暂时不可用，请稍后重试",
+            malformed_msg="识别结果不完整，请重新拍照",
+        )
+        result = RecognitionOut.model_validate(data)
+    except ValidationError:
         raise HTTPException(502, "识别结果不完整，请重新拍照") from None
     if not result.items:
         raise HTTPException(422, "没有识别到清晰的食物，请靠近食物重新拍照")

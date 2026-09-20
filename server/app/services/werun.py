@@ -14,12 +14,7 @@ import json
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from app.core.config import settings
-from app.core.time import TZ_CN
 from app.services.wechat import WeChatLoginError
-
-# stepInfoList 的时间戳按中国时区划分自然日，容器默认 UTC，取日期时固定 +8。
-# 时区定义已收敛到 app.core.time，这里保留旧名给 records.py 用
-_TZ_CN = TZ_CN
 
 
 def decrypt_werun(session_key: str, encrypted_data: str, iv: str) -> list[dict]:

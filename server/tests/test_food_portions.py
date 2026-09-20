@@ -16,7 +16,7 @@ from sqlalchemy import create_engine, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
-import app.models  # noqa: E402
+import app.models  # noqa: E402,F401  确保全部模型已注册
 from app.core.database import Base, get_db  # noqa: E402
 from app.db.food_portions import (  # noqa: E402
     COMMON_UNITS,

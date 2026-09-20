@@ -179,7 +179,7 @@ def repair_favorite_portions(db) -> int:
     """
     mig = "repair_favorite_portions"
     if migration_applied(db, mig):
-        print(f"[skip] 收藏份量修复已执行过，跳过")
+        print("[skip] 收藏份量修复已执行过，跳过")
         return 0
 
     favorites = db.query(FavoriteFood).filter(FavoriteFood.amount_g == 100).all()

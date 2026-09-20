@@ -35,8 +35,3 @@ def now_cn_naive() -> datetime:
     所以落库统一用这一个。
     """
     return datetime.now(TZ_CN).replace(tzinfo=None)
-
-
-def days_ago_cn(days: int) -> date:
-    """北京时间往前推 n 天"""
-    return today_cn() - timedelta(days=days)
