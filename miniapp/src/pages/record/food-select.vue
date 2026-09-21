@@ -1,6 +1,8 @@
 <template>
 <page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="选择食物" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
+    <!-- ============ 固定头：Tab + 搜索 + 分类（滚动时钉在顶部） ============ -->
+    <view class="head-fix">
     <!-- ============ 三个 Tab：常吃 / 日常 / 自定义 ============ -->
     <view class="ftabs" role="tablist" aria-label="食物来源">
       <view
@@ -53,6 +55,7 @@
         </view>
       </view>
     </scroll-view>
+    </view>
 
     <!-- ============ 自定义 Tab：创建入口 ============ -->
     <view v-if="activeTab === 'custom'" class="ce" @click="goCreate">
@@ -73,7 +76,7 @@
         :key="f.key"
         class="row"
         :class="{ sel: !!selected[f.key] }"
-        @click="toggleSelect(f)"
+        @click="onRowTap(f)"
       >
         <!-- 图片：有就用真实图，没有用项目统一的食物占位图 -->
         <image v-if="f.image" :src="f.image" class="row-img" mode="aspectFill" />
@@ -118,14 +121,74 @@
     </view>
   </view>
 
-  <!-- ============ 底部固定操作栏 ============ -->
-  <view class="bar">
+  <!-- ============ 底部固定操作栏（份量弹层打开时隐藏） ============ -->
+  <view class="bar" v-show="!portionSheet">
     <view class="bar-sum">
       <text class="bs-l">已选 {{ selectedCount }} 种</text>
       <text class="bs-v num">预计 {{ totalKcal }} 千卡<text class="bs-meal"> · 加入{{ mealLabel }}</text></text>
     </view>
     <view class="bar-btn" :class="{ off: !selectedCount }" @click="addSelected">
       <text>{{ adding ? "添加中…" : selectedCount ? `添加 ${selectedCount} 种` : "添加" }}</text>
+    </view>
+  </view>
+
+  <!-- ============ 份量弹层：先填克数再加入（数字键盘 + 份/克切换） ============ -->
+  <view v-if="portionSheet" class="pm-mask" @click="closePortion" @touchmove.stop.prevent="pmNoop">
+    <view class="pm-panel" @click.stop>
+      <view class="pm-head">
+        <view class="pm-head-ph" />
+        <text class="pm-title ellipsis">{{ portionSheet.f.name }}</text>
+        <view class="pm-close hit" aria-label="关闭" @click="closePortion"><text>×</text></view>
+      </view>
+
+      <view class="pm-nutri">
+        <view class="pn-item">
+          <text class="pn-b num">{{ Math.round(portionSheet.f.calories_per_100g) }} 千卡</text>
+          <text class="pn-s">100 克</text>
+        </view>
+        <view class="pn-item">
+          <text class="pn-b num">{{ portionSheet.f.carbs100 }} 克</text>
+          <text class="pn-s">碳水</text>
+        </view>
+        <view class="pn-item">
+          <text class="pn-b num">{{ portionSheet.f.protein100 }} 克</text>
+          <text class="pn-s">蛋白质</text>
+        </view>
+        <view class="pn-item">
+          <text class="pn-b num">{{ portionSheet.f.fat100 }} 克</text>
+          <text class="pn-s">脂肪</text>
+        </view>
+      </view>
+
+      <view class="pm-input">
+        <view class="pm-num-wrap">
+          <view class="pm-num-row">
+            <text class="pm-num num">{{ portionQty || 0 }}</text>
+            <view class="pm-caret" />
+          </view>
+          <view class="pm-underline" />
+        </view>
+        <view class="pm-units">
+          <text
+            v-for="o in portionSheet.options"
+            :key="o.key"
+            class="pm-unit"
+            :class="{ on: portionUnitKey === o.key }"
+            @click="switchUnit(o.key)"
+          >{{ o.label }}</text>
+        </view>
+        <text class="pm-kcal num">≈ {{ portionKcal }} 千卡</text>
+      </view>
+
+      <view class="pm-btn" :class="{ off: !(Number(portionQty) > 0) }" @click="confirmPortion">
+        <text>确定</text>
+      </view>
+
+      <view class="pm-pad">
+        <view v-for="k in PAD_KEYS" :key="k" class="pm-key" hover-class="pm-key-hover" @click="padKey(k)">
+          <text class="pm-key-t" :class="{ del: k === 'del' }">{{ k === "del" ? "⌫" : k }}</text>
+        </view>
+      </view>
     </view>
   </view>
 </template>
@@ -136,6 +199,8 @@ import { onLoad, onShow } from "@dcloudio/uni-app";
 import { foodApi, recordApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
+import { GRAM_KEY, unitOptionsOf, quantityAfterSwitch, totalGramsOf } from "@/utils/portion-unit";
+import { setTabBarHidden } from "@/utils/tabbar";
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
@@ -222,8 +287,12 @@ function normFood(f) {
     category: f.category || "自定义",
     is_custom: !!f.is_custom,
     calories_per_100g: Number(f.calories_per_100g) || 0,
+    carbs100: Number(f.carbs) || 0,
+    protein100: Number(f.protein) || 0,
+    fat100: Number(f.fat) || 0,
     common_unit: f.common_unit || "克",
     unit_weight_g: amount,
+    unit_sizes: Array.isArray(f.unit_sizes) ? f.unit_sizes : [],
     image: f.image || f.image_url || f.imageUrl || "",
     amount_g: amount,
     kcal: Math.round(((Number(f.calories_per_100g) || 0) * amount) / 100),
@@ -242,8 +311,12 @@ function normFav(d) {
     category: d.category || "自定义",
     is_custom: d.source === "custom",
     calories_per_100g: Number(d.calories_per_100g) || 0,
+    carbs100: Number(d.carbs) || 0,
+    protein100: Number(d.protein) || 0,
+    fat100: Number(d.fat) || 0,
     common_unit: d.unit_name || d.common_unit || "克",
     unit_weight_g: Number(d.unit_weight_g) || amount,
+    unit_sizes: Array.isArray(d.unit_sizes) ? d.unit_sizes : [],
     image: "",
     amount_g: amount,
     kcal: Number(d.kcal) || Math.round(((Number(d.calories_per_100g) || 0) * amount) / 100),
@@ -252,36 +325,19 @@ function normFav(d) {
   };
 }
 
-/** 份量文案：1个 · 50g；单位是克时只显示克数 */
-function servingText(item) {
-  const grams = Math.round(item.amount_g);
-  const unit = item.common_unit || "克";
-  if (unit === "克" || unit === "g") return `${grams}g`;
-  return `1${unit} · ${grams}g`;
-}
-
-/** 按 Tab 组装展示文案：日常看每 100g，常吃/自定义看这一份 */
-function decorate(item, tab) {
+/** 组装展示文案：三个 tab 统一「千卡/100g」口径，行几何完全一致（星标/热量对齐） */
+function decorate(item) {
   const per100 = Math.round(item.calories_per_100g);
-  if (tab === "daily") {
-    const unit = item.common_unit || "克";
-    const per = unit === "克" ? `100g` : `1${unit}约${Math.round(item.unit_weight_g)}g`;
-    return {
-      ...item,
-      sub: `${item.category} · ${per}`,
-      kcalText: `${per100} 千卡/100g`,
-    };
-  }
   return {
     ...item,
-    sub: servingText(item),
-    kcalText: `${item.kcal} 千卡`,
+    sub: item.category,
+    kcalText: `${per100} 千卡/100g`,
   };
 }
 
-const favCards = computed(() => favList.value.map((d) => decorate(normFav(d), "favorite")));
-const customCards = computed(() => customList.value.map((f) => decorate(normFood(f), "custom")));
-const dailyCards = computed(() => dailyList.value.map((f) => decorate(normFood(f), "daily")));
+const favCards = computed(() => favList.value.map((d) => decorate(normFav(d))));
+const customCards = computed(() => customList.value.map((f) => decorate(normFood(f))));
+const dailyCards = computed(() => dailyList.value.map((f) => decorate(normFood(f))));
 
 const visibleList = computed(() => {
   let base;
@@ -484,6 +540,106 @@ function toggleSelect(f) {
   };
 }
 
+// ---------------- 份量弹层：先填克数再加入 ----------------
+const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"];
+const portionSheet = ref(null); // { f, options }
+const portionQty = ref("100");
+const portionUnitKey = ref(GRAM_KEY);
+
+function pmNoop() {}
+
+function onRowTap(f) {
+  // 已选中的再点一下 = 取消；未选中则先弹份量填写
+  if (selected.value[f.key]) return toggleSelect(f);
+  openPortion(f);
+}
+
+function openPortion(f) {
+  const isGram = !f.common_unit || f.common_unit === "克" || f.common_unit === "g";
+  const options = isGram
+    ? [{ key: GRAM_KEY, label: "克", grams: 1 }]
+    : unitOptionsOf(f);
+  portionSheet.value = { f, options };
+  if (options.length > 1) {
+    portionUnitKey.value = options[1].key; // 默认 1 份
+    portionQty.value = "1";
+  } else {
+    portionUnitKey.value = GRAM_KEY;
+    portionQty.value = String(Math.round(f.unit_weight_g) || 100);
+  }
+  // 弹层打开时藏起底部 tabBar（非 tab 页没有实例时是安全的空操作）
+  setTabBarHidden(true);
+}
+
+function closePortion() {
+  portionSheet.value = null;
+  setTabBarHidden(false);
+}
+
+function switchUnit(key) {
+  if (key === portionUnitKey.value) return;
+  portionQty.value = quantityAfterSwitch({
+    options: portionSheet.value.options,
+    from: portionUnitKey.value,
+    to: key,
+    qty: portionQty.value,
+    fallbackGrams: portionSheet.value.f.unit_weight_g || 100,
+  });
+  if (portionQty.value === "") {
+    const hit = portionSheet.value.options.find((o) => o.key === key);
+    portionQty.value = String(Math.round(Number(hit && hit.grams)) || 100);
+  }
+  portionUnitKey.value = key;
+}
+
+function padKey(k) {
+  if (k === "del") {
+    portionQty.value = portionQty.value.slice(0, -1);
+    return;
+  }
+  if (k === ".") {
+    if (!portionQty.value.includes(".")) portionQty.value = (portionQty.value || "0") + ".";
+    return;
+  }
+  const next = portionQty.value + k;
+  const num = Number(next);
+  if (!Number.isFinite(num) || num > 5000) return; // 与后端 amount_g 上限一致
+  if (next.replace(".", "").length > 6) return;
+  portionQty.value = next;
+}
+
+const portionGrams = computed(() => {
+  if (!portionSheet.value) return 0;
+  return totalGramsOf(
+    portionSheet.value.options,
+    portionUnitKey.value,
+    Number(portionQty.value),
+    portionSheet.value.f.unit_weight_g || 100
+  );
+});
+const portionKcal = computed(() =>
+  Math.round(((portionSheet.value?.f.calories_per_100g || 0) * portionGrams.value) / 100)
+);
+
+function confirmPortion() {
+  const ps = portionSheet.value;
+  if (!ps) return;
+  const grams = Math.round(portionGrams.value * 10) / 10;
+  if (!(grams > 0)) return uni.showToast({ title: "先填写份量", icon: "none" });
+  selected.value = {
+    ...selected.value,
+    [ps.f.key]: {
+      key: ps.f.key,
+      source: ps.f.source,
+      ref_id: ps.f.ref_id,
+      name: ps.f.name,
+      amount_g: grams,
+      kcal: Math.round((ps.f.calories_per_100g * grams) / 100),
+    },
+  };
+  closePortion();
+}
+
 /** ★ 收藏 / 取消收藏：与「本次是否加入这一餐」完全独立 */
 async function toggleFavorite(f) {
   try {
@@ -570,9 +726,19 @@ async function addSelected() {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  padding: 24rpx var(--pad-x) calc(200rpx + env(safe-area-inset-bottom));
+  padding: 0 var(--pad-x) calc(200rpx + env(safe-area-inset-bottom));
   background: var(--bg);
   box-sizing: border-box;
+}
+
+/* 固定头：Tab + 搜索 + 分类，滚动时钉在顶部（负 margin 全幅铺底，避免两侧透出） */
+.head-fix {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: 0 calc(-1 * var(--pad-x));
+  padding: 24rpx var(--pad-x) 16rpx;
+  background: var(--bg);
 }
 
 /* 数字统一等宽，避免热量/数量跳动 */
@@ -706,23 +872,28 @@ async function addSelected() {
   color: var(--ink-3);
 }
 
-/* ============ 食物列表 ============ */
+/* ============ 食物列表：整块白底 + 行分隔线 ============ */
 .list {
   margin-top: 20rpx;
+  background: var(--surface);
+  border-radius: 24rpx;
+  padding: 8rpx 20rpx;
 }
 .row {
+  position: relative; /* 星标以整行为定位基准，不随千卡文字宽度摆动 */
   display: flex;
   align-items: center;
   gap: 20rpx;
-  padding: 20rpx;
-  margin-bottom: 16rpx;
-  background: var(--surface-2);
-  border: 1rpx solid transparent;
-  border-radius: 24rpx;
-  transition: background var(--d-fast) var(--e-out), border-color var(--d-fast) var(--e-out);
+  padding: 20rpx 0;
+  background: transparent;
+  border-bottom: 1rpx solid var(--surface-2);
+  transition: background var(--d-fast) var(--e-out);
+  &:last-child {
+    border-bottom: none;
+  }
   &.sel {
-    background: var(--surface-2);
-    border-color: var(--brand-400);
+    background: var(--brand-tint);
+    border-radius: 16rpx;
   }
 }
 .row-img {
@@ -746,14 +917,15 @@ async function addSelected() {
   flex: 1;
   min-width: 0;
 }
+/* 收藏星标钉死在名称区右端：任何行都在同一位置 */
 .row-name-wrap {
   display: flex;
   align-items: center;
-  gap: 10rpx;
 }
 .row-name {
   flex: 1;
   min-width: 0;
+  padding-right: 110rpx; /* 给星标区让位：名字再长也在星标前截断 */
   font-size: 28rpx;
   font-weight: 600;
   color: var(--ink-2);
@@ -762,6 +934,10 @@ async function addSelected() {
   text-overflow: ellipsis;
 }
 .row-star {
+  position: absolute;
+  right: 200rpx;
+  top: 50%;
+  transform: translateY(-50%);
   flex: none;
   width: 52rpx;
   height: 52rpx;
@@ -790,7 +966,9 @@ async function addSelected() {
   gap: 10rpx;
 }
 .row-kcal {
-  font-size: 25rpx;
+  flex: none;
+  white-space: nowrap;
+  font-size: 24rpx;
   font-weight: 700;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
@@ -893,6 +1071,191 @@ async function addSelected() {
   }
   &.off {
     background: var(--surface-3);
+  }
+}
+
+/* ============ 份量弹层：数字键盘 + 份/克切换 ============ */
+.pm-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  background: var(--color-mask);
+  display: flex;
+  align-items: flex-end;
+}
+.pm-panel {
+  width: 100%;
+  background: var(--card);
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 24rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.pm-head {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.pm-close {
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 52rpx;
+  color: var(--ink-3);
+  line-height: 1;
+}
+.pm-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+.pm-head-ph {
+  width: 64rpx;
+  flex: none;
+}
+.pm-nutri {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 24rpx;
+  padding-bottom: 24rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+.pn-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
+}
+.pn-b {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pn-s {
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+.pm-input {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 30rpx 0 24rpx;
+}
+/* 数字 + 闪烁光标 + 等宽下划线：表明这里可以直接输入 */
+.pm-num-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.pm-num-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.pm-num {
+  font-size: 88rpx;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--ink);
+  min-height: 96rpx;
+}
+.pm-caret {
+  width: 5rpx;
+  height: 76rpx;
+  margin-left: 8rpx;
+  margin-bottom: 12rpx;
+  border-radius: 3rpx;
+  background: var(--brand-600);
+  animation: pm-blink 1.1s steps(1) infinite;
+}
+@keyframes pm-blink {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0;
+  }
+}
+.pm-underline {
+  height: 4rpx;
+  border-radius: 2rpx;
+  background: var(--ink);
+  margin-top: 10rpx;
+}
+.pm-units {
+  display: flex;
+  align-items: center;
+  gap: 36rpx;
+  margin-top: 24rpx; /* 和上面的数值拉开距离 */
+}
+.pm-unit {
+  font-size: 32rpx;
+  color: var(--ink-3);
+  padding-bottom: 6rpx;
+  border-bottom: 4rpx solid transparent;
+  &.on {
+    color: var(--ink);
+    font-weight: 700;
+    border-bottom-color: var(--brand-600);
+  }
+}
+.pm-kcal {
+  font-size: 22rpx;
+  color: var(--ink-3);
+  min-height: 30rpx;
+}
+.pm-btn {
+  height: 88rpx;
+  border-radius: 999rpx;
+  background: var(--brand-600);
+  color: var(--on-brand);
+  font-size: 30rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &.off {
+    opacity: 0.5;
+  }
+  &:active {
+    opacity: 0.85;
+  }
+}
+.pm-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+  margin-top: 20rpx;
+}
+.pm-key {
+  height: 92rpx;
+  border-radius: 16rpx;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pm-key-hover {
+  background: var(--color-primary-alpha-0-1);
+}
+.pm-key-t {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: var(--ink);
+  &.del {
+    font-size: 40rpx;
+    color: var(--ink-2);
   }
 }
 </style>

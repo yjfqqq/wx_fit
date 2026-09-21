@@ -1,9 +1,9 @@
 <template>
   <view class="card diet-score">
-    <!-- 卡头：● 饮食评分 ✦AI · 右侧日期 -->
+    <!-- 卡头：🔥 饮食评分 ✦AI · 右侧日期（与「记录饮食」卡头同源） -->
     <view class="card-head">
       <view class="head-l">
-        <text class="head-dot c-amber" />
+        <AppIcon name="flame" size="38" color="var(--icon-food)" />
         <text class="card-title">饮食评分</text>
         <view class="ai-chip">
           <text class="ai-chip-star">✦</text>
@@ -47,9 +47,13 @@
 
       <!-- 营养完成情况 -->
       <view class="ds-nutrients">
-        <text class="ds-sec-title">营养完成情况</text>
+        <view class="ds-sec-title">
+          <AppIcon name="list-details" size="30" color="var(--icon-food)" />
+          <text>营养完成情况</text>
+        </view>
         <view class="ds-nrow" v-for="n in result.nutrients" :key="n.key">
           <view class="ds-nrow-top">
+            <AppIcon :name="NUTRI_ICONS[n.key] || 'flame'" size="28" :color="NUTRI_COLORS[n.key] || 'var(--icon-food)'" />
             <text class="ds-nname">{{ n.name }}</text>
             <text class="ds-nval num">
               {{ n.current }} / {{ n.target || "--" }}{{ n.unit }}
@@ -88,6 +92,7 @@
 
 <script setup>
 import { computed } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 
 const props = defineProps({
   // calculateDietScore() 的结果；无记录时为 null
@@ -98,6 +103,15 @@ const props = defineProps({
 });
 
 defineEmits(["refresh"]);
+
+// 营养行图标/配色：总热量=火焰（饮食橙），碳水=面包，蛋白质=肉，脂肪=奶酪
+const NUTRI_ICONS = { calorie: "flame", carbs: "bread", protein: "meat", fat: "cheese" };
+const NUTRI_COLORS = {
+  calorie: "var(--icon-food)",
+  carbs: "var(--color-carb)",
+  protein: "var(--color-protein)",
+  fat: "var(--color-fat)",
+};
 
 // 评分环进度：UI 封顶 100%
 const ringPercent = computed(() =>
@@ -129,14 +143,7 @@ const ringPercent = computed(() =>
 .diet-score .card-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: var(--ink-2);
-}
-.diet-score .head-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  background: var(--amber-fill, var(--icon-warn));
-  flex-shrink: 0;
+  color: var(--ink); /* 与「记录饮食」卡头同色 */
 }
 
 /* 卡头 */
@@ -281,7 +288,9 @@ const ringPercent = computed(() =>
   margin-top: 24rpx;
 }
 .ds-sec-title {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   font-size: 26rpx;
   font-weight: 700;
   color: var(--ink-2);
@@ -291,8 +300,8 @@ const ringPercent = computed(() =>
 }
 .ds-nrow-top {
   display: flex;
-  align-items: baseline;
-  gap: 14rpx;
+  align-items: center;
+  gap: 10rpx;
 }
 .ds-nname {
   flex-shrink: 0;

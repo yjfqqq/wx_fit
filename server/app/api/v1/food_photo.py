@@ -11,6 +11,7 @@ from app.models.food_photo import PhotoMealSubmission
 from app.models.record import MealRecord
 from app.models.user import User
 from app.schemas.food_photo import PhotoIn, PhotoMealIn, PhotoMealOut, RecognitionOut
+from app.services.food_match import match_food_by_title
 from app.services.food_photo import recognize_food, vision_configured
 from app.services.summary import recalc_daily_summary
 
@@ -56,8 +57,24 @@ def save_photo_meal(
             user_id=user.id, record_date=body.record_date, meal_type=body.meal_type,
             title=item.name, amount_g=round(item.amount_g, 1), food_source="photo",
             calories=round(item.amount_g * item.calories_per_100g / 100, 1),
-            note="拍照识别 · 热量为估算值",
+            protein=round(item.amount_g * item.protein / 100, 1),
+            carbs=round(item.amount_g * item.carbs / 100, 1),
+            fat=round(item.amount_g * item.fat / 100, 1),
+            note="拍照识别 · 营养素为估算值",
         ) for item in body.items]
+
+        # 兜底：AI 没给出营养素（全 0）的条目，按标题精确匹配食物库，按克数回填
+        for r in rows:
+            if r.protein or r.carbs or r.fat:
+                continue
+            food = match_food_by_title(db, user.id, r.title)
+            if food is None:
+                continue
+            ratio = float(r.amount_g) / 100.0
+            r.protein = round(float(food.protein) * ratio, 1)
+            r.carbs = round(float(food.carbs) * ratio, 1)
+            r.fat = round(float(food.fat) * ratio, 1)
+
         db.add_all(rows)
         db.flush()  # Session 关闭 autoflush，汇总前必须让新增记录可见。
         recalc_daily_summary(db, user.id, body.record_date)

@@ -37,6 +37,10 @@ class MealIn(BaseModel):
     amount_g: float | None = Field(default=None, gt=0, le=5000)
     # 快速记录的热量：没有 food_id 时直接采用；有 food_id 时以后端算出的为准
     calories: float | None = Field(default=None, ge=0, le=20000)
+    # 快速记录（AI 估算）可携带的单份营养素（克）；无 food_id 时直接采用
+    protein: float | None = Field(default=None, ge=0, le=500)
+    fat: float | None = Field(default=None, ge=0, le=500)
+    carbs: float | None = Field(default=None, ge=0, le=500)
     note: str = ""
 
 

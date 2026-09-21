@@ -15,6 +15,10 @@ class PhotoFood(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     amount_g: float = Field(ge=1, le=5000)
     calories_per_100g: float = Field(ge=0, le=1000)
+    # 每 100 克三大营养素（克），AI 估算；缺失按 0
+    carbs: float = Field(default=0, ge=0, le=100)
+    protein: float = Field(default=0, ge=0, le=100)
+    fat: float = Field(default=0, ge=0, le=100)
 
 
 class RecognitionOut(BaseModel):

@@ -47,7 +47,7 @@
           </view>
           <view class="hs-sep" />
           <view class="hs-item">
-            <AppIcon :name="monthChange.icon" :color="monthChange.cls === 'down' ? 'var(--brand-600)' : 'var(--ink-3)'" size="40" />
+            <AppIcon :name="monthChange.icon" :color="monthChange.cls === 'down' ? 'var(--down)' : monthChange.cls === 'up' ? 'var(--red)' : 'var(--ink-3)'" size="40" />
             <text class="hs-label">本月</text>
             <text class="hs-val num" :class="monthChange.cls">{{ monthChange.value }}</text>
             <text v-if="monthChange.unit" class="hs-unit num" :class="monthChange.cls">{{ monthChange.unit }}</text>
@@ -89,18 +89,22 @@
         </view>
       </view>
 
-      <!-- 摄入/消耗：整宽底栏，与 Hero 双格条同语言 -->
+      <!-- 摄入/消耗：整宽底栏，两组各自在自己半区水平居中 -->
       <view class="energy-stats">
         <view class="es-item">
           <text class="es-s">已摄入</text>
-          <text class="es-b num">{{ intake }}</text>
-          <text class="es-unit">kcal</text>
+          <view class="es-val">
+            <text class="es-b num">{{ intake }}</text>
+            <text class="es-unit">kcal</text>
+          </view>
         </view>
         <view class="es-sep" />
         <view class="es-item">
           <text class="es-s">已消耗</text>
-          <text class="es-b num">{{ burn }}</text>
-          <text class="es-unit">kcal</text>
+          <view class="es-val">
+            <text class="es-b num">{{ burn }}</text>
+            <text class="es-unit">kcal</text>
+          </view>
         </view>
       </view>
 
@@ -134,7 +138,7 @@
             <text class="mt-b">步数</text>
           </view>
           <view class="cfg-btn hit" hover-class="cfg-hover" @click.stop="openStepSheet">
-            <AppIcon name="target" size="40" color="var(--icon-neutral)" />
+            <AppIcon name="target" size="40" color="var(--icon-exercise)" />
           </view>
         </view>
         <view class="step-core">
@@ -738,11 +742,17 @@ function renderHeroChart() {
         ctx.fillStyle = isLast ? CHART_END : CHART_STROKE;
         ctx.fill();
 
-        // 数值标签（末点强调色）
-        ctx.font = isLast ? "bold 12px sans-serif" : "11px sans-serif";
+        // 数值标签（末点强调色）；末点右对齐贴点画，避免超出画布被裁切
+        ctx.font = isLast ? "bold 11px sans-serif" : "10px sans-serif";
         ctx.textBaseline = "bottom";
         ctx.fillStyle = isLast ? CHART_END : T.ink2;
-        ctx.fillText(vals[i].toFixed(1), xs[i], ys[i] - 7);
+        if (isLast && n > 1) {
+          ctx.textAlign = "right";
+          ctx.fillText(vals[i].toFixed(1), Math.min(xs[i] + 9, w - 4), ys[i] - 7);
+          ctx.textAlign = "center";
+        } else {
+          ctx.fillText(vals[i].toFixed(1), xs[i], ys[i] - 7);
+        }
 
         // 日期刻度
         ctx.font = "10px sans-serif";
@@ -1135,7 +1145,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   --t-am500: var(--icon-food);
   --t-am700: var(--icon-warn);
 
-  /* 全局公共类 .delta（.up/.down 方向色）：下降=品牌，上升=中性（不用红） */
+  /* 全局公共类 .delta（.up/.down 方向色）：下降=品牌绿，上升=红 */
   --down: var(--brand-600);
   --red: var(--danger);
 
@@ -1240,6 +1250,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   margin: 28rpx -2rpx 0;
   position: relative;
   z-index: 2;
+  overflow: hidden;
 }
 .hero-canvas {
   width: 100%;
@@ -1303,16 +1314,17 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   flex-shrink: 0;
 }
 .hs-val {
-  font-size: 30rpx;
-  font-weight: 800;
-  /* v3：普通数值用主文字；下降=品牌；上升=中性（不用红/橙） */
+  /* 与前面标签同档字号/字重，整行视觉一致 */
+  font-size: 26rpx;
+  font-weight: 700;
+  /* 方向色：下降=品牌绿（--down），上升=红（--red） */
   color: var(--ink);
   white-space: nowrap;
   &.down {
-    color: var(--brand-600);
+    color: var(--down);
   }
   &.up {
-    color: var(--ink-3);
+    color: var(--red);
   }
 }
 /* 单位：与前面标签同档小字 */
@@ -1322,10 +1334,10 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   color: var(--ink);
   white-space: nowrap;
   &.down {
-    color: var(--brand-600);
+    color: var(--down);
   }
   &.up {
-    color: var(--ink-3);
+    color: var(--red);
   }
 }
 /* 靶心：直接用 🎯 emoji */
@@ -1435,8 +1447,16 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+}
+/* 数值 + 单位：一行基线对齐 */
+.es-val {
+  display: flex;
   align-items: baseline;
-  gap: 12rpx;
+  gap: 8rpx;
 }
 .es-s {
   font-size: 24rpx;
@@ -2328,12 +2348,6 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   .weight-num {
     font-size: 112rpx;
     letter-spacing: -6rpx;
-  }
-  .es-item {
-    padding-right: 24rpx;
-    &:not(:first-child) {
-      padding-left: 24rpx;
-    }
   }
   .status-grid {
     gap: 16rpx;

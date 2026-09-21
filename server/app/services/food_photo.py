@@ -35,9 +35,10 @@ def image_data_uri(value: str) -> str:
     return f"data:{mime};base64,{value}"
 
 
-PROMPT = """识别照片中实际可见的食物，估算可食部分的克数和每100克热量。
-只输出 JSON：{"items":[{"name":"食物中文名","amount_g":150,"calories_per_100g":116}]}。
-最多12项。name不超过64字，amount_g在1到5000之间，calories_per_100g在0到1000之间。
+PROMPT = """识别照片中实际可见的食物，估算可食部分的克数和每100克的热量、碳水、蛋白质、脂肪。
+只输出 JSON：{"items":[{"name":"食物中文名","amount_g":150,"calories_per_100g":116,"carbs":14,"protein":2,"fat":7}]}。
+最多12项。name不超过64字，amount_g在1到5000之间，calories_per_100g在0到1000之间，
+carbs/protein/fat为每100克的克数，均在0到100之间。
 按照片实际份量估算，不要默认所有食物都是100克；考虑可见烹调方式、油和酱汁。
 同一份菜与其原料不得重复计数，不得输出照片外的食物。
 没有食物、图片模糊或无法可靠识别时返回 {"items":[]}，不要猜测。

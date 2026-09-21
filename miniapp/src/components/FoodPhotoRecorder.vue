@@ -24,12 +24,12 @@
           @click="choose('camera')"
         >
           <AppIcon name="camera" size="76" variant="brand" />
-          <text class="pr-shoot-main">{{ choosing ? '正在打开相机…' : '拍下这一餐' }}</text>
+          <text class="pr-shoot-main">{{ choosing ? (choosingSrc === 'album' ? '正在打开相册…' : '正在打开相机…') : '拍下这一餐' }}</text>
           <text class="pr-shoot-sub">俯拍、光线足，识别更准</text>
         </view>
         <view class="pr-alt">
           <button class="pr-link" :disabled="busy" @click="choose('album')">
-            <AppIcon name="photo" size="30" variant="brand" />
+            <AppIcon name="photo" size="40" variant="brand" />
             <text class="pr-link-txt">从相册选一张</text>
           </button>
         </view>
@@ -74,10 +74,6 @@
 
         <!-- ========== 形态三：识别结果 ========== -->
         <block v-if="items.length">
-          <view class="pr-target">
-            <text class="pr-target-label">记到</text>
-            <text class="pr-target-val">{{ targetText }}</text>
-          </view>
           <text v-if="offTarget" class="pr-off">
             当前停在{{ curMealName }}，这条仍会存到{{ targetMealName }}。
           </text>
@@ -131,10 +127,6 @@
                   <text class="pr-density-txt">千卡</text>
                 </view>
               </view>
-
-              <text class="pr-sub">
-                这一份约 {{ Number.isFinite(photoCalories(item)) ? photoCalories(item) : '—' }} 千卡
-              </text>
             </view>
           </view>
 
@@ -179,6 +171,7 @@ const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周�
 const photoPath = ref("");
 const items = ref([]);
 const choosing = ref(false);
+const choosingSrc = ref(""); // camera / album：让等待文案与实际来源一致
 const recognizing = ref(false);
 const saving = ref(false);
 const error = ref("");
@@ -195,12 +188,6 @@ const total = computed(() => valid.value ? Math.round(items.value.reduce((n, ite
 const offTarget = computed(() => Boolean(targetDate.value) && (targetDate.value !== props.recordDate || targetMeal.value !== props.mealType));
 const curMealName = computed(() => mealNames[props.mealType - 1] || "");
 const targetMealName = computed(() => mealNames[targetMeal.value - 1] || "");
-const targetText = computed(() => {
-  if (!targetDate.value) return "";
-  const [y, m, d] = targetDate.value.split("-").map(Number);
-  if (!y || !m || !d) return targetDate.value;
-  return `${m}月${d}日 ${WEEK[new Date(y, m - 1, d).getDay()]} · ${targetMealName.value}`;
-});
 const entrySub = computed(() => {
   if (items.value.length) return `已识别 ${items.value.length} 项 · 待确认`;
   if (recognizing.value) return "正在识别…";
@@ -239,6 +226,7 @@ async function choose(source) {
   // 只看 busy：未保存成功的结果允许直接放弃换图，否则保存失败后换图按钮会点了没反应。
   if (busy.value) return;
   choosing.value = true;
+  choosingSrc.value = source; // 文案跟随来源：相册 ≠ 相机
   error.value = "";
   // 先快照日期/餐次。系统相机返回触发父页 onShow 时不会把历史补记改成今天。
   const date = props.recordDate;
@@ -306,7 +294,8 @@ async function save() {
     pendingSave.value = {
       request_id: photoRequestId(), record_date: targetDate.value, meal_type: targetMeal.value,
       items: items.value.map((item) => ({ name: item.name.trim(), amount_g: Number(item.amount_g),
-        calories_per_100g: Number(item.calories_per_100g) })),
+        calories_per_100g: Number(item.calories_per_100g),
+        carbs: Number(item.carbs) || 0, protein: Number(item.protein) || 0, fat: Number(item.fat) || 0 })),
     };
   }
   try {
@@ -393,13 +382,13 @@ async function save() {
 .pr-link {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: 10rpx;
   margin: 0;
   padding: 0 24rpx;
   min-height: var(--hit-min);
   background: transparent;
-  font-size: 26rpx;
-  font-weight: 600;
+  font-size: 30rpx;
+  font-weight: 700;
 }
 .pr-link::after { border: 0; }
 .pr-link-txt { color: var(--brand); }
@@ -484,16 +473,6 @@ async function save() {
 .pr-mini-txt { color: var(--brand); }
 
 /* ---------- 形态三：结果 ---------- */
-.pr-target {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: var(--gap-block);
-  padding-bottom: var(--gap-label);
-  border-bottom: 1rpx solid var(--line);
-}
-.pr-target-label { font-size: 24rpx; color: var(--ink-3); }
-.pr-target-val { font-size: 28rpx; font-weight: 700; color: var(--ink); }
 .pr-off { display: block; margin-top: 12rpx; font-size: 22rpx; color: var(--amber); }
 
 .pr-item { padding: var(--gap-field) 0; border-bottom: 1rpx solid var(--line); }
@@ -550,8 +529,6 @@ async function save() {
   border-radius: var(--r-sm);
   font-variant-numeric: tabular-nums;
 }
-.pr-sub { display: block; text-align: right; margin-top: 12rpx; font-size: 24rpx; color: var(--ink-2); }
-
 .pr-foot { margin-top: var(--gap-item); }
 .pr-total { display: flex; align-items: baseline; justify-content: center; gap: 10rpx; }
 .pr-total-label { font-size: 24rpx; color: var(--ink-3); }

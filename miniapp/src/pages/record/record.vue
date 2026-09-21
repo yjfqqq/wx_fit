@@ -1,5 +1,5 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="记录" front-color="#000000" background-color="#F7F9F8" /></page-meta>
+<page-meta :page-style="pageStyle" background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8"><navigation-bar title="记录" front-color="#000000" background-color="#F7F9F8" /></page-meta>
   <view class="page">
     <!-- ============ 分段切换（运动选择弹层打开时隐藏，与饮食 AI 识别弹层行为一致） ============ -->
     <view class="tabs" :style="[exSheet !== 'none' ? 'visibility: hidden' : '', { '--record-tab-color': current === 1 ? 'var(--color-food)' : current === 2 ? 'var(--color-exercise)' : 'var(--color-primary)', '--record-tab-soft': current === 1 ? 'var(--color-food-soft)' : current === 2 ? 'var(--color-exercise-soft)' : 'var(--color-primary-pale)' }]" role="tablist" aria-label="记录类型">
@@ -90,7 +90,7 @@
             <text>取消</text>
           </view>
           <view class="wc-save hit" hover-class="wc-save-hover" aria-label="保存体重记录" @click="saveWeight">
-            <text>{{ savingWeight ? "保存中…" : hasDayRecord && !isWeightEdited ? "更新体重" : "保存体重" }}</text>
+            <text>{{ weightBtnLabel }}</text>
           </view>
         </view>
       </view>
@@ -175,27 +175,27 @@
         <!-- 半圆弧仪表：card 正中，两侧 = 摄入 / 消耗 -->
         <view class="arc-row">
           <view class="arc-side">
-            <text class="as-num num">{{ dietIntake }}</text>
+            <text class="as-num num">{{ dispIntake }}</text>
             <text class="as-label">摄入 · 千卡</text>
           </view>
-          <view class="arc-gauge" :class="{ over: dietOver }" :style="{ '--p': arcConic }">
+          <view class="arc-gauge" :class="{ over: dietOver }" :style="{ '--p': dispArcPct + '%' }">
             <view class="arc-hole">
               <text class="arc-rest-label">剩余</text>
-              <text class="arc-rest num">{{ dietRemain ?? "--" }}</text>
+              <text class="arc-rest num">{{ dispRemain ?? "--" }}</text>
               <text class="arc-sub">推荐摄入 {{ dietBudget ?? "--" }}</text>
             </view>
           </view>          <view class="arc-side">
-            <text class="as-num num">{{ dietBurn }}</text>
+            <text class="as-num num">{{ dispBurn }}</text>
             <text class="as-label">消耗 · 千卡</text>
           </view>
         </view>
 
-        <!-- 三大营养素：圆环占比 + 克数 -->
+        <!-- 三大营养素：圆环占比 + 克数（切换日期时跟随滚动） -->
         <view class="macro-row">
-          <view class="macro-item" v-for="m in dietMacros" :key="m.label">
+          <view class="macro-item" v-for="m in dispMacros" :key="m.label">
             <view
               class="macro-ring"
-              :style="{ background: `conic-gradient(${m.color} ${m.pct}%, var(--color-line) 0)` }"
+              :style="{ background: `conic-gradient(${m.color} ${m.ringPct}%, var(--color-line) 0)` }"
             >
               <view class="macro-hole">
                 <text class="mr-pct num">{{ m.pctText }}%</text>
@@ -227,32 +227,21 @@
             @click="switchMeal(m.value)"
           >
             <view class="mt-line">
-              <AppIcon :name="m.icon" size="36" :variant="m.variant" color="var(--color-food)" />
+              <AppIcon :name="m.icon" size="36" :variant="m.variant" />
               <text class="mt-name">{{ m.label }}</text>
             </view>
-            <text class="mt-state" :class="{ done: mealHas(m.value) }">
-              {{ mealHas(m.value) ? "已记录" : "未记录" }}
-            </text>
           </view>
         </view>
 
-        <!-- 当前餐次标题 + 总热量（热量只在这里出现一次） -->
-        <view class="meal-cur">
-          <view class="meal-cur-name">
-            <view class="meal-cur-dot" />
-            <text class="meal-cur-title">{{ mealLabel(mealForm.meal_type) }}</text>
-          </view>
-          <text class="meal-cur-kcal num" :class="{ none: !mealKcal(mealForm.meal_type) }">
-            {{ mealKcal(mealForm.meal_type) ? `${mealKcal(mealForm.meal_type)} 千卡` : "未记录" }}
-          </text>
-        </view>
-
-        <!-- 当前餐次详情：食物列表 / 空态 + 添加按钮 -->
+        <!-- 当前餐次详情：食物列表（行尾可删除）/ 空态 + 添加按钮 -->
         <view v-if="curMealFoods.length" class="mf-list">
           <view class="mf-row" v-for="f in curMealFoods" :key="f.id">
             <text class="mf-name ellipsis">{{ f.title }}</text>
             <text class="mf-g num">{{ f.amount_g ? `${f.amount_g}g` : "--" }}</text>
             <text class="mf-kcal num">{{ f.calories != null ? `${Math.round(f.calories)} 千卡` : "未计热量" }}</text>
+            <view class="mf-del hit" aria-label="删除这条食物" @click="confirmDelMeal(f)">
+              <AppIcon name="trash" size="30" variant="danger" />
+            </view>
           </view>
         </view>
         <view v-else class="meal-empty">
@@ -266,29 +255,20 @@
 
         <!-- 唯一主操作：进入食物选择二级页（常吃/日常/自定义，多选） -->
         <view class="meal-add" @click="openFoodSelect('daily')">
-          <text>＋ 添加{{ mealLabel(mealForm.meal_type) }}</text>
+          <text class="ma-plus">＋</text>
+          <text>添加{{ mealLabel(mealForm.meal_type) }}</text>
         </view>
 
-        <!-- 智能入口：AI识别 | 一句话记录（点击从底部弹出弹层） -->
+        <!-- 快速入口：拍照识别 | 快速记录（点击从底部弹出弹层） -->
         <view class="meal-entries">
           <view class="entry" @click="openSheet('photo')">
-            <view class="entry-ico e-ai">
-              <AppIcon name="sparkles" size="30" color="var(--icon-ai)" />
-            </view>
-            <view class="entry-copy">
-              <text class="entry-t">AI识别</text>
-              <text class="entry-s">拍照识别这一餐</text>
-            </view>
+            <AppIcon name="sparkles" size="40" color="var(--icon-ai)" />
+            <text class="entry-t">拍照识别</text>
           </view>
           <view class="entry-sep" />
           <view class="entry" @click="openSheet('quick')">
-            <view class="entry-ico e-quick">
-              <AppIcon name="edit" size="30" variant="brand" />
-            </view>
-            <view class="entry-copy">
-              <text class="entry-t">一句话记录</text>
-              <text class="entry-s">描述你吃了什么</text>
-            </view>
+            <AppIcon name="edit" size="40" variant="brand" />
+            <text class="entry-t">快速记录</text>
           </view>
         </view>
       </view>
@@ -296,7 +276,9 @@
       <!-- 底部弹层：AI识别 / 一句话记录（mealType 跟随当前 Tab；写法与首页饮水弹层一致） -->
       <template v-if="sheet !== 'none'">
         <view class="sheet-mask" @click="closeSheet" @touchmove.stop="noop" />
-        <view class="sheet" @click.stop @touchmove.stop="noop">
+        <!-- sheet 本体不能加 catchtouchmove（会锁死内部 scroll-view 的滚动）；
+             防页面穿透只靠遮罩上的 catchtouchmove -->
+        <view class="sheet" @click.stop>
           <view class="sheet-grab" />
           <view class="sheet-head">
             <text class="sheet-title">{{ sheetTitle }}</text>
@@ -304,6 +286,9 @@
               <text>×</text>
             </view>
           </view>
+
+          <!-- 内容包 scroll-view：识别结果多时在弹层内滚动，不截断 -->
+          <scroll-view scroll-y class="sheet-body">
 
           <!-- AI 识别：拍照 / 相册（业务组件原样复用） -->
           <block v-if="sheet === 'photo'">
@@ -352,13 +337,14 @@
               记录这一餐
             </button>
           </block>
+          </scroll-view>
         </view>
       </template>
     </view>
 
-    <!-- ③ AI 饮食评分：评分 / 营养状态 / AI 分析（数据变化自动刷新；运动 tab 不显示） -->
+    <!-- ③ AI 饮食评分：只在饮食 tab 显示（评分 / 营养状态 / AI 分析） -->
     <DietScoreCard
-      v-if="current !== 2"
+      v-if="current === 1"
       :result="dietScoreResult"
       :has-records="mealList.length > 0"
       :date-label="scoreDateLabel"
@@ -710,7 +696,23 @@
             :class="{ sel: d === curDate, today: d === todayStr, off: !d || d > todayStr }"
             @click="pickCalDate(d)"
           >
-            <text class="cal-d">{{ d ? Number(d.slice(8, 10)) : "" }}</text>
+            <template v-if="current === 1 && d && calDietMap[d]">
+              <!-- 饮食 tab：有记录的日子画能量环（摄入/当日预算），环心是日期 -->
+              <view
+                class="cal-ring"
+                :class="{ over: calDietMap[d].over, sel: d === curDate }"
+                :style="{ background: `conic-gradient(${calDietMap[d].over ? 'var(--icon-warn)' : 'var(--brand-600)'} ${calDietMap[d].pct}%, var(--color-line) 0)` }"
+              >
+                <view class="cal-ring-hole">
+                  <text class="cal-ring-num num">{{ Number(d.slice(8, 10)) }}</text>
+                </view>
+              </view>
+            </template>
+            <text v-else class="cal-d">{{ d ? Number(d.slice(8, 10)) : "" }}</text>
+            <!-- 今天：日期下方一个「今」字 -->
+            <text v-if="d === todayStr" class="cal-today-mark">今</text>
+            <!-- 体重 tab：已记录体重的日期打点 -->
+            <view v-if="current === 0 && d && weightRecordDays.has(d)" class="cal-dot" />
           </view>
         </view>
       </view>
@@ -719,7 +721,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick, getCurrentInstance } from "vue";
+import { ref, computed, watch, watchEffect, nextTick, getCurrentInstance } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
@@ -764,11 +766,33 @@ function openCal() {
   calYear.value = Number(curDate.value.slice(0, 4));
   calMonth.value = Number(curDate.value.slice(5, 7));
   calOpen.value = true;
+  if (current.value === 1) loadCalDiet(); // 饮食 tab：拉当月摄入/预算，画能量环
 }
 function shiftCalMonth(delta) {
   const r = shiftMonth(calYear.value, calMonth.value, delta);
   calYear.value = r.year;
   calMonth.value = r.month;
+  if (current.value === 1) loadCalDiet();
+}
+// 饮食日历能量环数据：date -> { pct, over }（摄入/当日预算，封顶 100%）
+const calDietMap = ref({});
+async function loadCalDiet() {
+  try {
+    const res = await statsApi.calendar(calYear.value, calMonth.value, false);
+    const map = {};
+    (res?.days || []).forEach((d) => {
+      if (!d.has_meal) return; // 没记过饮食的日子不画环
+      const target = Number(d.calorie_target) || 0;
+      const intake = Number(d.intake_kcal) || 0;
+      map[d.date] = {
+        pct: target ? Math.min((intake / target) * 100, 100) : 0,
+        over: !!target && intake > target,
+      };
+    });
+    calDietMap.value = map;
+  } catch (e) {
+    calDietMap.value = {}; // 拉失败就退化为纯数字日历，不阻塞选日期
+  }
 }
 function pickCalDate(d) {
   if (!d) return;
@@ -801,6 +825,15 @@ const weightList = ref([]);   // 最近 10 条（新 → 旧），供"最近记�
 const allWeights = ref([]);   // 全部历史（升序），供趋势折线与摘要
 const savingWeight = ref(false);
 const existingWeightKg = ref(null); // 当前查看日期已有的记录（kg），null = 无
+// 已记录体重的日期集合：日历弹层里给这些日子打点
+const weightRecordDays = computed(() => {
+  const set = new Set();
+  (allWeights.value || []).forEach((w) => {
+    const d = (w.record_date || "").slice(0, 10);
+    if (d) set.add(d);
+  });
+  return set;
+});
 
 // 记录页是 tabBar 页面，会被保活。用户带着未提交数字去「我的」切换单位后，
 // 同步换算草稿，避免原来的 65.5 公斤被误当成 65.5 斤保存。
@@ -934,10 +967,12 @@ function goTrend() {
 }
 
 // ---------------- 体重刻度尺（左右滑动选值，设计稿 v8） ----------------
-// 交互：拖动 1:1 跟手 → 松手吸附到最近刻度（ease-out）。
+// 交互：意图判定（横向死区 + 纵向让位）→ 拖动带阻尼跟手 → 松手吸附到最近刻度（ease-out）。
 // 刻度尺不设上下限：min 只是索引 0 的锚点，左右都可以一直滑，
 // 数值跟手实时写回 weightForm，大数字、趋势摘要、保存逻辑全部复用原有链路。
 const RULER_TICK_W = 8; // 刻度间距（css px），与设计稿一致
+const RULER_DRAG_PX = 12; // 拖动灵敏度：手指每走 12px 才走一格（略带阻尼，降低误触改值幅度）
+const RULER_DEAD_ZONE = 10; // 意图死区（px）：横向移动不足该值视为误触，不改值
 const RULER_MIN_VAL = 0.1; // 刻度尺下限：不低于 0.1，无上限
 const rulerCfg = computed(() =>
   isJin.value
@@ -953,7 +988,9 @@ let rulerW = 0;
 let rulerH = 0;
 let rulerPos = 0;            // 当前滚动位置（刻度索引，浮点，可负）
 let rulerTouchStartX = 0;
+let rulerTouchStartY = 0;
 let rulerTouchStartPos = 0;
+let rulerIntent = 0;         // 0=未判定，1=横向拖动，2=纵向滚动（让位页面）
 let rulerAnimToken = 0;
 let rulerAnimating = false;  // 吸附动画进行中：外部 watch 不再反向驱动
 
@@ -1028,25 +1065,59 @@ watch(rulerCfg, () => {
   syncRulerFromForm();
 });
 
+// 保存按钮文案：拖动刻度尺期间冻结（松手吸附定稿后才切换），
+// 避免滑动途中反复跨过当天已有记录的值时「保存↔更新」来回翻转、页面看着发抖。
+const weightBtnLabel = ref("保存体重");
+watchEffect(() => {
+  if (savingWeight.value) {
+    weightBtnLabel.value = "保存中…";
+    return;
+  }
+  if (rulerDragging.value) return; // 拖动中冻结
+  weightBtnLabel.value =
+    hasDayRecord.value && !isWeightEdited.value ? "更新体重" : "保存体重";
+});
+
 function onRulerTouchStart(e) {
   if (!rulerCtx) return;
   stopRulerAnim();
   rulerDragging.value = true;
   rulerAnimating = false;
+  rulerIntent = 0;
   rulerTouchStartX = e.touches && e.touches[0] ? e.touches[0].clientX : 0;
+  rulerTouchStartY = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
   rulerTouchStartPos = rulerPos;
 }
 
 function onRulerTouchMove(e) {
   if (!rulerDragging.value || !e.touches || !e.touches[0]) return;
   const dx = e.touches[0].clientX - rulerTouchStartX;
-  // 左滑（dx<0）索引增大 = 数值变大；只有下限 0.1，向上无边界
-  rulerPos = Math.max(rulerMinIdx.value, rulerTouchStartPos + -dx / RULER_TICK_W);
+  const dy = e.touches[0].clientY - rulerTouchStartY;
+  // 意图判定：先冲出死区的方向才算数。纵向 = 用户在滚动页面，尺子立即让位，
+  // 之后的横向抖动不再改值（修复「滚动页面时蹭到尺子改了体重」）。
+  if (!rulerIntent) {
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) >= RULER_DEAD_ZONE) {
+      rulerIntent = 2;
+      rulerDragging.value = false;
+      return;
+    }
+    if (Math.abs(dx) < RULER_DEAD_ZONE) return; // 死区内一动不动：轻碰不改值
+    rulerIntent = 1;
+  } else if (rulerIntent === 2) {
+    return;
+  }
+  // 扣掉死区后按灵敏度换算（左滑 dx<0 索引增大 = 数值变大；只有下限 0.1，向上无边界）
+  const eff = Math.abs(dx) - RULER_DEAD_ZONE;
+  rulerPos = Math.max(
+    rulerMinIdx.value,
+    rulerTouchStartPos + (-Math.sign(dx) * eff) / RULER_DRAG_PX
+  );
   applyRulerValue();
   drawRuler();
 }
 
 function onRulerTouchEnd() {
+  rulerIntent = 0;
   if (!rulerDragging.value) return;
   rulerDragging.value = false;
   // 吸附到最近刻度（不低于下限）
@@ -1211,11 +1282,17 @@ const mealTypes = [
   { value: 3, label: "晚餐", short: "晚", icon: "meal-moon", variant: "blue" },
   { value: 4, label: "加餐", short: "加", icon: "meal-cookie", variant: "default" },
 ];
-const sheet = ref("none"); // none=无弹层 / photo=AI识别 / quick=一句话记录
+const sheet = ref("none"); // none=无弹层 / photo=拍照识别 / quick=快速记录
+// 弹层/日历打开时锁住页面本体滚动（overflow:hidden），防止在弹窗里滑动时穿透到主页面
+const pageStyle = computed(() =>
+  sheet.value !== "none" || calOpen.value
+    ? "background-color:#F7F9F8; overflow:hidden;"
+    : "background-color:#F7F9F8"
+);
 const sheetTitle = computed(() =>
   sheet.value === "photo"
-    ? `AI 识别${mealLabel(mealForm.value.meal_type)}`
-    : `一句话记录${mealLabel(mealForm.value.meal_type)}`
+    ? `拍照识别${mealLabel(mealForm.value.meal_type)}`
+    : `快速记录${mealLabel(mealForm.value.meal_type)}`
 );
 function openSheet(mode) {
   sheet.value = mode;
@@ -1236,23 +1313,10 @@ const curMealFoods = computed(() =>
   mealList.value.filter((m) => m.meal_type === mealForm.value.meal_type)
 );
 
-/** Tab 的「已记录 / 未记录」：该餐次有没有食物行 */
-function mealHas(v) {
-  return mealList.value.some((m) => m.meal_type === v);
-}
-
 /** 切换当前餐次：Tab、添加按钮、AI识别、一句话记录全部跟随它 */
 function switchMeal(v) {
   mealForm.value.meal_type = v;
   loadLastMeal();
-}
-
-/** 某餐次已记热量合计 */
-function mealKcal(v) {
-  const sum = mealList.value
-    .filter((m) => m.meal_type === v)
-    .reduce((t, m) => t + (m.calories != null ? Number(m.calories) : 0), 0);
-  return Math.round(sum);
 }
 
 // 从二级页返回时 onShow 会重置日期，补记场景要把日期留住
@@ -1279,20 +1343,8 @@ const dietBudget = computed(() =>
   daySummary.value?.budget_kcal != null ? Math.round(daySummary.value.budget_kcal) : null
 );
 const dietOver = computed(() => !!dietBudget.value && dietIntake.value > dietBudget.value);
-// 弧心「剩余」= 预算 − 摄入（超量显示负数）；无预算时 null 显示 --
-const dietRemain = computed(() => {
-  if (!dietBudget.value) return null;
-  const rest = dietBudget.value - dietIntake.value;
-  return rest >= 0 ? rest : `超 ${Math.abs(rest)}`;
-});
 // 消耗：当日运动消耗（summary 接口），无数据按 0
 const dietBurn = computed(() => Math.round(daySummary.value?.burn_kcal ?? 0));
-// 开口弧进度：可见弧为 240°（占整周 66.67%），摄入占比 f → --p = f × 66.67%（封顶满弧）
-const arcConic = computed(() => {
-  if (!dietBudget.value) return "0%";
-  const f = Math.min(dietIntake.value / dietBudget.value, 1);
-  return `${(f * 66.67).toFixed(2)}%`;
-});
 // 三大营养素：实际量取 summary（protein/carbs/fat，克），
 // 目标按每日预算 × 标准减脂供能比现算（蛋白 25% / 碳水 45% / 脂肪 30%；蛋白碳水 4 kcal/g、脂肪 9 kcal/g）
 const dietMacros = computed(() => {
@@ -1323,6 +1375,77 @@ const dietMacros = computed(() => {
     mk("脂肪", "fat", T.fat, t?.fat),
   ];
 });
+
+// ---------------- Hero 动效：数字滚动 + 弧线/圆环跟进 ----------------
+// 切日期或改记录时，摄入/消耗/剩余/占比从当前值补间到新值（ease-out，约 600ms），
+// 逻辑层 setTimeout 逐帧驱动，不依赖 CSS @property（小程序 webview 兼容性参差）。
+const dispIntake = ref(0);
+const dispBurn = ref(0);
+const dispArcPct = ref(0); // 可见弧 240° 封顶 = 66.67%
+const dispMacros = ref([]); // { label, color, t, v, ringPct, realPct }
+let dietAnimToken = 0;
+
+function tweenDiet() {
+  const token = ++dietAnimToken;
+  const macros = dietMacros.value;
+  const targets = macros.map((m) => ({
+    label: m.label,
+    color: m.color,
+    t: m.t,
+    v: m.v,
+    ring: m.pct,
+    real: m.t ? Number(m.pctText) || 0 : 0,
+  }));
+  const fromMacros =
+    dispMacros.value.length === targets.length
+      ? dispMacros.value.map((m) => ({ v: m.v, ring: m.ringPct, real: m.realPct }))
+      : targets.map(() => ({ v: 0, ring: 0, real: 0 }));
+  const from = {
+    intake: dispIntake.value,
+    burn: dispBurn.value,
+    arcPct: dispArcPct.value,
+  };
+  const to = {
+    intake: dietIntake.value,
+    burn: dietBurn.value,
+    arcPct: dietBudget.value
+      ? Math.min(dietIntake.value / dietBudget.value, 1) * 66.67
+      : 0,
+  };
+  const dur = 600;
+  const t0 = Date.now();
+  const step = () => {
+    if (token !== dietAnimToken) return;
+    const t = Math.min(1, (Date.now() - t0) / dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    dispIntake.value = Math.round(from.intake + (to.intake - from.intake) * e);
+    dispBurn.value = Math.round(from.burn + (to.burn - from.burn) * e);
+    dispArcPct.value = from.arcPct + (to.arcPct - from.arcPct) * e;
+    dispMacros.value = targets.map((tg, i) => {
+      const f = fromMacros[i];
+      return {
+        label: tg.label,
+        color: tg.color,
+        t: tg.t,
+        v: Math.round(f.v + (tg.v - f.v) * e),
+        ringPct: f.ring + (tg.ring - f.ring) * e,
+        realPct: f.real + (tg.real - f.real) * e,
+        pctText: tg.t ? `${Math.round(f.real + (tg.real - f.real) * e)}` : "--",
+      };
+    });
+    if (t < 1) setTimeout(step, 16);
+  };
+  step();
+}
+
+// 剩余 = 预算 − 滚动中的摄入（超量显示负数语义与静态版一致）
+const dispRemain = computed(() => {
+  if (!dietBudget.value) return null;
+  const rest = Math.round(dietBudget.value - dispIntake.value);
+  return rest >= 0 ? rest : `超 ${Math.abs(rest)}`;
+});
+
+watch([dietIntake, dietBurn, dietBudget, daySummary, dietMacros], tweenDiet);
 
 // ---------------- AI 饮食评分（本地规则，随记录数据自动刷新） ----------------
 const scoreRefreshing = ref(false);
@@ -1421,6 +1544,29 @@ async function saveMeal() {
   if (sheet.value === "quick") {
     if (!mealForm.value.title.trim())
       return uni.showToast({ title: "写点什么吧", icon: "none" });
+
+    // AI 拆分出了明细 → 逐条入库（酸奶/馒头/鸡蛋各自一条，和食物库记录同样展示），
+    // 营养素按每100克 × 克数折算，不再存成一整句标题的单条记录
+    if (estimateItems.value.length && kcalFromAI.value) {
+      const ratio = (it) => (Number(it.amount_g) || 0) / 100;
+      const items = estimateItems.value.map((it) => ({
+        record_date: curDate.value,
+        meal_type: mealForm.value.meal_type,
+        title: it.name,
+        amount_g: Number(it.amount_g) || null,
+        calories: itemKcal(it),
+        protein: Math.round((Number(it.protein) || 0) * ratio(it) * 10) / 10,
+        carbs: Math.round((Number(it.carbs) || 0) * ratio(it) * 10) / 10,
+        fat: Math.round((Number(it.fat) || 0) * ratio(it) * 10) / 10,
+      }));
+      await Promise.all(items.map((it) => recordApi.addMeal(it)));
+      uni.showToast({ title: `已记录 ${items.length} 项`, icon: "success" });
+      resetQuickMeal();
+      closeSheet();
+      loadDay();
+      return;
+    }
+
     payload.title = mealForm.value.title.trim();
     // 热量选填：填了就得是个合法数字，不能把 NaN / 超界值丢给后端
     const raw = String(mealForm.value.calories).trim();
@@ -1468,6 +1614,26 @@ async function loadLastMeal() {
   } catch {
     lastMealInfo.value = null;
   }
+}
+
+// 删除当前餐次里的一条食物（后端会重算当日汇总）
+function confirmDelMeal(f) {
+  uni.showModal({
+    title: "删除这条食物？",
+    content: `${f.title}，删除后不可恢复`,
+    confirmText: "删除",
+    confirmColor: T.danger,
+    success: (r) => {
+      if (!r.confirm) return;
+      recordApi
+        .delMeal(f.id)
+        .then(() => {
+          uni.showToast({ title: "已删除", icon: "none" });
+          loadDay();
+        })
+        .catch(() => uni.showToast({ title: "删除失败", icon: "none" }));
+    },
+  });
 }
 
 async function copyLast() {
@@ -1936,11 +2102,17 @@ function renderWeightCurve() {
         ctx.fillStyle = isLast ? CURVE_END : CURVE_STROKE;
         ctx.fill();
 
-        // 数值标签（末点强调色）
-        ctx.font = isLast ? "bold 12px sans-serif" : "11px sans-serif";
+        // 数值标签（末点强调色）；末点右对齐贴点画，避免超出画布被裁切
+        ctx.font = isLast ? "bold 10px sans-serif" : "9px sans-serif";
         ctx.textBaseline = "bottom";
         ctx.fillStyle = isLast ? CURVE_END : T.ink2;
-        ctx.fillText(vals[i].toFixed(1), xs[i], ys[i] - 7);
+        if (isLast && n > 1) {
+          ctx.textAlign = "right";
+          ctx.fillText(vals[i].toFixed(1), Math.min(xs[i] + 9, w - 4), ys[i] - 7);
+          ctx.textAlign = "center";
+        } else {
+          ctx.fillText(vals[i].toFixed(1), xs[i], ys[i] - 7);
+        }
 
         // 日期刻度
         ctx.font = "10px sans-serif";
@@ -2415,13 +2587,60 @@ onShow(() => {
   margin-top: 12rpx;
 }
 .cal-cell {
-  height: 84rpx;
+  height: 96rpx;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2rpx;
   &:active {
     background: var(--surface-2);
   }
+}
+/* 今天标记：日期下方一个「今」字 */
+.cal-today-mark {
+  font-size: 18rpx;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--brand-700);
+}
+/* 已记录体重的小圆点：品牌绿，与选中/今天描边区分 */
+.cal-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 999rpx;
+  background: var(--brand-600);
+}
+/* 饮食 tab 能量环：弧 = 摄入/当日预算，环心是日期；选中变实心绿 */
+.cal-ring {
+  width: 62rpx;
+  height: 62rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cal-ring-hole {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &.sel {
+    background: var(--brand-700);
+  }
+}
+.cal-ring-num {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.cal-ring-hole.sel .cal-ring-num {
+  color: var(--on-brand);
+  font-weight: 800;
 }
 /* 选中圈画在数字上（60rpx 小圆），而不是整个格子 */
 .cal-d {
@@ -2663,14 +2882,14 @@ onShow(() => {
   height: 40rpx;
 }
 .date-pill.sm .tri {
-  border-top-width: 8rpx;
-  border-bottom-width: 8rpx;
+  border-top-width: 11rpx;
+  border-bottom-width: 11rpx;
 }
 .date-pill.sm .tri-left {
-  border-right-width: 10rpx;
+  border-right-width: 14rpx;
 }
 .date-pill.sm .tri-right {
-  border-left-width: 10rpx;
+  border-left-width: 14rpx;
 }
 /* 半圆弧仪表：两侧摄入/消耗，中间弧形进度 */
 .arc-row {
@@ -2819,7 +3038,7 @@ onShow(() => {
 .meal-tab {
   position: relative;
   min-width: 0;
-  min-height: 118rpx;
+  min-height: 96rpx;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -2829,8 +3048,11 @@ onShow(() => {
   background: transparent;
   transition: background var(--d-fast) var(--e-out), box-shadow var(--d-fast) var(--e-out);
   &.on {
+    /* 选中：白卡 + 品牌色描边（不用橙底），与四个餐次各自的图标色不打架 */
     background: var(--surface);
-    box-shadow: 0 4rpx 12rpx var(--color-text-alpha-0-06);
+    box-shadow:
+      inset 0 0 0 2rpx var(--color-primary-alpha-0-2),
+      0 4rpx 12rpx var(--color-text-alpha-0-06);
   }
 }
 .mt-line {
@@ -2841,76 +3063,19 @@ onShow(() => {
   min-width: 0;
 }
 .mt-name {
-  font-size: 27rpx;
+  font-size: 30rpx; /* 与顶部「体重/饮食/运动」tab 同字号 */
   font-weight: 600;
   color: var(--ink-3);
   line-height: 1.2;
   white-space: nowrap;
 }
 .meal-tab.on .mt-name {
-  color: var(--color-food);
-  font-weight: 700;
-}
-/* 第二行只表达「已记录 / 未记录」，热量不放这里 */
-.mt-state {
-  margin-top: 4rpx;
-  font-size: 21rpx;
-  font-weight: 600;
-  color: var(--ink-3);
-  line-height: 1.2;
-  white-space: nowrap;
-  &.done {
-    color: var(--color-food);
-  }
-}
-.meal-tab.on .mt-state {
-  color: var(--color-food);
-}
-/* 当前餐次标题 + 总热量 pill */
-.meal-cur {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  margin-top: 36rpx;
-}
-.meal-cur-name {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-  min-width: 0;
-}
-.meal-cur-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  background: var(--color-food);
-  flex: none;
-}
-.meal-cur-title {
-  font-size: 31rpx;
-  font-weight: 700;
   color: var(--ink);
-  white-space: nowrap;
-}
-.meal-cur-kcal {
-  flex: none;
-  font-size: 23rpx;
   font-weight: 700;
-  color: var(--ink);
-  background: var(--surface-2);
-  padding: 8rpx 20rpx;
-  border-radius: var(--r-pill);
-  font-variant-numeric: tabular-nums;
-  &.none {
-    color: var(--ink);
-    background: var(--bg);
-  }
 }
-
 /* 食物列表：一个大浅灰圆角容器 + 行间细分割线（不单卡） */
 .mf-list {
-  margin-top: 20rpx;
+  margin-top: 24rpx;
   background: var(--surface-2);
   border-radius: 20rpx;
   padding: 6rpx 24rpx;
@@ -2948,6 +3113,16 @@ onShow(() => {
   font-weight: 600;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+/* 行尾删除按钮 */
+.mf-del {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  margin-right: -8rpx;
 }
 
 /* 空态：轻量，不高、不放插画 */
@@ -2994,22 +3169,28 @@ onShow(() => {
   border-radius: var(--r-pill);
   background: var(--brand-tint);
   color: var(--brand-600);
-  font-size: 28rpx;
+  font-size: 32rpx;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8rpx;
   transition: opacity var(--d-fast) var(--e-out);
   &:active {
     opacity: 0.85;
   }
+}
+.ma-plus {
+  font-size: 40rpx;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* 智能入口：AI识别 | 一句话记录，低视觉权重 */
 .meal-entries {
   display: flex;
   align-items: stretch;
-  margin-top: 8rpx;
+  margin-top: 32rpx; /* 与上方列表/空态拉开距离 */
 }
 .entry {
   flex: 1;
@@ -3023,9 +3204,6 @@ onShow(() => {
   &:active {
     opacity: 0.65;
   }
-  &.on .entry-t {
-    color: var(--brand-600);
-  }
 }
 .entry-sep {
   flex: none;
@@ -3033,36 +3211,10 @@ onShow(() => {
   background: var(--surface-2);
   margin: 12rpx 0;
 }
-.entry-ico {
-  width: 52rpx;
-  height: 52rpx;
-  border-radius: 16rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  &.e-ai {
-    background: var(--color-ai-soft);
-  }
-  &.e-quick {
-    background: var(--surface-2);
-  }
-}
-.entry-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2rpx;
-  min-width: 0;
-}
 .entry-t {
-  font-size: 26rpx;
+  font-size: 30rpx;
   font-weight: 600;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.entry-s {
-  font-size: 20rpx;
-  color: var(--ink-3);
+  color: var(--ink);
   white-space: nowrap;
 }
 
@@ -3086,9 +3238,17 @@ onShow(() => {
   padding: 16rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
   box-shadow: 0 -18rpx 55rpx var(--color-text-alpha-0-17);
   max-height: 84vh;
-  overflow-y: auto;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   animation: sheet-up var(--d-base) var(--e-out);
+}
+/* 内容滚动区：给明确的限高（弹层 84vh 减去抓手/标题/内边距），
+   scroll-view 有确定的可用高度才会在内部滚动，否则手势会穿透去滚页面 */
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  max-height: calc(84vh - 180rpx);
 }
 @keyframes sheet-fade {
   from { opacity: 0; }

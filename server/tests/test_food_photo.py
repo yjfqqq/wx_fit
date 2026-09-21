@@ -30,8 +30,8 @@ from app.models.user import User
 
 PHOTO = base64.b64encode(b"\xff\xd8\xff" + b"test image bytes").decode()
 FOODS = [
-    {"name": "米饭", "amount_g": 150, "calories_per_100g": 116},
-    {"name": "煎鸡蛋", "amount_g": 50, "calories_per_100g": 200},
+    {"name": "米饭", "amount_g": 150, "calories_per_100g": 116, "carbs": 26, "protein": 3, "fat": 1},
+    {"name": "煎鸡蛋", "amount_g": 50, "calories_per_100g": 200, "carbs": 1, "protein": 12, "fat": 15},
 ]
 
 
@@ -150,7 +150,10 @@ class PhotoTest(unittest.TestCase):
             self.assertEqual(summary.summary_date, date(2026, 1, 2))
             rows = db.scalars(select(MealRecord)).all()
             self.assertTrue(all(row.user_id == 1 and row.food_source == "photo" for row in rows))
-            self.assertIsNone(rows[0].protein)
+            # 营养素按克数折算落库（米饭 200g × 每100克 protein 3 / carbs 26 / fat 1）
+            self.assertEqual(float(rows[0].protein), 6.0)
+            self.assertEqual(float(rows[0].carbs), 52.0)
+            self.assertEqual(float(rows[0].fat), 2.0)
 
     def test_retry_does_not_double_count(self):
         body = self.body()

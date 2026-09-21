@@ -33,6 +33,7 @@ from app.schemas.record import (
     WeightOut,
 )
 from app.services.calc import estimate_exercise_calories
+from app.services.food_match import match_food_by_title
 from app.services.summary import recalc_daily_summary
 from app.services.wechat import WeChatLoginError, code2session_ex
 from app.services.werun import decrypt_werun
@@ -198,8 +199,24 @@ def add_meal(
         # 一键记录过的食物自动计入「常吃」，收藏项也顺带累计使用次数
         _bump_favorite(db, user.id, body.food_source, body.food_id)
     elif body.calories is not None:
-        # 快速记录：热量来自 AI 估算或用户手填，没有三大营养素
+        # 快速记录：热量来自 AI 估算或用户手填，营养素来自 AI 估算（可能缺省）
         rec.calories = round(body.calories, 1)
+        if body.protein is not None:
+            rec.protein = round(body.protein, 1)
+        if body.fat is not None:
+            rec.fat = round(body.fat, 1)
+        if body.carbs is not None:
+            rec.carbs = round(body.carbs, 1)
+        if body.amount_g:
+            rec.amount_g = round(body.amount_g, 1)
+        # AI 没给出营养素时：按标题精确匹配食物库，按克数回填
+        if rec.protein is None and rec.carbs is None and rec.fat is None and body.amount_g:
+            food = match_food_by_title(db, user.id, body.title)
+            if food is not None:
+                ratio = float(body.amount_g) / 100.0
+                rec.protein = round(float(food.protein) * ratio, 1)
+                rec.fat = round(float(food.fat) * ratio, 1)
+                rec.carbs = round(float(food.carbs) * ratio, 1)
 
     db.add(rec)
     db.commit()
@@ -323,6 +340,30 @@ def copy_last_meal(
             MealRecord.record_date == from_date,
         )
     ).all()
+
+    # 营养素回填：AI 识别 / 一句话记录的条目只存了热量（无 protein/carbs/fat），
+    # 复制时按标题回食物库匹配同名食物，按份量补算三大营养素；匹配不到的保持为空。
+    missing = [r for r in rows if r.protein is None and r.carbs is None and r.fat is None]
+    if missing:
+        titles = {r.title.strip() for r in missing if r.title and r.title.strip()}
+        lib: dict[str, object] = {}
+        if titles:
+            for f in db.scalars(select(FoodItem).where(FoodItem.name.in_(titles))).all():
+                lib.setdefault(f.name, f)  # 同名时系统表优先
+            for f in db.scalars(
+                select(CustomFood).where(
+                    CustomFood.user_id == user.id, CustomFood.name.in_(titles)
+                )
+            ).all():
+                lib.setdefault(f.name, f)
+        for r in missing:
+            food = lib.get((r.title or "").strip())
+            if food is not None and r.amount_g:
+                ratio = float(r.amount_g) / 100.0
+                r.protein = round(float(food.protein) * ratio, 1)
+                r.fat = round(float(food.fat) * ratio, 1)
+                r.carbs = round(float(food.carbs) * ratio, 1)
+
     for r in rows:
         db.add(
             MealRecord(

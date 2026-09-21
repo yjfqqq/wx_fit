@@ -26,8 +26,8 @@ from app.models.record import DailySummary, MealRecord
 from app.models.user import User
 
 FOODS = [
-    {"name": "麻辣烫", "amount_g": 500, "calories_per_100g": 130},
-    {"name": "鹌鹑蛋", "amount_g": 30, "calories_per_100g": 160},
+    {"name": "麻辣烫", "amount_g": 500, "calories_per_100g": 130, "carbs": 12, "protein": 5, "fat": 6},
+    {"name": "鹌鹑蛋", "amount_g": 30, "calories_per_100g": 160, "carbs": 1, "protein": 12, "fat": 11},
 ]
 
 
