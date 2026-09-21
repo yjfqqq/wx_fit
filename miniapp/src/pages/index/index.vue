@@ -80,11 +80,11 @@
           class="ring"
           :style="ringStyle"
           role="img"
-          :aria-label="'今日预算已使用 ' + usedPct + '%，还可摄入 ' + remainingText + ' 千卡'"
+          :aria-label="'今日预算已摄入 ' + usedPct + '%，还可摄入 ' + remainingText + ' 千卡'"
         >
           <view class="ring-core">
             <text class="ring-b num">{{ usedPct }}%</text>
-            <text class="ring-s">已使用</text>
+            <text class="ring-s">已摄入</text>
           </view>
         </view>
       </view>
@@ -116,7 +116,7 @@
           <view class="n-value"><text class="nv-b num">{{ protein }}g</text><text class="nv-s num">/ {{ macroTargets.p }}g</text></view>
         </view>
         <view class="nutrient-row">
-          <view class="n-name"><AppIcon name="bread" size="32" color="var(--color-carb)" /><text>碳水</text></view>
+          <view class="n-name"><AppIcon name="rice-bowl" size="32" color="var(--color-carb)" /><text>碳水</text></view>
           <view class="n-track"><view class="n-fill c" :style="{ width: macroProgress.c + '%' }" /></view>
           <view class="n-value"><text class="nv-b num">{{ carbs }}g</text><text class="nv-s num">/ {{ macroTargets.c }}g</text></view>
         </view>
@@ -512,7 +512,10 @@ const lastWeightText = computed(() => {
 });
 
 const intake = computed(() => Math.round(summary.value?.intake_kcal ?? 0));
-const burn = computed(() => Math.round(summary.value?.burn_kcal ?? 0));
+// 已消耗 = 运动记录消耗（服务端口径）+ 微信步数消耗（步数×0.04，与步数卡同口径）
+const burn = computed(
+  () => Math.round(summary.value?.burn_kcal ?? 0) + (steps.value ? Math.round(steps.value * 0.04) : 0)
+);
 const protein = computed(() => Math.round(summary.value?.protein ?? 0));
 const carbs = computed(() => Math.round(summary.value?.carbs ?? 0));
 const fat = computed(() => Math.round(summary.value?.fat ?? 0));
@@ -521,18 +524,21 @@ const budget = computed(() =>
 );
 const remainingText = computed(() => {
   if (!budget.value) return "--";
-  const rest = budget.value - intake.value;
+  // 剩余 = 预算 − 已摄入 + 已消耗（消耗含微信步数），与下方「已消耗」同口径
+  const rest = budget.value - intake.value + burn.value;
   return rest > 0 ? String(rest) : "超 " + Math.abs(rest);
 });
 const isOver = computed(() => !!budget.value && intake.value > budget.value);
+// 已使用（净口径）：（已摄入 − 已消耗）/ 预算，消耗含微信步数；下限 0，不为负
 const usedPct = computed(() => {
   if (!budget.value) return 0;
-  return Math.round((intake.value / budget.value) * 100);
+  return Math.max(0, Math.round(((intake.value - burn.value) / budget.value) * 100));
 });
 
 const ringStyle = computed(() => {
+  // 超预算时圆环直接画满（≥100% 即整圈），文字仍显示真实百分比
   const pct = budget.value
-    ? (Math.min(intake.value / budget.value, 1.5) / 1.5) * 100
+    ? Math.min(Math.max((intake.value - burn.value) / budget.value, 0), 1) * 100
     : 0;
   // Fresh Mint：正常能量圆环为饮食橙，超预算保留提醒色。
   const color = isOver.value ? T.warn : T.iconFood;
@@ -1532,7 +1538,8 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 }
 .nutrient-row {
   display: grid;
-  grid-template-columns: 124rpx minmax(0, 1fr) auto;
+  /* 数值列定宽：避免数字宽度差异导致三条轨道长短不一（整块统一 24rpx 后 132rpx 足够） */
+  grid-template-columns: 124rpx minmax(0, 1fr) 132rpx;
   align-items: center;
   gap: 20rpx;
   min-height: 84rpx;
@@ -1545,7 +1552,7 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   display: flex;
   align-items: center;
   gap: 12rpx;
-  font-size: 26rpx;
+  font-size: 24rpx;
   font-weight: 800;
   color: var(--t-ink-2);
 }
@@ -1577,13 +1584,13 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   white-space: nowrap;
 }
 .nv-b {
-  font-size: 29rpx;
-  letter-spacing: -0.7rpx;
+  font-size: 24rpx;
+  letter-spacing: 0;
   font-weight: 700;
   color: var(--t-ink);
 }
 .nv-s {
-  font-size: 20rpx;
+  font-size: 24rpx;
   color: var(--t-ink-3);
   font-weight: 700;
 }

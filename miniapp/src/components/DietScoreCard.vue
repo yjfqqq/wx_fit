@@ -3,7 +3,7 @@
     <!-- 卡头：🔥 饮食评分 ✦AI · 右侧日期（与「记录饮食」卡头同源） -->
     <view class="card-head">
       <view class="head-l">
-        <AppIcon name="flame" size="38" color="var(--icon-food)" />
+        <AppIcon name="score-badge" size="38" color="var(--icon-ai)" />
         <text class="card-title">饮食评分</text>
         <view class="ai-chip">
           <text class="ai-chip-star">✦</text>
@@ -25,7 +25,6 @@
         <view class="ds-ring" :style="{ '--p': ringPercent }">
           <view class="ds-ring-hole">
             <text class="ds-score num">{{ result.score }}</text>
-            <text class="ds-score-unit">分</text>
           </view>
         </view>
         <view class="ds-overview-r">
@@ -48,12 +47,11 @@
       <!-- 营养完成情况 -->
       <view class="ds-nutrients">
         <view class="ds-sec-title">
-          <AppIcon name="list-details" size="30" color="var(--icon-food)" />
           <text>营养完成情况</text>
         </view>
         <view class="ds-nrow" v-for="n in result.nutrients" :key="n.key">
           <view class="ds-nrow-top">
-            <AppIcon :name="NUTRI_ICONS[n.key] || 'flame'" size="28" :color="NUTRI_COLORS[n.key] || 'var(--icon-food)'" />
+            <AppIcon :name="NUTRI_ICONS[n.key] || 'flame'" size="30" :color="NUTRI_COLORS[n.key] || 'var(--icon-food)'" />
             <text class="ds-nname">{{ n.name }}</text>
             <text class="ds-nval num">
               {{ n.current }} / {{ n.target || "--" }}{{ n.unit }}
@@ -63,18 +61,6 @@
           </view>
           <view class="ds-bar">
             <view class="ds-bar-fill" :class="'tone-' + n.tone" :style="{ width: n.barPercent + '%', backgroundColor: `var(--color-${n.key === 'calorie' ? 'food' : n.key})` }" />
-          </view>
-        </view>
-      </view>
-
-      <!-- AI 分析 -->
-      <view class="ds-analysis">
-        <text class="ds-sec-title">✦ AI 分析</text>
-        <view class="ds-sug" v-for="(s, i) in result.suggestions" :key="i">
-          <view class="ds-sug-ico" :class="s.type">{{ s.type === "good" ? "✓" : "!" }}</view>
-          <view class="ds-sug-body">
-            <text class="ds-sug-t">{{ s.title }}</text>
-            <text class="ds-sug-d">{{ s.desc }}</text>
           </view>
         </view>
       </view>
@@ -104,11 +90,12 @@ const props = defineProps({
 
 defineEmits(["refresh"]);
 
-// 营养行图标/配色：总热量=火焰（饮食橙），碳水=面包，蛋白质=肉，脂肪=奶酪
-const NUTRI_ICONS = { calorie: "flame", carbs: "bread", protein: "meat", fat: "cheese" };
+// 营养行图标/配色：总热量=闪电（轻量、能量语义），碳水=米饭碗，蛋白质=肉，脂肪=奶酪
+// 注意 key 必须与 dietScore.js 的 nutrients key 一致：carb 是单数，写成 carbs 会取不到而走 flame fallback
+const NUTRI_ICONS = { calorie: "bolt", carb: "rice-bowl", protein: "meat", fat: "cheese" };
 const NUTRI_COLORS = {
   calorie: "var(--icon-food)",
-  carbs: "var(--color-carb)",
+  carb: "var(--color-carb)",
   protein: "var(--color-protein)",
   fat: "var(--color-fat)",
 };
@@ -215,12 +202,12 @@ const ringPercent = computed(() =>
   justify-content: center;
 }
 .ds-ring-hole {
+  position: relative;
   width: 120rpx;
   height: 120rpx;
   border-radius: 50%;
   background: var(--bg);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
 }
@@ -229,11 +216,6 @@ const ringPercent = computed(() =>
   font-weight: 800;
   color: var(--ink);
   line-height: 1;
-}
-.ds-score-unit {
-  margin-top: 4rpx;
-  font-size: 20rpx;
-  color: var(--ink-3);
 }
 .ds-overview-r {
   flex: 1;
@@ -244,13 +226,14 @@ const ringPercent = computed(() =>
 .ds-level {
   font-size: 30rpx;
   font-weight: 700;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .ds-summary {
   margin-top: 8rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   line-height: 1.6;
-  color: var(--ink-3);
+  /* 比上方评语浅一档：正文色 45% 透明度（介于 --ink-2 与 --ink-3 之间） */
+  color: var(--color-text-alpha-0-45);
 }
 .ds-tags {
   margin-top: 12rpx;
@@ -293,10 +276,10 @@ const ringPercent = computed(() =>
   gap: 8rpx;
   font-size: 26rpx;
   font-weight: 700;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .ds-nrow {
-  margin-top: 18rpx;
+  margin-top: 36rpx;
 }
 .ds-nrow-top {
   display: flex;
@@ -342,7 +325,7 @@ const ringPercent = computed(() =>
   color: var(--ink-3);
 }
 .ds-bar {
-  margin-top: 10rpx;
+  margin-top: 14rpx;
   height: 12rpx;
   border-radius: 999rpx;
   background: var(--line);
@@ -359,56 +342,6 @@ const ringPercent = computed(() =>
 }
 .ds-bar-fill.tone-over {
   background: var(--icon-warn);
-}
-
-/* AI 分析 */
-.ds-analysis {
-  margin-top: 28rpx;
-  padding-top: 24rpx;
-  border-top: 1rpx solid var(--surface-2);
-}
-.ds-sug {
-  margin-top: 16rpx;
-  display: flex;
-  align-items: flex-start;
-  gap: 14rpx;
-}
-.ds-sug-ico {
-  flex-shrink: 0;
-  width: 36rpx;
-  height: 36rpx;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22rpx;
-  font-weight: 700;
-  margin-top: 2rpx;
-}
-.ds-sug-ico.good {
-  background: var(--brand-tint);
-  color: var(--brand-600);
-}
-.ds-sug-ico.attention {
-  background: var(--warn-tint);
-  color: var(--icon-warn);
-}
-.ds-sug-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.ds-sug-t {
-  font-size: 25rpx;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.ds-sug-d {
-  margin-top: 4rpx;
-  font-size: 22rpx;
-  line-height: 1.6;
-  color: var(--ink-3);
 }
 
 /* 底部 */

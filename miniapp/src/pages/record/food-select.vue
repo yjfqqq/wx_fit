@@ -891,9 +891,9 @@ async function addSelected() {
   &:last-child {
     border-bottom: none;
   }
+  /* 选中态只由右侧「✓」圆钮（.row-add.on 实色品牌绿）表达，整行不再铺绿底 */
   &.sel {
-    background: var(--brand-tint);
-    border-radius: 16rpx;
+    background: transparent;
   }
 }
 .row-img {

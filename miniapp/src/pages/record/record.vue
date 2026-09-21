@@ -354,14 +354,12 @@
 
     <!-- ============ 运动（v5 重构：今日消耗 → 记录运动 → 今天的运动） ============ -->
     <view v-show="current === 2" class="panel panel-exercise">
-      <!-- ① 今日消耗：大数字 + 统计瓦片 + 近 7 天柱条 -->
+      <!-- ① 运动消耗：大数字 + 统计瓦片（近 7 天柱条挪到面板底部单独展示） -->
       <view class="card ex-hero">
         <view class="card-head">
-          <view class="head-l">
-            <view class="head-tile">
-              <AppIcon name="activity" size="36" color="var(--icon-exercise)" />
-            </view>
-            <text class="card-title">{{ isToday ? "今日消耗" : "当日消耗" }}</text>
+          <view class="head-l ex-hero-head">
+            <AppIcon name="run" size="38" color="var(--icon-exercise)" />
+            <text class="card-title">运动消耗</text>
           </view>
           <!-- 日期胶囊（侧边）：与体重/饮食卡同款 -->
           <view class="date-pill sm">
@@ -389,41 +387,52 @@
               <text class="tl">时长</text>
             </view>
             <view class="tile-stat">
-              <text class="tv num">{{ exList.length }}<text class="u"> 项</text></text>
+              <text class="tv num">{{ exItemCount }}<text class="u"> 项</text></text>
               <text class="tl">项目</text>
             </view>
           </view>
         </view>
 
-        <view class="week-panel">
-          <view class="week">
-            <view
-              v-for="d in exWeek"
-              :key="d.date"
-              class="wb"
-              :class="{ today: d.isToday, empty: !d.kcal }"
-            >
-              <text class="kv num" v-if="d.kcal">{{ d.kcal }}</text>
-              <view class="bar" :style="{ height: d.barH + 'rpx' }" />
+        <!-- 汇总提示行：微信步数已并入当日消耗 -->
+        <view class="ex-note">
+          <text class="ex-note-t">{{ exNoteText }}</text>
+          <text class="ex-note-n num">{{ exItemCount }} 项</text>
+        </view>
+
+        <!-- 今天的运动（含微信步数）：并入运动消耗卡 -->
+        <view class="ex-today" v-if="exItemCount">
+          <!-- 微信步数：自动计入，不可删除 -->
+          <view class="ex-row" v-if="exSteps">
+            <view class="ex-ico">
+              <AppIcon name="shoe" size="40" variant="cyan" />
+            </view>
+            <view class="ex-copy">
+              <text class="ex-name">微信步数</text>
+              <text class="ex-dur">{{ exSteps }} 步 · {{ exStepsKm }} 公里</text>
+            </view>
+            <text class="ex-kcal num">{{ exStepsKcal }} 千卡</text>
+          </view>
+          <view class="ex-row" v-for="e in exList" :key="e.id">
+            <view class="ex-ico">
+              <AppIcon :name="exIconOf(e.name)" size="40" variant="cyan" />
+            </view>
+            <view class="ex-copy">
+              <text class="ex-name">{{ e.name }}</text>
+              <text class="ex-dur">{{ e.duration_min }} 分钟</text>
+            </view>
+            <text class="ex-kcal num" v-if="e.calories != null">{{ e.calories }} 千卡</text>
+            <view class="ex-del hit" aria-label="删除这条运动" @click="delExercise(e.id)">
+              <AppIcon name="trash" size="30" variant="danger" />
             </view>
           </view>
-          <view class="wb-days">
-            <text v-for="d in exWeek" :key="d.date" class="dl" :class="{ today: d.isToday }">{{ d.label }}</text>
-          </view>
-        </view>
-        <view class="week-foot">
-          最近 7 天运动 <text class="b">{{ exWeekDays }}</text> 天 · 共消耗
-          <text class="b num">{{ exWeekKcal }}</text> 千卡
         </view>
       </view>
 
       <!-- ② 记录运动：运动瓦片 → 时长大数字 → 估算 → 保存 -->
       <view class="card ex-form-card">
         <view class="card-head">
-          <view class="head-l">
-            <view class="head-tile">
-              <AppIcon name="barbell" size="36" variant="cyan" />
-            </view>
+          <view class="head-l ex-hero-head">
+            <AppIcon name="barbell" size="38" variant="cyan" />
             <text class="card-title">记录运动</text>
           </view>
         </view>
@@ -461,27 +470,25 @@
           </view>
         </view>
 
-        <!-- 时长 × 消耗：双大数字并排，同权重 -->
+        <!-- 时长 × 消耗：双栏并排，时长为「− 数字 +」横排步进，无背景色 -->
         <view class="duo">
           <view class="cell">
-            <text class="cap">时长</text>
-            <view class="big">
+            <text class="cap">运动时长</text>
+            <view class="row">
+              <view class="step-btn hit l" aria-label="减少 5 分钟" @click="stepDur(-1)">
+                <AppIcon name="minus" size="26" variant="default" />
+              </view>
               <input
                 class="n num"
                 type="number"
                 v-model="exForm.duration_min"
                 aria-label="运动时长（分钟）"
               />
-              <text class="u">分钟</text>
-            </view>
-            <view class="steps">
-              <view class="step-btn hit" aria-label="减少 5 分钟" @click="stepDur(-1)">
-                <AppIcon name="minus" size="26" variant="default" />
-              </view>
-              <view class="step-btn hit" aria-label="增加 5 分钟" @click="stepDur(1)">
+              <view class="step-btn hit r" aria-label="增加 5 分钟" @click="stepDur(1)">
                 <AppIcon name="plus" size="26" variant="default" />
               </view>
             </view>
+            <text class="unit-b">分钟</text>
           </view>
           <view class="div"></view>
           <view class="cell kcal">
@@ -493,14 +500,11 @@
                 :value="exKcalShown"
                 placeholder="0"
                 placeholder-class="kcal-ph"
-                aria-label="预计消耗千卡，可手动修改"
+                aria-label="预计消耗千卡，手动填写"
                 @input="onKcalInput"
               />
-              <text class="u">千卡</text>
             </view>
-            <text class="hint" :class="{ manual: exKcalManual != null }">
-              {{ exKcalManual != null ? "已手动填写" : "点击可改" }}
-            </text>
+            <text class="unit-b">千卡</text>
           </view>
         </view>
 
@@ -509,29 +513,45 @@
         </view>
       </view>
 
-      <!-- ③ 今天的运动 -->
-      <view class="card" v-if="exList.length">
+      <!-- ③ 每日消耗：近 7 天柱条图（带 Y 轴刻度与网格线） -->
+      <view class="card ex-week-card">
         <view class="card-head">
-          <view class="head-l">
-            <view class="head-tile">
-              <AppIcon name="list-details" size="36" variant="cyan" />
-            </view>
-            <text class="card-title">今天的运动</text>
+          <view class="head-l ex-hero-head">
+            <AppIcon name="calendar-stats" size="38" color="var(--icon-exercise)" />
+            <text class="card-title">每日消耗</text>
           </view>
-          <text class="list-tag">{{ exList.length }} 条</text>
         </view>
-        <view class="ex-list">
-          <view class="ex-row" v-for="e in exList" :key="e.id">
-            <view class="ex-ico">
-              <AppIcon :name="exIconOf(e.name)" size="40" variant="cyan" />
+        <view class="week-panel">
+          <view class="chart-row">
+            <view class="y-axis">
+              <text class="y-unit">千卡</text>
+              <view class="y-ticks">
+                <text class="y-tick num" v-for="(t, i) in yTicks" :key="i">{{ t }}</text>
+              </view>
             </view>
-            <view class="ex-copy">
-              <text class="ex-name">{{ e.name }}</text>
-              <text class="ex-dur">{{ e.duration_min }} 分钟</text>
-            </view>
-            <text class="ex-kcal num" v-if="e.calories != null">{{ e.calories }} 千卡</text>
-            <view class="ex-del hit" aria-label="删除这条运动" @click="delExercise(e.id)">
-              <AppIcon name="trash" size="30" variant="danger" />
+            <view class="plot">
+              <view class="plot-bars">
+                <view
+                  class="grid-line"
+                  v-for="i in 6"
+                  :key="'g' + i"
+                  :style="{ bottom: (i - 1) * 20 + '%' }"
+                />
+                <view class="week">
+                  <view
+                    v-for="d in exWeek"
+                    :key="d.date"
+                    class="wb"
+                    :class="{ today: d.isToday, empty: !d.kcal }"
+                  >
+                    <text class="kv num" :class="{ zero: !d.kcal }">{{ d.kcal }}</text>
+                    <view class="bar" :style="{ height: d.barH + 'rpx' }" />
+                  </view>
+                </view>
+              </view>
+              <view class="wb-days">
+                <text v-for="d in exWeek" :key="d.date" class="dl" :class="{ today: d.isToday }">{{ d.label }}</text>
+              </view>
             </view>
           </view>
         </view>
@@ -1852,18 +1872,10 @@ function onPickFromPicker(it) {
   closeExSheet();
 }
 
-// 估算改纯本地：loadDay 已经带回 summary（含最近体重），不再单独发请求
-const estWeight = computed(() => Number(daySummary.value?.weight_kg) || 60);
-const exEstimate = computed(() => {
-  if (!exForm.value.item_id || !pickedMet.value || !exForm.value.duration_min) return null;
-  return Math.round(
-    (Number(pickedMet.value) * estWeight.value * Number(exForm.value.duration_min)) / 60
-  );
-});
-// 预计消耗：默认显示自动估算值，用户可直接改（改了就按手填值提交）
+// 预计消耗：不再本地自动估算，完全手动填写（不填则由后端按 MET 估算）
 const exKcalManual = ref(null);
 const exKcalShown = computed(() =>
-  exKcalManual.value != null ? exKcalManual.value : exEstimate.value != null ? exEstimate.value : ""
+  exKcalManual.value != null ? exKcalManual.value : ""
 );
 function onKcalInput(e) {
   const v = e.detail ? e.detail.value : e.target && e.target.value;
@@ -1875,7 +1887,6 @@ function stepDur(delta) {
   if (v < 5) v = 5;
   if (v > 480) v = 480;
   exForm.value.duration_min = v;
-  exKcalManual.value = null; // 时长变了 → 重新自动估算
 }
 
 async function saveExercise() {
@@ -1904,7 +1915,35 @@ async function delExercise(id) {
   loadDay();
 }
 
+// ---- 微信步数：作为一条「运动项」并入当日消耗（步数×0.04 千卡，与首页步数卡同口径） ----
+const exSteps = ref(null); // 当日步数，null = 无数据/未同步
+async function loadExSteps() {
+  try {
+    const list = await recordApi.listSteps(7);
+    const cur = (list || []).find((x) => x.record_date === curDate.value);
+    exSteps.value = cur ? Number(cur.steps) || 0 : null;
+  } catch (e) {
+    exSteps.value = null; // 静默降级：步数卡不阻塞运动面板
+  }
+}
+const exStepsKcal = computed(() => (exSteps.value ? Math.round(exSteps.value * 0.04) : 0));
+const exStepsKm = computed(() =>
+  exSteps.value ? ((exSteps.value * 0.7) / 1000).toFixed(1) : "0.0"
+);
+const exItemCount = computed(() => exList.value.length + (exSteps.value ? 1 : 0));
+const exNoteText = computed(() => {
+  if (!exItemCount.value)
+    return isToday.value ? "还没有运动记录，去下面挑一项动起来吧" : "当日没有运动记录";
+  return exSteps.value
+    ? `已包含微信步数 ${exSteps.value} 步，热量会自动统计。`
+    : "已记录运动，热量会自动统计。";
+});
+
 // ---- 近 7 天消耗柱条：burn_kcal 即每日运动消耗（summary 服务口径），周末端已有序列接口 ----
+// Y 轴固定 200 千卡一档、上限 1000，柱高按同一口径缩放（超出按满格处理）
+const Y_MAX = 1000;
+const Y_STEP = 200;
+const PLOT_H = 200; // 柱条绘图区高度（rpx），上方留白给数值标签
 const exWeekRaw = ref([]);
 const exWeek = computed(() => {
   const byDate = new Map(exWeekRaw.value.map((p) => [p.date, Math.round(p.burn || 0)]));
@@ -1912,21 +1951,29 @@ const exWeek = computed(() => {
   for (let i = 6; i >= 0; i--) {
     const ds = addDays(todayStr, -i);
     const wd = new Date(ds.replace(/-/g, "/")).getDay();
-    const kcal = byDate.get(ds) || 0;
+    // 今天一栏并入微信步数消耗，与「运动消耗」大数字同口径
+    const kcal = (byDate.get(ds) || 0) + (i === 0 ? exStepsKcal.value : 0);
     days.push({ date: ds, label: `周${"日一二三四五六"[wd]}`, kcal, isToday: i === 0 });
   }
-  const max = Math.max(...days.map((d) => d.kcal), 1);
   days.forEach((d) => {
-    d.barH = d.kcal > 0 ? Math.max(Math.round((d.kcal / max) * 168), 20) : 6;
+    d.barH =
+      d.kcal > 0
+        ? Math.max(Math.round((Math.min(d.kcal, Y_MAX) / Y_MAX) * PLOT_H), 20)
+        : 10;
   });
   return days;
+});
+const yTicks = computed(() => {
+  const ticks = [];
+  for (let v = Y_MAX; v >= 0; v -= Y_STEP) ticks.push(v);
+  return ticks;
 });
 const exWeekDays = computed(() => exWeek.value.filter((d) => d.kcal > 0).length);
 const exWeekKcal = computed(() => exWeek.value.reduce((s, d) => s + d.kcal, 0));
 
-// 当日汇总（跟随查看日期）
+// 当日汇总（跟随查看日期）：大数字 = 运动记录消耗 + 微信步数消耗
 const exDayBurn = computed(() =>
-  exList.value.reduce((s, e) => s + (Number(e.calories) || 0), 0)
+  exList.value.reduce((s, e) => s + (Number(e.calories) || 0), 0) + exStepsKcal.value
 );
 const exDayDuration = computed(() =>
   exList.value.reduce((s, e) => s + (Number(e.duration_min) || 0), 0)
@@ -1965,6 +2012,7 @@ async function loadDay() {
     daySummary.value = sum;
     exList.value = e || [];
     exWeekRaw.value = wk || [];
+    loadExSteps(); // 微信步数并入运动项；不阻塞首屏，失败静默
     ensureExCommon(); // 常用运动瓦片（不阻塞首屏，失败下次再补）
     fillExistingWeight();
     loadLastMeal(); // 日期变了，「复制上一餐」的来源也要跟着换
@@ -2237,7 +2285,8 @@ onShow(() => {
   font-weight: 800;
   letter-spacing: -4rpx;
   color: var(--ink);
-  border-bottom: 4rpx solid var(--color-primary-alpha-0-3);
+  /* 手动输入态：数字下保留一根品牌绿横线作为输入区提示 */
+  border-bottom: 3rpx solid var(--color-primary-alpha-0-3);
   background: transparent;
   font-variant-numeric: tabular-nums;
 }
@@ -3614,6 +3663,10 @@ onShow(() => {
 .panel-exercise .head-l {
   gap: 0;
 }
+/* 运动消耗卡头：与「记录饮食」同款裸图标布局（无色瓦），间距对齐 10rpx */
+.panel-exercise .ex-hero-head {
+  gap: 10rpx;
+}
 .panel-exercise .list-tag {
   margin-left: auto;
   font-size: 22rpx;
@@ -3688,19 +3741,71 @@ onShow(() => {
   color: var(--ink-2);
 }
 
-/* 近 7 天柱条：浅底面板 + 今天整列湖青浅底胶囊 */
+/* 近 7 天柱条：Y 轴刻度 + 网格线 + 渐变柱，今天整列湖青浅底胶囊 */
 .week-panel {
-  margin-top: 28rpx;
+  position: relative;
+  margin-top: 24rpx;
   background: var(--surface-2);
   border-radius: 24rpx;
-  padding: 24rpx 16rpx 18rpx;
+  padding: 48rpx 20rpx 18rpx;
+}
+.chart-row {
+  display: flex;
+  gap: 14rpx;
+  align-items: flex-start;
+}
+.y-axis {
+  position: relative;
+  flex: none;
+  width: 64rpx;
+  height: 200rpx; /* 与柱条绘图区严格等高，刻度才不会整体错位 */
+}
+.y-unit {
+  position: absolute;
+  top: -32rpx; /* 单位「千卡」放在轴顶上方（面板预留了顶部内边距） */
+  right: 0;
+  font-size: 18rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+  line-height: 1;
+}
+.y-ticks {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.y-tick {
+  font-size: 18rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+  line-height: 1;
+}
+.plot {
+  flex: 1;
+  min-width: 0;
+}
+.plot-bars {
+  position: relative;
+  height: 200rpx;
+}
+.grid-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2rpx;
+  background: var(--color-text-alpha-0-055);
 }
 .week {
+  position: absolute;
+  inset: 0;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  height: 152rpx;
-  padding: 0 4rpx;
 }
 .wb {
   display: flex;
@@ -3708,26 +3813,27 @@ onShow(() => {
   align-items: center;
   justify-content: flex-end;
   gap: 8rpx;
-  width: 84rpx;
+  width: 80rpx;
   height: 100%;
   border-radius: 20rpx;
 }
-.wb.today {
-  background: var(--cy50);
-}
 .wb .kv {
-  font-size: 19rpx;
+  font-size: 20rpx;
   font-weight: 700;
   color: var(--ink-2);
   line-height: 1;
 }
+.wb .kv.zero {
+  color: var(--color-text-disabled);
+  font-weight: 600;
+}
 .wb .bar {
-  width: 36rpx;
-  border-radius: 12rpx 12rpx 6rpx 6rpx;
-  background: var(--cy150);
+  width: 44rpx;
+  border-radius: 12rpx 12rpx 8rpx 8rpx;
+  background: linear-gradient(180deg, var(--cy400), var(--cy150));
 }
 .wb.today .bar {
-  background: var(--cy500);
+  background: linear-gradient(180deg, var(--cy600), var(--cy400));
 }
 .wb.today .kv {
   color: var(--cy600);
@@ -3735,15 +3841,15 @@ onShow(() => {
 }
 .wb.empty .bar {
   background: var(--line);
-  border-radius: 4rpx;
+  border-radius: 6rpx;
 }
 .wb-days {
   display: flex;
   justify-content: space-between;
-  padding: 12rpx 4rpx 0;
+  padding: 12rpx 0 0;
 }
 .wb-days .dl {
-  width: 84rpx;
+  width: 80rpx;
   text-align: center;
   font-size: 20rpx;
   font-weight: 600;
@@ -3753,15 +3859,39 @@ onShow(() => {
   color: var(--cy600);
   font-weight: 800;
 }
-.week-foot {
-  margin-top: 22rpx;
-  font-size: 22rpx;
-  font-weight: 600;
-  color: var(--ink-3);
+
+/* —— ① 汇总提示行 + 今天的运动（并入运动消耗卡） —— */
+.ex-note {
+  margin-top: 24rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 20rpx;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
 }
-.week-foot .b {
+.ex-note-t {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
   color: var(--ink-2);
+  line-height: 1.5;
+}
+.ex-note-n {
+  flex: none;
+  font-size: 22rpx;
   font-weight: 800;
+  color: var(--cy600);
+}
+.ex-today {
+  margin-top: 24rpx;
+}
+.ex-today .ex-row {
+  margin-top: 18rpx;
+}
+.ex-today .ex-row:first-child {
+  margin-top: 0;
 }
 
 /* —— ② 记录运动：横滑大瓦（布局二：常用横滑 + 选中拼接 + 全部竖钮固定右缘） —— */
@@ -3840,10 +3970,9 @@ onShow(() => {
 
 /* 时长 × 消耗：双大数字并排，同权重主数字 */
 .duo {
-  margin-top: 40rpx;
+  margin-top: 36rpx;
   display: flex;
   align-items: stretch;
-  justify-content: center;
 }
 .duo .cell {
   flex: 1;
@@ -3851,7 +3980,8 @@ onShow(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14rpx;
+  gap: 12rpx;
+  padding: 0 8rpx;
 }
 .duo .cap {
   font-size: 23rpx;
@@ -3860,26 +3990,39 @@ onShow(() => {
 }
 .duo .big {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  gap: 6rpx;
+  gap: 8rpx;
 }
-.duo .big .n {
-  width: 180rpx;
-  height: 88rpx;
+.duo .big .n,
+.duo .row .n {
+  width: 130rpx;
+  height: 76rpx;
+  box-sizing: border-box;
   text-align: center;
-  font-size: 78rpx;
+  font-size: 64rpx;
   font-weight: 800;
-  letter-spacing: -3rpx;
+  letter-spacing: -2rpx;
   line-height: 1;
   color: var(--ink);
 }
+/* 单位小字：放在数字正下方居中 */
+.duo .unit-b {
+  display: block;
+  text-align: center;
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-3);
+  margin-top: 6rpx;
+}
 .duo .kcal .big .n {
   color: var(--ink);
+  width: 130rpx; /* 与时长数字同宽，两栏对称 */
 }
 .duo .big .u {
   flex: none;
-  font-size: 25rpx;
+  font-size: 20rpx;
   font-weight: 700;
   color: var(--ink-3);
 }
@@ -3891,25 +4034,45 @@ onShow(() => {
   align-items: center;
   gap: 18rpx;
 }
+/* 时长步进行：数字在「运动时长」正下方居中，− / + 绝对定位钉在两侧 */
+.duo .row {
+  position: relative;
+  width: 100%; /* 撑满单元格，± 才能钉到两端而不挤着数字 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rpx;
+}
 .duo .step-btn {
-  width: 66rpx;
-  height: 66rpx;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 52rpx;
+  height: 52rpx;
   border-radius: 50%;
   background: var(--surface-2);
   display: flex;
   align-items: center;
   justify-content: center;
 }
+.duo .step-btn.l {
+  left: 6rpx;
+}
+.duo .step-btn.r {
+  right: 6rpx;
+}
 .duo .div {
   flex: none;
   width: 2rpx;
   background: var(--color-text-alpha-0-08);
-  margin: 10rpx 0;
+  margin: 8rpx 0;
 }
 .duo .hint {
   font-size: 20rpx;
   font-weight: 600;
   color: var(--color-text-tertiary);
+  line-height: 1;
+  margin-top: 2rpx;
 }
 .duo .hint.manual {
   color: var(--ink-2);
@@ -3934,7 +4097,7 @@ onShow(() => {
   opacity: 0.9;
 }
 
-/* —— ③ 今天的运动 —— */
+/* —— 运动行样式（用于运动消耗卡内「今天的运动」列表） —— */
 .ex-list {
   margin-top: 4rpx;
 }
