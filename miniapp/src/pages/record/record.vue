@@ -379,7 +379,6 @@
               <text class="bn-num num">{{ exDayBurn }}</text>
               <text class="bn-unit">千卡</text>
             </view>
-            <text class="bn-label">{{ isToday ? "今日消耗" : "当日消耗" }}</text>
           </view>
           <view class="tiles-stat">
             <view class="tile-stat">
@@ -475,29 +474,29 @@
           <view class="cell">
             <text class="cap">运动时长</text>
             <view class="row">
-              <view class="step-btn hit l" aria-label="减少 5 分钟" @click="stepDur(-1)">
+              <view class="step-btn hit" aria-label="减少 5 分钟" @click="stepDur(-1)">
                 <AppIcon name="minus" size="26" variant="default" />
               </view>
               <input
                 class="n num"
                 type="number"
-                v-model="exForm.duration_min"
+                :value="durShown"
                 aria-label="运动时长（分钟）"
+                @input="onDurInput"
               />
-              <view class="step-btn hit r" aria-label="增加 5 分钟" @click="stepDur(1)">
+              <view class="step-btn hit" aria-label="增加 5 分钟" @click="stepDur(1)">
                 <AppIcon name="plus" size="26" variant="default" />
               </view>
             </view>
             <text class="unit-b">分钟</text>
           </view>
-          <view class="div"></view>
           <view class="cell kcal">
             <text class="cap">预计消耗</text>
             <view class="big">
               <input
                 class="n num"
                 type="number"
-                :value="exKcalShown"
+                :value="kcalDisp"
                 placeholder="0"
                 placeholder-class="kcal-ph"
                 aria-label="预计消耗千卡，手动填写"
@@ -581,6 +580,8 @@
               />
             </view>
 
+            <!-- 内容包 scroll-view：运动类别多时在弹层内滚动，手势不穿透到主页面 -->
+            <scroll-view scroll-y class="sheet-body sheet-ex-body">
             <!-- 搜索态：平铺结果 -->
             <block v-if="exKeyword">
               <view class="picker-grid" style="margin-top: 20rpx">
@@ -640,6 +641,7 @@
                 </view>
               </block>
             </block>
+            </scroll-view>
           </block>
 
           <!-- 管理我的运动：− 移除 / ＋ 添加 / 长按拖拽排序（确认后生效） -->
@@ -649,6 +651,7 @@
               <text class="sheet-title">管理我的运动</text>
               <text class="sh-confirm hit" @click="confirmExManage">确认</text>
             </view>
+            <scroll-view scroll-y class="sheet-body sheet-ex-body">
             <view class="fav-group-head">
               <text class="fg-title">我的运动</text>
               <text class="fg-hint">按住拖拽调整顺序</text>
@@ -688,6 +691,7 @@
                 </view>
               </view>
             </block>
+            </scroll-view>
           </block>
         </view>
       </template>
@@ -729,8 +733,12 @@
               </view>
             </template>
             <text v-else class="cal-d">{{ d ? Number(d.slice(8, 10)) : "" }}</text>
-            <!-- 今天：日期下方一个「今」字 -->
-            <text v-if="d === todayStr" class="cal-today-mark">今</text>
+            <!-- 「今」字标记只有饮食 tab 显示 -->
+            <text v-if="current === 1 && d === todayStr" class="cal-today-mark">今</text>
+            <!-- 运动 tab：有运动记录（微信步数不算）的日子显示运动图标 -->
+            <view v-if="current === 2 && d && calExMap[d]" class="cal-ex-mark">
+              <AppIcon :name="calExMap[d]" size="22" variant="cyan" />
+            </view>
             <!-- 体重 tab：已记录体重的日期打点 -->
             <view v-if="current === 0 && d && weightRecordDays.has(d)" class="cal-dot" />
           </view>
@@ -787,12 +795,14 @@ function openCal() {
   calMonth.value = Number(curDate.value.slice(5, 7));
   calOpen.value = true;
   if (current.value === 1) loadCalDiet(); // 饮食 tab：拉当月摄入/预算，画能量环
+  if (current.value === 2) loadCalEx(); // 运动 tab：拉当月运动状态
 }
 function shiftCalMonth(delta) {
   const r = shiftMonth(calYear.value, calMonth.value, delta);
   calYear.value = r.year;
   calMonth.value = r.month;
   if (current.value === 1) loadCalDiet();
+  if (current.value === 2) loadCalEx();
 }
 // 饮食日历能量环数据：date -> { pct, over }（摄入/当日预算，封顶 100%）
 const calDietMap = ref({});
@@ -824,6 +834,24 @@ function pickCalDate(d) {
   if (d === curDate.value) return;
   curDate.value = d;
   loadDay();
+}
+// 运动日历状态：date -> 当天运动对应的图标名。用的是运动记录表（日历接口的
+// exercise / exercise_names 字段），微信步数存在 step_records 里、不进来——步数不算「运动了」
+const calExMap = ref({});
+async function loadCalEx() {
+  try {
+    const res = await statsApi.calendar(calYear.value, calMonth.value, false);
+    const map = {};
+    (res?.days || []).forEach((d) => {
+      if (!d.exercise) return;
+      const names = d.exercise_names || [];
+      // 按当天第一条运动的名称取图标；没填名字的记录退回哑铃图标
+      map[d.date] = names.length ? exIconOf(names[0]) : "barbell";
+    });
+    calExMap.value = map;
+  } catch (e) {
+    calExMap.value = {}; // 拉失败退化为纯数字日历
+  }
 }
 // 弹层打开时挡住滚动穿透
 function calNoop() {}
@@ -891,6 +919,7 @@ const weightDisplay = computed(() => {
 // 点击大数字直接键入体重；非法/清空时还原基准值
 const weightEditing = ref(false);
 function startWeightEdit() {
+  weightFormSyncing = false; // 用户手动输入不算程序性回填，恢复吸附动画
   weightEditing.value = true;
 }
 function endWeightEdit() {
@@ -996,10 +1025,10 @@ const RULER_DEAD_ZONE = 10; // 意图死区（px）：横向移动不足该值�
 const RULER_MIN_VAL = 0.1; // 刻度尺下限：不低于 0.1，无上限
 const rulerCfg = computed(() =>
   isJin.value
-    ? { min: 80, step: 0.2 }  // 每 10 小格 = 2 斤 = 1kg，主刻度标签每 2 斤一个
+    ? { min: 80, step: 0.1 }  // 每 10 小格 = 1 斤，主刻度标签每 1 斤一个
     : { min: 40, step: 0.1 }  // 每 10 小格 = 1kg
 );
-// 下限对应的最小刻度索引（斤模式下 0.1 不在刻度网格上，向上取到 0.2）
+// 下限对应的最小刻度索引（0.1 可能不在刻度网格上，向上取到最近的刻度）
 const rulerMinIdx = computed(() => Math.ceil(rulerValToIdx(RULER_MIN_VAL)));
 const rulerDragging = ref(false);
 let rulerCtx = null;
@@ -1067,7 +1096,10 @@ function applyRulerValue() {
   weightForm.value.weight_kg = String(rulerIdxToVal(idx));
 }
 
-// 输入框打字时尺子跟着走；拖动/吸附动画自己写的值不回环
+// 输入框打字时尺子跟着走；拖动/吸附动画自己写的值不回环。
+// weightFormSyncing：程序性回填（切日期/进页面）标记——尺子直接落位不播动画，
+// 否则从首页切回来会先显示旧值、接口回来又滑动到今天，看着像数据跳变
+let weightFormSyncing = false;
 watch(
   () => weightForm.value.weight_kg,
   (raw) => {
@@ -1076,6 +1108,12 @@ watch(
     if (!Number.isFinite(v) || v <= 0) return;
     const idx = Math.max(rulerMinIdx.value, Math.round(rulerValToIdx(v)));
     if (Math.abs(idx - rulerPos) < 0.5) return;
+    if (weightFormSyncing) {
+      weightFormSyncing = false;
+      rulerPos = idx;
+      drawRuler();
+      return;
+    }
     animateRulerTo(idx);
   }
 );
@@ -1100,6 +1138,7 @@ watchEffect(() => {
 
 function onRulerTouchStart(e) {
   if (!rulerCtx) return;
+  weightFormSyncing = false; // 用户拖动不算程序性回填，恢复吸附动画
   stopRulerAnim();
   rulerDragging.value = true;
   rulerAnimating = false;
@@ -1231,28 +1270,68 @@ function drawRuler() {
 
 // 切到某天时回填当天已有记录（后端本就按日期覆盖，前端把事实摆出来）。
 // 没有记录的日子按设计稿预填基准值：上一次记录 → 65kg，大数字不再空着。
-function fillExistingWeight() {
-  const rec = (allWeights.value || []).find((w) => w.record_date === curDate.value);
+// source 可传本地缓存（进页面时同步回填用），不传则用刚拉取的 allWeights。
+function fillExistingWeight(source) {
+  const list = source != null ? source : allWeights.value;
+  const rec = (list || []).find((w) => w.record_date === curDate.value);
   existingWeightKg.value = rec ? Number(rec.weight_kg) : null;
   if (rec) {
-    weightForm.value.weight_kg = String(
-      isJin.value ? Number((Number(rec.weight_kg) * 2).toFixed(1)) : Number(rec.weight_kg)
+    syncWeightFormValue(
+      String(isJin.value ? Number((Number(rec.weight_kg) * 2).toFixed(1)) : Number(rec.weight_kg))
     );
     weightForm.value.body_fat = rec.body_fat != null ? String(rec.body_fat) : "";
     weightForm.value.waist_cm = rec.waist_cm != null ? String(rec.waist_cm) : "";
     weightForm.value.note = rec.note || "";
   } else {
     const baseKg =
-      allWeights.value && allWeights.value.length
-        ? Number(allWeights.value[allWeights.value.length - 1].weight_kg)
+      list && list.length
+        ? Number(list[list.length - 1].weight_kg)
         : 65;
+    const val = String(isJin.value ? Number((baseKg * 2).toFixed(1)) : baseKg);
+    weightFormSyncing = weightForm.value.weight_kg !== val;
     weightForm.value = {
-      weight_kg: String(isJin.value ? Number((baseKg * 2).toFixed(1)) : baseKg),
+      ...weightForm.value,
+      weight_kg: val,
       body_fat: "",
       waist_cm: "",
       note: "",
     };
   }
+}
+
+// ---- 体重本地缓存：让「切到记录页」第一帧就是今天的真实体重 ----
+// 接口链路慢，内存里的 allWeights 冷启动又是空的；落一份到 storage，
+// 进页面同步读出来回填，接口回来再覆盖。存最近 90 条足够覆盖「今天 + 基准值」。
+const WEIGHT_CACHE_KEY = "fit_weight_recent";
+function cacheWeightRecords(asc) {
+  try {
+    uni.setStorageSync(
+      WEIGHT_CACHE_KEY,
+      (asc || []).slice(-90).map((w) => ({
+        record_date: w.record_date,
+        weight_kg: w.weight_kg,
+        body_fat: w.body_fat,
+        waist_cm: w.waist_cm,
+        note: w.note,
+      }))
+    );
+  } catch (e) {
+    /* 存储失败只影响下次进页的首显速度 */
+  }
+}
+function readWeightCache() {
+  try {
+    return uni.getStorageSync(WEIGHT_CACHE_KEY) || [];
+  } catch (e) {
+    return [];
+  }
+}
+
+/** 程序性写入体重（值相同不写，避免触发尺子重绘/动画） */
+function syncWeightFormValue(val) {
+  if (weightForm.value.weight_kg === val) return;
+  weightFormSyncing = true;
+  weightForm.value.weight_kg = val;
 }
 
 async function saveWeight() {
@@ -1303,9 +1382,10 @@ const mealTypes = [
   { value: 4, label: "加餐", short: "加", icon: "meal-cookie", variant: "default" },
 ];
 const sheet = ref("none"); // none=无弹层 / photo=拍照识别 / quick=快速记录
-// 弹层/日历打开时锁住页面本体滚动（overflow:hidden），防止在弹窗里滑动时穿透到主页面
+// 弹层/日历打开时锁住页面本体滚动（overflow:hidden），防止在弹窗里滑动时穿透到主页面。
+// 三个弹层都要列全：饮食 sheet、运动 exSheet、日历 calOpen，漏一个那个弹层就会穿透。
 const pageStyle = computed(() =>
-  sheet.value !== "none" || calOpen.value
+  sheet.value !== "none" || exSheet.value !== "none" || calOpen.value
     ? "background-color:#F7F9F8; overflow:hidden;"
     : "background-color:#F7F9F8"
 );
@@ -1872,11 +1952,84 @@ function onPickFromPicker(it) {
   closeExSheet();
 }
 
-// 预计消耗：不再本地自动估算，完全手动填写（不填则由后端按 MET 估算）
+// 预计消耗：默认本地自动估算（MET × 体重 × 时长，与后端 estimate_exercise_calories
+// 同公式、同体重口径），手动填过就用 手填值；换运动 / 改时长后回到自动估算
 const exKcalManual = ref(null);
-const exKcalShown = computed(() =>
-  exKcalManual.value != null ? exKcalManual.value : ""
+const exKcalShown = computed(() => {
+  if (exKcalManual.value != null) return exKcalManual.value;
+  return exKcalEstimate.value > 0 ? exKcalEstimate.value : "";
+});
+// 估算用体重：当天 → 最近一次 → 60kg（与后端 _weight_kg_for_calc 一致）
+const exEstimateWeightKg = computed(() => {
+  if (existingWeightKg.value != null) return Number(existingWeightKg.value);
+  const list = allWeights.value || [];
+  return list.length ? Number(list[list.length - 1].weight_kg) : 60;
+});
+const exKcalEstimate = computed(() => {
+  const met = Number(pickedMet.value);
+  const dur = Number(exForm.value.duration_min) || 0;
+  if (!met || !dur) return 0;
+  return Math.round((met * exEstimateWeightKg.value * dur) / 60);
+});
+// —— 数字动效：数值变化时滚动过渡（300ms ease-out、16ms 一帧），打字直给不滚动 ——
+function tweenNumber(from, to, onTick) {
+  const t0 = Date.now();
+  const state = { timer: null };
+  const stepFn = () => {
+    const p = Math.min(1, (Date.now() - t0) / 300);
+    const ease = 1 - Math.pow(1 - p, 3);
+    onTick(Math.round(from + (to - from) * ease));
+    if (p < 1) state.timer = setTimeout(stepFn, 16);
+  };
+  stepFn();
+  return () => {
+    if (state.timer) clearTimeout(state.timer);
+    state.timer = null;
+  };
+}
+const durShown = ref("30"); // 时长输入框的显示值（动效过渡）
+const kcalDisp = ref(""); // 消耗输入框的显示值（动效过渡）
+const durTweenBox = { t: null };
+const kcalTweenBox = { t: null };
+function setNumDisplay(holderRef, tweenBox, v, animate) {
+  if (tweenBox.t) {
+    tweenBox.t();
+    tweenBox.t = null;
+  }
+  if (v === "" || v == null) {
+    holderRef.value = "";
+    return;
+  }
+  if (!animate) {
+    holderRef.value = String(v);
+    return;
+  }
+  const from = Number(holderRef.value) || 0;
+  tweenBox.t = tweenNumber(from, Number(v), (n) => {
+    holderRef.value = String(n);
+  });
+}
+function onDurInput(e) {
+  const raw = e.detail ? e.detail.value : "";
+  exForm.value.duration_min = raw === "" ? "" : Number(raw);
+}
+// 时长变了 → 手填值作废回到自动估算；显示值跟随（步进按钮来的变化带滚动动效）
+let durViaStep = false;
+watch(
+  () => exForm.value.duration_min,
+  (to) => {
+    exKcalManual.value = null;
+    setNumDisplay(durShown, durTweenBox, to === "" || to == null ? "" : Number(to) || 0, durViaStep);
+    durViaStep = false;
+  }
 );
+// 估算 / 手填变化 → 驱动消耗显示值：打字直给，估算与「还原自动」走滚动
+watch(exKcalEstimate, () => {
+  if (exKcalManual.value == null) setNumDisplay(kcalDisp, kcalTweenBox, exKcalShown.value, true);
+});
+watch(exKcalManual, (m) => {
+  setNumDisplay(kcalDisp, kcalTweenBox, m != null ? m : exKcalShown.value, m == null);
+});
 function onKcalInput(e) {
   const v = e.detail ? e.detail.value : e.target && e.target.value;
   exKcalManual.value = v === "" || v == null ? null : Number(v);
@@ -1886,6 +2039,7 @@ function stepDur(delta) {
   let v = (Number(exForm.value.duration_min) || 0) + delta * 5;
   if (v < 5) v = 5;
   if (v > 480) v = 480;
+  durViaStep = true;
   exForm.value.duration_min = v;
 }
 
@@ -1897,14 +2051,21 @@ async function saveExercise() {
     name: exForm.value.name || "",
   };
   if (exForm.value.item_id) payload.item_id = exForm.value.item_id;
-  if (exKcalManual.value != null && exKcalManual.value > 0)
-    payload.calories = Number(exKcalManual.value); // 手填优先于估算（后端同规则）
+  // 保存值 = 界面所见值：手填优先，否则带本地估算（与后端同公式），所见即所存
+  const kcal =
+    exKcalManual.value != null && exKcalManual.value > 0
+      ? Number(exKcalManual.value)
+      : exKcalEstimate.value > 0
+        ? exKcalEstimate.value
+        : null;
+  if (kcal != null) payload.calories = kcal;
   if (!payload.name && !payload.item_id)
     return uni.showToast({ title: "选一个运动或填名称", icon: "none" });
 
   await recordApi.addExercise(payload);
   uni.showToast({ title: "已记录", icon: "success" });
   exForm.value = { item_id: null, name: "", duration_min: 30 };
+  pickedMet.value = null; // 保存完清空，预计消耗回到空态，不会残留上一项的估算
   exKcalManual.value = null;
   exScrollInto.value = "";
   loadDay();
@@ -1916,16 +2077,27 @@ async function delExercise(id) {
 }
 
 // ---- 微信步数：作为一条「运动项」并入当日消耗（步数×0.04 千卡，与首页步数卡同口径） ----
-const exSteps = ref(null); // 当日步数，null = 无数据/未同步
+const exSteps = ref(null); // 查看日期的步数，null = 无数据/未同步
+const exStepsList = ref([]); // 近 7 天步数记录，柱条图每天都要并入口数消耗
 async function loadExSteps() {
   try {
-    const list = await recordApi.listSteps(7);
-    const cur = (list || []).find((x) => x.record_date === curDate.value);
+    const list = (await recordApi.listSteps(7)) || [];
+    exStepsList.value = list;
+    const cur = list.find((x) => x.record_date === curDate.value);
     exSteps.value = cur ? Number(cur.steps) || 0 : null;
   } catch (e) {
+    exStepsList.value = [];
     exSteps.value = null; // 静默降级：步数卡不阻塞运动面板
   }
 }
+const exStepsKcalByDate = computed(() => {
+  const map = {};
+  (exStepsList.value || []).forEach((x) => {
+    const d = String(x.record_date || "").slice(0, 10);
+    if (d) map[d] = Math.round((Number(x.steps) || 0) * 0.04);
+  });
+  return map;
+});
 const exStepsKcal = computed(() => (exSteps.value ? Math.round(exSteps.value * 0.04) : 0));
 const exStepsKm = computed(() =>
   exSteps.value ? ((exSteps.value * 0.7) / 1000).toFixed(1) : "0.0"
@@ -1951,8 +2123,9 @@ const exWeek = computed(() => {
   for (let i = 6; i >= 0; i--) {
     const ds = addDays(todayStr, -i);
     const wd = new Date(ds.replace(/-/g, "/")).getDay();
-    // 今天一栏并入微信步数消耗，与「运动消耗」大数字同口径
-    const kcal = (byDate.get(ds) || 0) + (i === 0 ? exStepsKcal.value : 0);
+    // 每一栏都并入微信步数消耗（步数表存了近 31 天）。之前只并今天，
+    // 「昨天只走路没记运动」的日子柱条就是空的——看起来像数据丢了
+    const kcal = (byDate.get(ds) || 0) + (exStepsKcalByDate.value[ds] || 0);
     days.push({ date: ds, label: `周${"日一二三四五六"[wd]}`, kcal, isToday: i === 0 });
   }
   days.forEach((d) => {
@@ -2006,6 +2179,7 @@ async function loadDay() {
     // 统一按日期升序，不依赖接口返回顺序
     const asc = (w || []).slice().sort((a, b) => (a.record_date < b.record_date ? -1 : 1));
     allWeights.value = asc;
+    cacheWeightRecords(asc); // 落一份到本地，下次进页首帧直接用今天的真实体重
     weightList.value = asc.slice().reverse().slice(0, 10);
     bodyStats.value = body;
     mealList.value = m || [];
@@ -2208,6 +2382,11 @@ onShow(() => {
     if (!keepDateOnShow.value) curDate.value = today();
   }
   keepDateOnShow.value = false;
+  // 先用本地缓存把表单/刻度尺对齐到查看日（通常是今天）：
+  // 第一帧就是今天的真实体重，不等接口、也不会先闪「上一次留的旧值」。
+  // 缓存为空（新设备/新用户）时不预填，交给 loadDay 的接口结果。
+  const cachedWeights = readWeightCache();
+  if (cachedWeights.length) fillExistingWeight(cachedWeights);
   loadDay();
   if (current.value === 0) nextTick(initRuler);
 });
@@ -2659,6 +2838,13 @@ onShow(() => {
   height: 12rpx;
   border-radius: 999rpx;
   background: var(--brand-600);
+}
+/* 运动 tab：有运动记录的日子在日期下方显示运动小图标（与「今」字同位） */
+.cal-ex-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 /* 饮食 tab 能量环：弧 = 摄入/当日预算，环心是日期；选中变实心绿 */
 .cal-ring {
@@ -3706,11 +3892,6 @@ onShow(() => {
   font-weight: 700;
   color: var(--ink-3);
 }
-.bn-label {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: var(--ink-3);
-}
 .tiles-stat {
   display: flex;
   gap: 16rpx;
@@ -4034,19 +4215,18 @@ onShow(() => {
   align-items: center;
   gap: 18rpx;
 }
-/* 时长步进行：数字在「运动时长」正下方居中，− / + 绝对定位钉在两侧 */
+/* 时长步进行：− 数字 + 按内容收紧、整组在半格内居中。
+   不能把 ± 绝对定位钉到半格两端——那样 + 会几乎贴住中间竖线，
+   而右侧「预计消耗」只是窄数字，竖线看起来就偏了 */
 .duo .row {
-  position: relative;
-  width: 100%; /* 撑满单元格，± 才能钉到两端而不挤着数字 */
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 14rpx;
   height: 76rpx;
 }
 .duo .step-btn {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  flex: none;
   width: 52rpx;
   height: 52rpx;
   border-radius: 50%;
@@ -4054,18 +4234,6 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.duo .step-btn.l {
-  left: 6rpx;
-}
-.duo .step-btn.r {
-  right: 6rpx;
-}
-.duo .div {
-  flex: none;
-  width: 2rpx;
-  background: var(--color-text-alpha-0-08);
-  margin: 8rpx 0;
 }
 .duo .hint {
   font-size: 20rpx;
@@ -4156,6 +4324,13 @@ onShow(() => {
 /* 骨架复用页面通用 .sheet-mask/.sheet（与饮食弹层同款），这里只加运动相关的皮 */
 .sheet-ex {
   max-height: 88vh;
+}
+/* 运动弹层比饮食弹层高（88vh 对 84vh），滚动区限高要同步算：
+   scroll-view 拿到确定高度才会在内部滚，否则手势穿透去滚主页面 */
+.sheet-ex-body {
+  flex: 1;
+  min-height: 0;
+  max-height: calc(88vh - 240rpx);
 }
 /* 弹层内搜索条 */
 .ex-search {

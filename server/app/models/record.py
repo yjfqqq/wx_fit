@@ -23,7 +23,8 @@ class WeightRecord(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(pk_type(), primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     record_date: Mapped[date] = mapped_column(Date, nullable=False)
-    weight_kg: Mapped[float] = mapped_column(Numeric(5, 1), nullable=False)
+    # 斤模式下 0.1 斤 = 0.05kg，必须 2 位小数才存得下（见 init_db.widen_weight_precision）
+    weight_kg: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)
     body_fat: Mapped[float | None] = mapped_column(Numeric(4, 1), nullable=True)
     waist_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
     note: Mapped[str] = mapped_column(String(255), default="", server_default="")
@@ -99,7 +100,7 @@ class DailySummary(Base, TimestampMixin):
     protein: Mapped[float] = mapped_column(Numeric(6, 1), default=0, server_default="0")
     fat: Mapped[float] = mapped_column(Numeric(6, 1), default=0, server_default="0")
     carbs: Mapped[float] = mapped_column(Numeric(6, 1), default=0, server_default="0")
-    weight_kg: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
+    weight_kg: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
     # 当天记了几条（没有热量的也算，用于打卡统计）
     meal_count: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
     exercise_count: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")

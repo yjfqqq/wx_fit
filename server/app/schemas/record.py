@@ -176,6 +176,8 @@ class CalendarDayOut(BaseModel):
     steps: int | None = None
 
     exercise: bool = False          # 运动不参与评分，只作为状态展示
+    # 当天做过的运动名（最多 3 个），日历按名字显示对应图标
+    exercise_names: list[str] = []
 
     is_future: bool = False
     is_today: bool = False

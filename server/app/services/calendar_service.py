@@ -144,6 +144,34 @@ def _exercise_map(db, user_id: int, start: date, end: date) -> dict[date, int]:
     return {d: int(c) for d, c in rows}
 
 
+def _exercise_names_map(
+    db, user_id: int, start: date, end: date, limit: int = 3
+) -> dict[date, list[str]]:
+    """每日做过哪些运动（按 id 升序，去重，最多 limit 个）。
+
+    日历上要按「当天做的运动」显示对应图标，所以得把名字带出去；
+    只查 exercise_records——微信步数在 step_records，不算运动。
+    """
+    rows = db.execute(
+        select(ExerciseRecord.record_date, ExerciseRecord.name)
+        .where(
+            ExerciseRecord.user_id == user_id,
+            ExerciseRecord.record_date >= start,
+            ExerciseRecord.record_date < end,
+        )
+        .order_by(ExerciseRecord.record_date, ExerciseRecord.id)
+    ).all()
+    out: dict[date, list[str]] = {}
+    for record_date, name in rows:
+        label = (name or "").strip()
+        if not label:
+            continue  # 没填名称的记录不参与图标判定，但不影响「有运动」状态
+        bucket = out.setdefault(record_date, [])
+        if label not in bucket and len(bucket) < limit:
+            bucket.append(label)
+    return out
+
+
 def _step_map(db, user_id: int, start: date, end: date) -> dict[date, int]:
     """每日步数（只含真实同步过步数的日期，未同步的日期不会出现在这里）"""
     rows = db.execute(
@@ -212,6 +240,7 @@ def build_calendar(
     body = _body_map(db, user_id, start, end)
     meals = _meal_map(db, user_id, start, end)
     exercises = _exercise_map(db, user_id, start, end)
+    exercise_names = _exercise_names_map(db, user_id, start, end)
     steps = _step_map(db, user_id, start, end)
     budget = BudgetCalculator.load(db, user_id)
     authorized = _steps_authorized(db, user_id, steps_authorized)
@@ -263,6 +292,7 @@ def build_calendar(
                 "steps_target_met": steps_met,
                 "steps": step_value,
                 "exercise": has_exercise,
+                "exercise_names": exercise_names.get(day, []),
                 "is_future": is_future,
                 "is_today": day == today,
             }

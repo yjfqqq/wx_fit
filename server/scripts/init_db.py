@@ -215,6 +215,40 @@ def repair_favorite_portions(db) -> int:
     return fixed
 
 
+def widen_weight_precision(db) -> int:
+    """体重精度 0.1kg → 0.01kg。
+
+    刻度尺在斤模式下步进 0.1 斤 = 0.05kg，原来 DECIMAL(5,1) 存不下，
+    62.15 会被四舍五入成 62.2，保存后回显跳回 124.4 斤——选了 0.1 却存成 0.2。
+    这里是纯加宽（5,1 → 5,2），存量数据不会丢精度，回滚也无损。
+
+    **只执行一次**：ALTER TABLE 每次容器启动都跑一遍没必要。
+    """
+    mig = "weight_kg_precision_2"
+    if settings.DB_ENGINE.lower() != "mysql":
+        return 0
+    if migration_applied(db, mig):
+        print("[skip] 体重精度已升级过，跳过")
+        return 0
+
+    done = 0
+    for table, nullable in (("weight_records", "NOT NULL"), ("daily_summaries", "NULL")):
+        try:
+            db.execute(
+                text(
+                    f"ALTER TABLE `{table}` MODIFY COLUMN `weight_kg` "
+                    f"DECIMAL(5,2) {nullable}"
+                )
+            )
+            done += 1
+        except Exception as e:
+            print(f"[warn] {table}.weight_kg 精度升级失败（{e.__class__.__name__}: {e}）")
+    db.commit()
+    mark_migration(db, mig)
+    print(f"[ok] 体重精度升级为 2 位小数（{done} 张表）；已标记完成，后续启动不再重复执行")
+    return done
+
+
 def seed_exercises(db) -> int:
     exist = db.query(ExerciseItem).count()
     if exist:
@@ -251,6 +285,11 @@ def main() -> None:
             repair_favorite_portions(db)
         except Exception as e:
             print(f"[warn] 收藏份量修复跳过（{e.__class__.__name__}: {e}）")
+        # 同上：只读库账号下 ALTER 会失败，不能阻断容器启动
+        try:
+            widen_weight_precision(db)
+        except Exception as e:
+            print(f"[warn] 体重精度升级跳过（{e.__class__.__name__}: {e}）")
         seed_exercises(db)
     finally:
         db.close()

@@ -45,41 +45,73 @@
       </view>
       <!-- #endif -->
       <view class="hero-body">
-        <view class="hero-name-row" @click="onNicknameTap">
-          <template v-if="!editingNickname">
-            <text class="hero-name">{{ user.displayName }}</text>
-          </template>
-          <!-- 微信官方 nickname input：点击后键盘上方自动展示「用微信昵称」快捷填充 -->
-          <input
-            v-else
-            class="hero-name-input"
-            type="nickname"
-            v-model="nicknameDraft"
-            @blur="saveNickname"
-            confirm-type="done"
-            focus
-          />
-          <text class="hero-save-chip" v-if="editingNickname" @click.stop="saveNickname">保存</text>
+        <view class="hero-name-row">
+          <text class="hero-name">{{ user.displayName }}</text>
         </view>
         <text class="hero-stat">累计记录 <text class="num hl">{{ overview ? overview.recorded_days : 0 }}</text> 天<text v-if="overview && overview.streak_days"> · 连续 <text class="num">{{ overview.streak_days }}</text> 天</text></text>
       </view>
-      <AppIcon name="chevron-right" size="38" />
+      <view class="hero-edit hit" @click.stop="openHeroSheet" aria-label="编辑头像或昵称" role="button">
+        <AppIcon name="chevron-right" size="38" />
+      </view>
     </view>
+
+    <!-- 底部弹层：编辑资料入口（修改头像 / 修改昵称） -->
+    <template v-if="heroSheetOpen">
+      <view class="sheet-mask" @click="closeHeroSheet" @touchmove.stop="noop" />
+      <view class="sheet" @click.stop>
+        <view class="sheet-title">编辑资料</view>
+        <!-- 微信官方 chooseAvatar：与点头像完全相同的系统面板（微信头像 / 相册 / 拍照） -->
+        <button class="sheet-opt hit" open-type="chooseAvatar" @chooseavatar="onChooseWechatAvatar">
+          <AppIcon name="camera" size="44" color="var(--brand-600)" />
+          <text class="sheet-opt-txt">修改头像</text>
+        </button>
+        <view class="sheet-opt hit" @click="openNickDialog" aria-label="修改昵称" role="button">
+          <AppIcon name="edit" size="44" color="var(--icon-water)" />
+          <text class="sheet-opt-txt">修改昵称</text>
+        </view>
+        <view class="sheet-cancel hit" @click="closeHeroSheet" aria-label="取消" role="button"><text>取消</text></view>
+      </view>
+    </template>
+
+    <!-- 居中对话框：修改昵称（type=nickname，键盘上方可一键用微信昵称） -->
+    <template v-if="nickDialogOpen">
+      <view class="dlg-mask" @click="closeNickDialog" @touchmove.stop="noop" />
+      <view class="dlg" @click.stop>
+        <text class="dlg-title">修改昵称</text>
+        <input
+          class="dlg-input"
+          type="nickname"
+          v-model="nicknameDraft"
+          maxlength="20"
+          placeholder="输入昵称，或用键盘上方的微信昵称"
+          placeholder-class="dlg-ph"
+          confirm-type="done"
+          :focus="nickDialogOpen"
+          @confirm="commitNickname"
+        />
+        <view class="dlg-actions">
+          <view class="dlg-btn hit" @click="closeNickDialog" aria-label="取消" role="button"><text>取消</text></view>
+          <view class="dlg-btn primary hit" @click="commitNickname" aria-label="保存昵称" role="button">
+            <text>{{ nicknameSaving ? "保存中…" : "保存" }}</text>
+          </view>
+        </view>
+      </view>
+    </template>
 
     <view class="grp">目标与测算</view>
     <view class="card menu-list-card">
-      <view class="menu" @click="goInfo"><view class="menu-left"><view class="menu-ico profile"><AppIcon name="user-edit" size="38" /></view><view class="menu-txt"><text class="menu-title">个人资料</text><text class="menu-sub">{{ profileSummary }}</text></view></view><text class="status-pill" v-if="!profileDone">去完善</text><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="target" size="38" color="var(--icon-neutral)" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="goPlan"><view class="menu-left"><view class="menu-ico calorie"><AppIcon name="flame" size="38" color="var(--icon-neutral)" /></view><view class="menu-txt"><text class="menu-title">我的热量测算</text><text class="menu-sub">{{ planSub }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="calendar-stats" size="38" color="var(--icon-neutral)" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
+      <view class="menu" @click="goInfo"><view class="menu-left"><view class="menu-ico profile"><AppIcon name="user-edit" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">个人资料</text><text class="menu-sub">{{ profileSummary }}</text></view></view><text class="status-pill" v-if="!profileDone">去完善</text><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="flag" size="38" color="var(--icon-exercise)" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="goPlan"><view class="menu-left"><view class="menu-ico calorie"><AppIcon name="calculator" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">我的热量测算</text><text class="menu-sub">{{ planSub }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="report-analytics" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
     </view>
 
     <view class="grp">数据与设置</view>
     <view class="card menu-list-card">
-      <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico data"><AppIcon name="scale" size="38" color="var(--icon-neutral)" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
-      <view class="menu" @click="goHealth"><view class="menu-left"><view class="menu-ico health"><AppIcon name="heartbeat" size="38" color="var(--icon-neutral)" /></view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ healthSummary }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" color="var(--icon-neutral)" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" color="var(--icon-neutral)" /></view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
+      <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico unit"><AppIcon name="weight" size="38" color="var(--icon-ai)" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
+      <view class="menu" @click="goHealth"><view class="menu-left"><view class="menu-ico health"><AppIcon name="heartbeat" size="38" color="var(--icon-danger)" /></view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ healthSummary }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
       <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help"><AppIcon name="help-circle" size="38" /></view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu clear-data" :class="{ disabled: clearingData }" @click="confirmClearData" role="button" :aria-disabled="clearingData"><view class="menu-left"><view class="menu-ico clear"><AppIcon name="alert-circle" size="38" variant="danger" /></view><view class="menu-txt"><text class="menu-title danger">清除数据</text><text class="menu-sub">删除全部体重、饮食、运动和步数记录</text></view></view><text class="clear-status" v-if="clearingData">清除中…</text><AppIcon v-else name="chevron-right" size="36" /></view>
     </view>
@@ -95,12 +127,12 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, watchEffect } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { authApi, recordApi, statsApi, subscribeApi } from "@/api";
 import { BASE_URL } from "@/api/request";
 import { useUserStore } from "@/store/user";
-import { syncTabBar } from "@/utils/tabbar";
+import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { today } from "@/utils/date";
 import {
   WEIGHT_UNIT_JIN,
@@ -124,8 +156,7 @@ const form = ref({ gender: 1, birthday: "", height_cm: "", activity_level: 1 });
 const goal = ref(null);
 const plan = ref(null);
 const overview = ref(null);
-// 昵称就地编辑：点 hero-name-row 切换到 input，失焦或点保存 chip 提交
-const editingNickname = ref(false);
+// 昵称编辑走居中对话框（openNickDialog / commitNickname），draft 在弹层打开时回填
 const nicknameDraft = ref("");
 const nicknameSaving = ref(false);
 // 头像就地编辑保存中的标志
@@ -187,6 +218,7 @@ const lostText = computed(() => {
 
 // 微信 chooseAvatar 回调：用户从官方面板选了头像（含微信头像 / 相册 / 拍照），立即上传保存
 function onChooseWechatAvatar(e) {
+  closeHeroSheet(); // 从弹层进的，选完头像把弹层收掉
   if (e.detail && e.detail.avatarUrl) saveAvatar(e.detail.avatarUrl);
 }
 // 非 MP-WEIXIN 平台没有 chooseAvatar，提供简单的相册选择
@@ -277,8 +309,8 @@ async function saveAvatar(tempPath) {
     await user.ensureLogin();
     const base64 = await avatarToBase64(tempPath);
     const profile = await authApi.uploadAvatar(base64);
-    user.resetAvatarLocal();
     if (profile) user.profile = profile;
+    // 不先清缓存：拉取期间继续显示旧头像，新 data URI 到了自然替换，避免闪回占位符
     await user.loadAvatarData();
     avatarBroken.value = false;
     uni.showToast({ title: "头像已更新", icon: "success" });
@@ -294,23 +326,40 @@ async function saveAvatar(tempPath) {
     avatarSaving.value = false;
   }
 }
-// 点昵称 → 就地切换成输入框
-function onNicknameTap() {
-  if (editingNickname.value) return;
-  nicknameDraft.value = user.profile?.nickname || "";
-  editingNickname.value = true;
+// ---- 头像 / 昵称编辑入口 ----
+// 底部弹层：点 hero 右侧箭头弹出
+const heroSheetOpen = ref(false);
+function openHeroSheet() {
+  heroSheetOpen.value = true;
 }
-async function saveNickname() {
-  // 失焦触发，draft 已更新；防重复：若不在编辑态直接返回
-  if (!editingNickname.value) return;
+function closeHeroSheet() {
+  heroSheetOpen.value = false;
+}
+// 居中对话框：修改昵称（替代旧的就地编辑）
+const nickDialogOpen = ref(false);
+function openNickDialog() {
+  heroSheetOpen.value = false;
+  nicknameDraft.value = user.profile?.nickname || "";
+  nickDialogOpen.value = true;
+}
+function closeNickDialog() {
+  if (nicknameSaving.value) return; // 保存中不允许关，防丢改动
+  nickDialogOpen.value = false;
+}
+// 弹层 / 对话框任一打开就隐藏自定义 tabBar（自定义组件必须走 setTabBarHidden）
+watchEffect(() => {
+  setTabBarHidden(heroSheetOpen.value || nickDialogOpen.value);
+});
+function noop() {}
+async function commitNickname() {
+  if (nicknameSaving.value) return;
   const nick = nicknameDraft.value.trim();
   if (!nick) {
-    editingNickname.value = false;
     uni.showToast({ title: "昵称不能为空", icon: "none" });
     return;
   }
   if (nick === (user.profile?.nickname || "")) {
-    editingNickname.value = false;
+    nickDialogOpen.value = false;
     return;
   }
   nicknameSaving.value = true;
@@ -318,7 +367,7 @@ async function saveNickname() {
     await user.ensureLogin();
     const profile = await user.saveProfile({ nickname: nick });
     if (profile) user.profile = profile;
-    editingNickname.value = false;
+    nickDialogOpen.value = false;
     uni.showToast({ title: "昵称已更新", icon: "success" });
   } catch (e) {
     console.error(e);
@@ -517,11 +566,12 @@ function onRemind() {
 async function load() {
   try {
     await user.ensureLogin();
+    // 头像接口又大又慢（base64 走 callContainer），不放进串行链：
+    // 页面先用本地缓存秒显，拉到新头像由响应式渲染自动替换
+    avatarBroken.value = false;
+    user.loadAvatarData();
     // 每次进页强制刷新微信资料（昵称/头像可能在授权页被改过）
     await user.loadProfile();
-    // 头像经 callContainer 取 base64 data URI（不走公网域名，无需白名单）
-    avatarBroken.value = false;
-    await user.loadAvatarData();
     const p = user.profile;
     if (p) {
       form.value = {
@@ -605,7 +655,8 @@ function copyIcp() {
 .hero-avatar {
   width: 128rpx;
   height: 128rpx;
-  border-radius: 50%;
+  /* 方形圆角，与微信「我的」页头像一致（约 18% 圆角） */
+  border-radius: 24rpx;
   background: var(--card);
   border: 6rpx solid var(--card);
   box-shadow: 0 8rpx 24rpx var(--color-primary-alpha-0-20);
@@ -615,7 +666,7 @@ function copyIcp() {
 .hero-avatar-btn {
   margin: 0;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 24rpx;
   line-height: 1;
   background: transparent;
   border: none;
@@ -626,7 +677,7 @@ button.hero-avatar-btn::after { display: none; }
 .hero-avatar-img {
   width: 128rpx;
   height: 128rpx;
-  border-radius: 50%;
+  border-radius: 24rpx;
   background: var(--card);
   border: 6rpx solid var(--card);
   box-shadow: 0 8rpx 24rpx var(--color-primary-alpha-0-20);
@@ -663,7 +714,7 @@ button.hero-avatar-btn::after { display: none; }
   gap: 12rpx;
 }
 .hero-name {
-  font-size: 36rpx;
+  font-size: 46rpx;
   font-weight: 700;
   color: var(--ink);
   max-width: 100%;
@@ -672,6 +723,12 @@ button.hero-avatar-btn::after { display: none; }
   white-space: nowrap;
   line-height: 1.2;
   letter-spacing: -0.4rpx;
+}
+/* hero 名字旁的小编辑笔 + 右侧箭头入口 */
+.hero-edit {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 .hero-stat {
   display: block;
@@ -696,30 +753,140 @@ button.hero-avatar-btn::after { display: none; }
   height: 24rpx;
 }
 
-/* 昵称就地编辑：input 形态 + 行内"保存"chip */
-.hero-name-input {
-  font-size: 42rpx;
+/* ============ 编辑资料：底部弹层 + 居中昵称对话框 ============ */
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 98;
+  background: var(--color-text-alpha-0-4);
+  animation: sheet-fade var(--d-fast) var(--e-out);
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99;
+  background: var(--surface);
+  border-radius: 40rpx 40rpx 0 0;
+  /* 用户要求弹层高一点：加大内边距与行高 */
+  padding: 40rpx 32rpx calc(44rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -18rpx 55rpx var(--color-text-alpha-0-17);
+  animation: sheet-up var(--d-base) var(--e-out);
+}
+.sheet-title {
+  display: block;
+  text-align: center;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--ink);
-  background: var(--card);
-  border: 1rpx solid var(--line);
-  border-radius: 12rpx;
-  padding: 6rpx 16rpx;
-  width: 320rpx;
-  text-align: center;
-  height: 56rpx;
-  line-height: 56rpx;
+  margin-bottom: 28rpx;
 }
-.hero-save-chip {
-  font-size: 22rpx;
+.sheet-opt {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8rpx;
+  padding: 36rpx 28rpx;
+  border: none;
+  border-radius: 24rpx;
+  background: var(--surface-2);
+  font-size: 31rpx;
   font-weight: 600;
-  color: var(--on-brand);
-  background: var(--grad-brand);
-  padding: 8rpx 24rpx;
+  color: var(--ink);
+  line-height: 1;
+  text-align: left;
+}
+.sheet-opt::after { display: none; }
+.sheet-opt-txt { flex: 1; }
+.sheet-cancel {
+  margin-top: 20rpx;
+  padding: 30rpx 0;
+  text-align: center;
   border-radius: var(--r-pill);
-  margin-left: 12rpx;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-btn);
+  background: var(--surface-2);
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.dlg-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--color-text-alpha-0-4);
+  animation: sheet-fade var(--d-fast) var(--e-out);
+}
+.dlg {
+  position: fixed;
+  z-index: 101;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 600rpx;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-radius: 32rpx;
+  padding: 36rpx 32rpx 28rpx;
+  box-shadow: 0 24rpx 64rpx var(--color-text-alpha-0-17);
+  animation: sheet-fade var(--d-base) var(--e-out);
+}
+.dlg-title {
+  display: block;
+  text-align: center;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 24rpx;
+}
+.dlg-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 88rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 20rpx;
+  background: var(--surface-2);
+  font-size: 30rpx;
+  color: var(--ink);
+  text-align: center;
+}
+.dlg-ph { color: var(--ink-3); }
+.dlg-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 28rpx;
+}
+.dlg-btn {
+  flex: 1;
+  height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.dlg-btn.primary {
+  background: var(--brand-600);
+  color: var(--on-brand);
+  font-weight: 700;
+}
+.dlg-btn[disabled],
+.dlg-btn.primary[disabled] {
+  opacity: 0.6;
+}
+@keyframes sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 /* 个人资料入口卡片(只包一个菜单项,保持清爽) */
@@ -1064,19 +1231,14 @@ button.btn {
   justify-content: center;
   margin-right: 20rpx;
   flex-shrink: 0;
-  &.bell { background: var(--surface-2); }
-  &.food {
-    background: var(--surface-2);
-  }
-  &.data {
-    background: var(--surface-2);
-  }
-  &.profile {
-    background: var(--surface-2);
-  }
-  &.goal { background: var(--surface-2); }
-  &.calorie { background: var(--surface-2); }
-  &.week { background: var(--surface-2); }
+  /* 底色跟图标的功能色走：蓝=账户/数据、青=目标、琥珀=热量/提醒、石墨=设置、红=健康/危险 */
+  &.bell { background: var(--icon-warn-bg); }
+  &.profile { background: var(--icon-water-bg); }
+  &.goal { background: var(--icon-exercise-bg); }
+  &.unit { background: var(--icon-ai-bg); }
+  &.calorie { background: var(--icon-warn-bg); }
+  &.week { background: var(--icon-water-bg); }
+  &.data { background: var(--icon-water-bg); }
   &.health { background: var(--surface-2); }
   &.help { background: var(--surface-2); }
   &.clear { background: var(--red-tint); }

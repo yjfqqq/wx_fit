@@ -3,7 +3,8 @@
 AppIcon 用它做 mask 上色；PNG 原文件全部保留不动（fallback 与后续清理用）。"""
 import os, glob, base64, collections
 
-ROOT = r"C:\Users\admin\Desktop\wx_fit\miniapp\src"
+# 仓库可能整体搬迁，路径一律从脚本位置推导：<repo>/redesign/../miniapp/src
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "miniapp", "src"))
 SRC = os.path.join(ROOT, "static", "icons")
 OUT_DIR = os.path.join(ROOT, "icons")
 OUT = os.path.join(OUT_DIR, "index.js")
