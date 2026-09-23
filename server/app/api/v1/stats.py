@@ -269,6 +269,9 @@ def plan(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     end = today_cn()
     pairs = get_weight_series(db, user.id, end - timedelta(days=365), end)
     current = pairs[-1][1] if pairs else None
+    if current is None and goal and goal.start_weight:
+        # 还没有体重记录时用目标的初始体重兜底：刚设完目标就能出预算/进度/预测
+        current = float(goal.start_weight)
 
     bmr = tdee = budget = bmi = None
     bmi_level = None

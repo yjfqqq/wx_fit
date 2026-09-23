@@ -26,7 +26,7 @@ from app.core.database import Base, get_db
 from app.core.deps import get_current_user
 from app.models.food_photo import PhotoMealSubmission
 from app.models.record import DailySummary, MealRecord
-from app.models.user import User
+from app.models.user import Goal, User
 
 PHOTO = base64.b64encode(b"\xff\xd8\xff" + b"test image bytes").decode()
 FOODS = [
@@ -203,6 +203,17 @@ class PhotoTest(unittest.TestCase):
         self.client.delete("/records/all")
         self.assertEqual(self.count(PhotoMealSubmission), 1)
         self.assertEqual(self.count(MealRecord), 2)
+
+    def test_clear_all_clears_own_goal_only(self):
+        """清除记录时减重目标一起清掉（体重记录没了，留半残目标没意义），别人的目标不动。"""
+        with Session(self.engine) as db:
+            db.add(Goal(user_id=1, start_weight=80, target_weight=70))
+            db.add(Goal(user_id=2, start_weight=90, target_weight=80))
+            db.commit()
+        self.client.delete("/records/all")
+        with Session(self.engine) as db:
+            rows = db.scalars(select(Goal)).all()
+        self.assertEqual([row.user_id for row in rows], [2])
 
     def test_save_validation(self):
         for changes in [{"items": []}, {"items": FOODS * 7}, {"meal_type": 5},

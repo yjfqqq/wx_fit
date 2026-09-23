@@ -751,7 +751,7 @@
 <script setup>
 import { ref, computed, watch, watchEffect, nextTick, getCurrentInstance } from "vue";
 import { onShow } from "@dcloudio/uni-app";
-import { foodApi, recordApi, statsApi } from "@/api";
+import { authApi, foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { today, addDays, monthGrid, shiftMonth } from "@/utils/date";
@@ -873,6 +873,7 @@ const weightList = ref([]);   // 最近 10 条（新 → 旧），供"最近记�
 const allWeights = ref([]);   // 全部历史（升序），供趋势折线与摘要
 const savingWeight = ref(false);
 const existingWeightKg = ref(null); // 当前查看日期已有的记录（kg），null = 无
+let goalPrefilled = false; // 本次会话只拉一次目标：新用户第一次的默认体重用「设定目标时的当前体重」
 // 已记录体重的日期集合：日历弹层里给这些日子打点
 const weightRecordDays = computed(() => {
   const set = new Set();
@@ -1050,13 +1051,20 @@ function rulerValToIdx(v) {
   return (v - rulerCfg.value.min) / rulerCfg.value.step;
 }
 /** 表单为空时的基准值：当天已有记录 → 最近一条 → 65kg */
+// 没有任何体重记录时的兜底基准：优先用「设定目标时的当前体重（初始体重）」，最后才是 65kg
+function goalStartKg() {
+  const g = user.goal;
+  return g && g.start_weight != null ? Number(g.start_weight) : null;
+}
 function rulerBaseValue() {
   const kg =
     existingWeightKg.value != null
       ? existingWeightKg.value
       : allWeights.value && allWeights.value.length
         ? Number(allWeights.value[allWeights.value.length - 1].weight_kg)
-        : 65;
+        : goalStartKg() != null
+          ? goalStartKg()
+          : 65;
   return isJin.value ? kg * 2 : kg;
 }
 
@@ -1286,7 +1294,9 @@ function fillExistingWeight(source) {
     const baseKg =
       list && list.length
         ? Number(list[list.length - 1].weight_kg)
-        : 65;
+        : goalStartKg() != null
+          ? goalStartKg()
+          : 65;
     const val = String(isJin.value ? Number((baseKg * 2).toFixed(1)) : baseKg);
     weightFormSyncing = weightForm.value.weight_kg !== val;
     weightForm.value = {
@@ -1351,14 +1361,21 @@ async function saveWeight() {
     await recordApi.addWeight(payload);
     uni.showToast({ title: "已记录", icon: "success" });
     loadDay(); // 重新回填 → 卡头状态胶囊变「HH:MM 已记录」，趋势/历史同步刷新
+  } catch (e) {
+    // request.js 已 toast 过具体原因；这里兜一层，避免「点了没反应」
+    console.error("保存体重失败", e);
   } finally {
     savingWeight.value = false;
   }
 }
 
 async function delWeight(id) {
-  await recordApi.delWeight(id);
-  loadDay();
+  try {
+    await recordApi.delWeight(id);
+    loadDay();
+  } catch (e) {
+    console.error("删除体重失败", e);
+  }
 }
 
 function confirmDelWeight(w) {
@@ -2389,6 +2406,17 @@ onShow(() => {
   if (cachedWeights.length) fillExistingWeight(cachedWeights);
   loadDay();
   if (current.value === 0) nextTick(initRuler);
+  // 新用户还没记过体重：把「设定目标时的当前体重」拉回来当第一次的默认值（只补一次）
+  if (!goalPrefilled && !allWeights.value.length && !existingWeightKg.value && !user.goal) {
+    goalPrefilled = true;
+    authApi
+      .getGoal()
+      .then((g) => {
+        user.goal = g;
+        if (!allWeights.value.length && !existingWeightKg.value) fillExistingWeight();
+      })
+      .catch(() => {});
+  }
 });
 </script>
 

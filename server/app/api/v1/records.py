@@ -18,7 +18,7 @@ from app.models.record import (
     StepRecord,
     WeightRecord,
 )
-from app.models.user import User
+from app.models.user import Goal, User
 from app.schemas.record import (
     CopyMealIn,
     ExerciseIn,
@@ -77,13 +77,25 @@ def _bump_favorite(db: Session, user_id: int, source: str, ref_id: int) -> None:
         fav.use_count = (fav.use_count or 0) + 1
 
 
-@router.delete("/all", summary="清除当前用户的全部记录")
+@router.delete("/all", summary="清除当前用户的全部记录与减重目标")
 def delete_all_records(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """清除当前登录用户的业务记录，但保留账号、资料、目标和个人食物配置。"""
-    models = (PhotoMealSubmission, MealRecord, ExerciseRecord, WeightRecord, StepRecord, DailySummary)
+    """清除当前登录用户的业务记录与减重目标，保留账号、个人资料和自定义食物。
+
+    目标（goals 行）一起删掉：体重记录没了，起始体重/进度本身就失去意义，
+    回到「未设置」状态重新引导设定比留一个半残的目标更合理。
+    """
+    models = (
+        PhotoMealSubmission,
+        MealRecord,
+        ExerciseRecord,
+        WeightRecord,
+        StepRecord,
+        DailySummary,
+        Goal,
+    )
     counts: dict[str, int] = {}
 
     try:

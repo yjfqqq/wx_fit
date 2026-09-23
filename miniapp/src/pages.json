@@ -81,6 +81,14 @@
       }
     },
     {
+      "path": "pages/profile/goal-setup",
+      "style": {
+        "navigationBarTitleText": "设定减重目标",
+        "navigationBarBackgroundColor": "#F7F9F8",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/profile/health",
       "style": {
         "navigationBarTitleText": "我的健康档案",

@@ -383,6 +383,7 @@ function onAvatarError() {
 }
 
 function goGoal() {
+  // 统一先进目标页：没设过目标由它展示空态引导，再点「开始设定」进设定页
   uni.navigateTo({ url: "/pages/profile/goal" });
 }
 function goInfo() {
@@ -425,7 +426,7 @@ async function confirmClearData() {
 
   const continueDelete = await showConfirm({
     title: "清除全部记录",
-    content: "将删除你的体重、饮食、运动和步数记录。账号、个人资料和减重目标会保留，微信步数以后可手动重新同步。",
+    content: "将删除你的体重、饮食、运动和步数记录，以及减重目标。账号与个人资料会保留，微信步数以后可手动重新同步。",
     confirmText: "继续",
     cancelText: "取消",
     confirmColor: T.danger,
@@ -434,7 +435,7 @@ async function confirmClearData() {
 
   const confirmed = await showConfirm({
     title: "再次确认删除",
-    content: "所有记录删除后无法恢复，确定要继续吗？",
+    content: "记录与减重目标删除后无法恢复，确定要继续吗？",
     confirmText: "确定删除",
     cancelText: "我再想想",
     confirmColor: T.danger,
@@ -450,18 +451,23 @@ async function confirmClearData() {
     pauseWerunAutoSync();
 
     // 先立即清空页面数字，再请求一次最新统计，避免接口成功后仍短暂显示旧记录。
+    // 目标行也随记录一起删了，这里要重新拉一次，菜单才会回到「去设置」
     overview.value = null;
+    goal.value = null;
     try {
-      const [nextOverview, nextPlan] = await Promise.all([
+      const [nextOverview, nextPlan, nextGoal] = await Promise.all([
         statsApi.overview(),
         statsApi.plan(),
+        authApi.getGoal().catch(() => null),
       ]);
       overview.value = nextOverview;
       plan.value = nextPlan;
+      goal.value = nextGoal;
+      user.goal = nextGoal;
     } catch (refreshError) {
       console.error("清除后刷新统计失败", refreshError);
     }
-    toastOptions = { title: "记录已全部清除", icon: "success" };
+    toastOptions = { title: "记录与目标已清除", icon: "success" };
   } catch (error) {
     console.error(error);
     toastOptions = { title: "清除失败，请稍后重试", icon: "none" };
