@@ -45,7 +45,7 @@
 
         <!-- 进行中 -->
         <block v-else>
-          <!-- 时间维度：倒计时 + 周进度（品牌蓝） -->
+          <!-- 时间维度：倒计时 + 周进度（品牌绿） -->
           <view class="timebar">
             <view class="time-ico"><AppIcon name="calendar-week" size="36" color="var(--goal-blue)" /></view>
             <text class="time-label">距离目标达成</text>
@@ -60,65 +60,55 @@
             <text class="wk-label">共 {{ weeks }} 周</text>
           </view>
 
-          <!-- 进度维度：270° 圆环仪表盘（品牌绿） -->
+          <!-- 进度维度：圆环只突出剩余目标 -->
           <view class="ring-row">
             <view class="ring" :style="{ background: ringBg }">
               <view class="ring-hole">
-                <text class="ring-cap">目标需减重</text>
+                <text class="ring-cap">还需减重</text>
                 <view class="ring-num-line">
                   <text class="ring-num num">{{ remainText }}</text>
                   <text class="ring-num-unit">{{ weightUnitLabel }}</text>
                 </view>
-                <text class="ring-done">完成 <text class="ring-done-num num">{{ pct }}%</text></text>
               </view>
             </view>
           </view>
-          <text v-if="persistDays != null" class="ring-foot">累计坚持目标 {{ persistDays }} 天</text>
 
           <!-- 2×2 数据格 -->
           <view class="grid2">
             <view class="g-row">
               <view class="g-cell">
-                <text class="g-k">初始</text>
-                <text class="g-v num">{{ dStartText }}</text>
+                <text class="g-k">初始体重</text>
+                <view class="g-value"><text class="g-v num">{{ dStartText }}</text><text class="g-unit">{{ weightUnitLabel }}</text></view>
               </view>
               <view class="g-cell">
-                <text class="g-k">当前</text>
-                <text class="g-v num">{{ dCurrentText }}</text>
+                <text class="g-k">当前体重</text>
+                <view class="g-value"><text class="g-v num">{{ dCurrentText }}</text><text class="g-unit">{{ weightUnitLabel }}</text></view>
               </view>
             </view>
             <view class="g-row">
               <view class="g-cell">
                 <text class="g-k">累计减重</text>
-                <text class="g-v lost num">{{ lostText }}</text>
+                <view class="g-value"><text class="g-v lost num">{{ lostText }}</text><text class="g-unit">{{ weightUnitLabel }}</text></view>
               </view>
               <view class="g-cell">
-                <text class="g-k">目标</text>
-                <text class="g-v goal num">{{ dGoalText }}</text>
+                <text class="g-k">目标体重</text>
+                <view class="g-value"><text class="g-v goal num">{{ dGoalText }}</text><text class="g-unit">{{ weightUnitLabel }}</text></view>
               </view>
             </view>
           </view>
         </block>
       </view>
 
-      <!-- B. 每日建议（进行中才展示）：建议摄入 + 建议运动消耗 -->
       <view v-if="stage === 'active'" class="advice">
         <view class="advice-cell">
           <text class="advice-k">建议每日摄入</text>
-          <view class="advice-line">
-            <text class="advice-v num blue">{{ intakeText }}</text>
-            <text class="advice-u">千卡</text>
-          </view>
+          <view class="advice-line"><text class="advice-v num">{{ intakeText }}</text><text class="advice-u">千卡</text></view>
         </view>
         <view class="advice-cell">
           <text class="advice-k">建议每日运动消耗</text>
-          <view class="advice-line">
-            <text class="advice-v num green">{{ burnText }}</text>
-            <text class="advice-u">千卡</text>
-          </view>
+          <view class="advice-line"><text class="advice-v num">{{ exerciseText }}</text><text class="advice-u">千卡</text></view>
         </view>
       </view>
-      <text v-if="stage === 'active'" class="advice-sub">{{ adviceSubText }}</text>
 
       <!-- 重新设定 -->
       <view v-if="stage === 'active'" class="reset-row">
@@ -235,44 +225,23 @@ const currentWeek = computed(() => {
 });
 const weekPct = computed(() => (weeks.value > 0 ? Math.min(100, Math.round((currentWeek.value / weeks.value) * 100)) : 0));
 
-// 270° 仪表盘：绿色弧 = pct% × 270°，缺口固定在底部（135°~225°）。
-// 注意：部分小程序 webview 不支持 conic-gradient 的 from 角度（表现=一律从顶部起画，
-// 缺口会跑到左边），所以这里直接写绝对角度的 stops，不依赖 from。
+// 270° 开放式进度环：底部保留 90° 缺口，贴近参考图的轻量仪表盘。
 const ringBg = computed(() => {
-  const sweep = Math.max(0, Math.min(100, pct.value)) * 2.7; // 0..270
+  const sweep = Math.max(0, Math.min(100, pct.value)) * 2.7;
   if (sweep <= 135) {
-    return `conic-gradient(var(--line) 0deg 135deg, transparent 135deg 225deg, var(--brand-600) 225deg ${225 + sweep}deg, var(--line) ${225 + sweep}deg 360deg)`;
+    return `conic-gradient(var(--brand-tint) 0deg 135deg, transparent 135deg 225deg, var(--brand-600) 225deg ${225 + sweep}deg, var(--brand-tint) ${225 + sweep}deg 360deg)`;
   }
-  return `conic-gradient(var(--brand-600) 0deg ${sweep - 135}deg, var(--line) ${sweep - 135}deg 135deg, transparent 135deg 225deg, var(--brand-600) 225deg 360deg)`;
+  return `conic-gradient(var(--brand-600) 0deg ${sweep - 135}deg, var(--brand-tint) ${sweep - 135}deg 135deg, transparent 135deg 225deg, var(--brand-600) 225deg 360deg)`;
 });
 const remainText = computed(() => remain.value.toFixed(1));
-
-// 累计坚持天数：从第一条体重记录起算
-const persistDays = computed(() => {
-  const first = weightsKg.value.length ? weightsKg.value[0].record_date : null;
-  if (!first) return null;
-  const t = new Date(todayStr.replace(/-/g, "/"));
-  const f = new Date(String(first).replace(/-/g, "/"));
-  if (Number.isNaN(f.getTime())) return null;
-  return Math.max(1, Math.floor((t.getTime() - f.getTime()) / 86400000) + 1);
+const intakeText = computed(() => {
+  const value = planData.value?.daily_budget;
+  return value == null ? "--" : Math.round(Number(value)).toLocaleString("en-US");
 });
-
-// 每日建议：摄入 = /stats/plan 的 daily_budget（TDEE − 缺口）；
-// 运动消耗 = 日常消耗的 20% 估算（量级约 300 千卡，与「多动多瘦、不计入预算」的口径分开）
-const adviceInfo = computed(() => {
-  const s = planData.value;
-  const tdee = s && s.tdee != null ? Number(s.tdee) : null;
-  const budget = s && s.daily_budget != null ? Math.round(Number(s.daily_budget)) : null;
-  const burn = tdee != null ? Math.max(200, Math.round((tdee * 0.2) / 10) * 10) : 300;
-  return { intake: budget, burn };
+const exerciseText = computed(() => {
+  const value = planData.value?.tdee;
+  return value == null ? "--" : Math.max(200, Math.round((Number(value) * 0.2) / 10) * 10).toLocaleString("en-US");
 });
-const intakeText = computed(() => (adviceInfo.value.intake != null ? adviceInfo.value.intake.toLocaleString("en-US") : "--"));
-const burnText = computed(() => adviceInfo.value.burn.toLocaleString("en-US"));
-const adviceSubText = computed(() =>
-  adviceInfo.value.intake != null
-    ? "摄入控制在预算内即可按节奏掉秤 · 运动消耗为额外建议，多动多瘦"
-    : "补全身高、年龄等资料后自动测算"
-);
 
 let loaded = false;
 
@@ -317,15 +286,36 @@ onShow(() => {
 });
 </script>
 
+<style>
+page {
+  height: 100%;
+  overflow: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+page::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
+</style>
+
 <style scoped lang="scss">
 .page {
-  /* 时间维度 · 品牌蓝（仅本页作用域，与全局绿色进度体系区分） */
-  --goal-blue: #0052d9;
-  --goal-blue-deep: #00439b;
-  --goal-blue-soft: #f2f3ff;
-  min-height: 100vh;
-  padding: 4rpx var(--pad-x) 0;
+  /* 本页只保留一个强调色：绿色表达进度与行动。 */
+  --goal-blue: var(--brand-600);
+  --goal-blue-deep: var(--brand-deep);
+  --goal-blue-soft: var(--brand-tint);
+  box-sizing: border-box;
+  position: relative;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+  padding: 2rpx var(--pad-x) calc(152rpx + env(safe-area-inset-bottom));
   background: var(--bg);
+  color: var(--ink);
 }
 
 /* ---- 空状态 ---- */
@@ -412,36 +402,36 @@ onShow(() => {
 .hero {
   background: var(--surface);
   border: 1rpx solid var(--line);
-  border-radius: 52rpx;
-  padding: 36rpx 36rpx 40rpx;
-  margin-top: 16rpx;
+  border-radius: 40rpx;
+  padding: 24rpx 28rpx 28rpx;
+  margin-top: 10rpx;
   box-shadow: 0 20rpx 56rpx var(--color-text-alpha-0-05);
 }
 .hero-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 28rpx;
+  margin-bottom: 18rpx;
 }
 .hero-title { font-size: 30rpx; font-weight: 700; color: var(--ink); }
 .hero-pill {
   padding: 10rpx 24rpx;
   border-radius: 999rpx;
   background: var(--goal-blue-soft);
-  color: var(--goal-blue-deep);
+  color: var(--brand-deep);
   font-size: 22rpx;
   font-weight: 700;
   &.done { background: var(--brand-tint); color: var(--brand-deep); }
 }
 
-/* 时间维度：倒计时 + 周进度（品牌蓝） */
+/* 时间维度：倒计时 + 周进度（品牌绿） */
 .timebar {
   display: flex;
   align-items: center;
   gap: 16rpx;
   background: var(--goal-blue-soft);
-  border-radius: 28rpx;
-  padding: 22rpx 28rpx;
+  border-radius: 24rpx;
+  padding: 16rpx 22rpx;
 }
 .time-ico {
   width: 56rpx;
@@ -456,7 +446,7 @@ onShow(() => {
 .time-label { flex: 1; min-width: 0; font-size: 25rpx; font-weight: 600; color: var(--ink); }
 .time-right { display: flex; align-items: baseline; gap: 6rpx; flex-shrink: 0; }
 .time-num {
-  font-size: 48rpx;
+  font-size: 36rpx;
   line-height: 1;
   font-weight: 700;
   letter-spacing: -1rpx;
@@ -467,7 +457,7 @@ onShow(() => {
   display: flex;
   align-items: center;
   gap: 20rpx;
-  margin-top: 22rpx;
+  margin-top: 16rpx;
   padding: 0 6rpx;
 }
 .wk-track {
@@ -480,17 +470,19 @@ onShow(() => {
 .wk-fill {
   height: 100%;
   border-radius: 999rpx;
-  background: linear-gradient(90deg, #5b8ff5, var(--goal-blue));
+  background: var(--brand-600);
 }
-.wk-label { flex-shrink: 0; font-size: 22rpx; font-weight: 600; color: var(--ink-2); }
+.wk-label { flex-shrink: 0; font-size: 27rpx; font-weight: 700; color: var(--ink); }
 
-/* 进度维度：270° 圆环仪表盘（品牌绿） */
+/* 进度维度：参考图式 270° 开放圆环 */
 .ring-row {
   display: flex;
+  align-items: center;
   justify-content: center;
-  margin-top: 36rpx;
+  margin-top: 40rpx;
 }
 .ring {
+  position: relative;
   width: 320rpx;
   height: 320rpx;
   border-radius: 50%;
@@ -498,10 +490,11 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: none;
 }
 .ring-hole {
-  width: 236rpx;
-  height: 236rpx;
+  position: absolute;
+  inset: 13rpx;
   border-radius: 50%;
   background: var(--surface);
   display: flex;
@@ -509,28 +502,19 @@ onShow(() => {
   align-items: center;
   justify-content: center;
 }
-.ring-cap { font-size: 21rpx; color: var(--ink-3); }
-.ring-num-line { display: flex; align-items: baseline; gap: 6rpx; margin-top: 4rpx; }
+.ring-cap { font-size: 22rpx; font-weight: 500; color: var(--ink-2); }
+.ring-num-line { display: flex; align-items: baseline; gap: 7rpx; margin-top: 14rpx; }
 .ring-num {
-  font-size: 64rpx;
+  font-size: 72rpx;
   font-weight: 700;
   letter-spacing: -2rpx;
   color: var(--ink);
   line-height: 1.05;
 }
-.ring-num-unit { font-size: 22rpx; font-weight: 600; color: var(--ink-2); }
-.ring-done { margin-top: 8rpx; font-size: 22rpx; color: var(--ink-3); }
-.ring-done-num { color: var(--brand-600); font-weight: 700; }
-.ring-foot {
-  display: block;
-  text-align: center;
-  margin-top: 20rpx;
-  font-size: 22rpx;
-  color: var(--ink-3);
-}
+.ring-num-unit { font-size: 22rpx; font-weight: 600; color: var(--ink); }
 
 /* 2×2 数据格 */
-.grid2 { margin-top: 32rpx; }
+.grid2 { margin-top: 8rpx; }
 .g-row {
   display: flex;
   gap: 16rpx;
@@ -541,13 +525,12 @@ onShow(() => {
   min-width: 0;
   box-sizing: border-box;
   background: var(--surface-2);
-  border-radius: 28rpx;
-  padding: 22rpx 28rpx;
+  border-radius: 26rpx;
+  padding: 20rpx 24rpx;
 }
-.g-k { display: block; font-size: 21rpx; color: var(--ink-3); }
+.g-k { display: block; font-size: 22rpx; color: var(--ink-2); }
+.g-value { display: flex; align-items: baseline; gap: 6rpx; margin-top: 8rpx; }
 .g-v {
-  display: block;
-  margin-top: 6rpx;
   font-size: 36rpx;
   font-weight: 700;
   letter-spacing: -1rpx;
@@ -556,6 +539,27 @@ onShow(() => {
   &.lost { color: var(--brand-600); }
   &.goal { color: var(--brand-deep); }
 }
+.g-unit { font-size: 20rpx; font-weight: 600; color: var(--ink-2); }
+
+/* ---- 每日建议 ---- */
+.advice {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+.advice-cell {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 18rpx 24rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 28rpx;
+  background: var(--surface);
+}
+.advice-k { display: block; font-size: 22rpx; color: var(--ink-2); }
+.advice-line { display: flex; align-items: baseline; gap: 7rpx; margin-top: 8rpx; }
+.advice-v { font-size: 40rpx; line-height: 1; font-weight: 700; color: var(--ink); }
+.advice-u { font-size: 20rpx; color: var(--ink-2); }
 
 /* ---- 已达成庆祝态 ---- */
 .done-wrap {
@@ -603,55 +607,25 @@ onShow(() => {
 }
 .done-wrap .cta { margin-top: 40rpx; }
 
-/* ---- 每日建议：摄入 + 运动消耗 ---- */
-.advice {
-  display: flex;
-  gap: 16rpx;
-  margin-top: 36rpx;
-}
-.advice-cell {
-  flex: 1;
-  min-width: 0;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
-  border-radius: 36rpx;
-  padding: 28rpx 30rpx;
-  box-shadow: 0 16rpx 44rpx var(--color-text-alpha-0-04);
-}
-.advice-k { display: block; font-size: 22rpx; color: var(--ink-3); }
-.advice-line { display: flex; align-items: baseline; gap: 8rpx; margin-top: 12rpx; }
-.advice-v {
-  font-size: 48rpx;
-  font-weight: 700;
-  letter-spacing: -2rpx;
-  line-height: 1;
-  &.blue { color: var(--goal-blue); }
-  &.green { color: var(--brand-600); }
-}
-.advice-u { font-size: 21rpx; color: var(--ink-2); }
-.advice-sub {
-  display: block;
-  margin: 16rpx 6rpx 0;
-  font-size: 21rpx;
-  color: var(--ink-3);
-  line-height: 1.5;
-}
-
 /* ---- 重新设定入口（主按钮） ---- */
 .reset-row {
-  padding: 40rpx 0 48rpx;
+  position: absolute;
+  left: var(--pad-x);
+  right: var(--pad-x);
+  bottom: calc(24rpx + env(safe-area-inset-bottom));
+  padding: 0;
 }
 .reset-btn {
   width: 100%;
-  height: 100rpx;
-  line-height: 100rpx;
+  height: 104rpx;
+  line-height: 104rpx;
   border: none;
-  border-radius: 32rpx;
-  background: linear-gradient(135deg, #2a6bf2, var(--goal-blue));
+  border-radius: 34rpx;
+  background: var(--brand-600);
   color: #fff;
-  font-size: 30rpx;
+  font-size: 31rpx;
   font-weight: 700;
-  box-shadow: 0 18rpx 44rpx rgba(0, 82, 217, 0.24);
+  box-shadow: 0 20rpx 48rpx var(--color-primary-alpha-0-22);
   &::after { display: none; }
 }
 .reset-btn-hover { transform: translateY(2rpx); opacity: 0.92; }

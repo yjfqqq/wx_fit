@@ -4,13 +4,15 @@
     <!-- ============ 每日预算（结论） ============ -->
     <view class="card hero-card">
       <view class="card-head">
-        <text class="card-title">每日热量预算</text>
-        <text class="head-hint" v-if="plan && plan.has_goal">按当前目标测算</text>
+        <view>
+          <text class="hero-label">每日建议摄入</text>
+        </view>
+        <view class="hero-badge" v-if="plan && plan.daily_budget != null">每日预算</view>
       </view>
 
       <view class="big-row" v-if="plan && plan.daily_budget != null">
         <text class="big num">{{ Math.round(plan.daily_budget) }}</text>
-        <text class="big-unit">kcal / 天</text>
+        <text class="big-unit">千卡 / 天</text>
       </view>
       <view class="empty" v-else>
         <view class="empty-ico"><AppIcon name="flame" size="64" color="var(--icon-food)" /></view>
@@ -27,49 +29,25 @@
         <text class="head-hint">Mifflin-St Jeor 公式</text>
       </view>
 
-      <view class="calc-row">
-        <view class="calc-l">
-          <text class="calc-t">基础代谢 BMR</text>
-          <text class="calc-s">{{ bmrNote }}</text>
-        </view>
-        <text class="calc-v num">{{ num(plan.bmr) }}</text>
+      <view class="formula-row">
+        <view class="formula-cell"><text class="formula-k">基础代谢</text><text class="formula-v num">{{ num(plan.bmr) }}</text></view>
+        <text class="formula-op">×</text>
+        <view class="formula-cell compact"><text class="formula-k">活动系数</text><text class="formula-v num">{{ factorText }}</text></view>
+        <text class="formula-op">=</text>
+        <view class="formula-cell result"><text class="formula-k">日常消耗</text><text class="formula-v num">{{ num(plan.tdee) }}</text></view>
       </view>
-
-      <view class="calc-row">
-        <view class="calc-l">
-          <text class="calc-t">活动系数</text>
-          <text class="calc-s">{{ actNote }}</text>
-        </view>
-        <text class="calc-v num">× {{ factorText }}</text>
-      </view>
-
-      <view class="calc-row sum">
-        <view class="calc-l">
-          <text class="calc-t">日常消耗 TDEE</text>
-          <text class="calc-s">BMR × 活动系数</text>
-        </view>
-        <text class="calc-v num">{{ num(plan.tdee) }}</text>
-      </view>
-
-      <view class="calc-row">
-        <view class="calc-l">
-          <text class="calc-t">每日缺口</text>
-          <text class="calc-s">{{ deficitNote }}</text>
-        </view>
-        <text class="calc-v num minus">{{ deficitText }}</text>
-      </view>
-
-      <view class="calc-row total">
-        <view class="calc-l">
-          <text class="calc-t">建议摄入</text>
-          <text class="calc-s">不低于基础代谢与安全下限</text>
-        </view>
-        <text class="calc-v num">{{ num(plan.daily_budget) }}</text>
+      <view class="formula-divider" />
+      <view class="formula-row">
+        <view class="formula-cell"><text class="formula-k">日常消耗</text><text class="formula-v num">{{ num(plan.tdee) }}</text></view>
+        <text class="formula-op">−</text>
+        <view class="formula-cell compact"><text class="formula-k">目标缺口</text><text class="formula-v num">{{ goal ? Number(goal.daily_deficit) || 0 : 0 }}</text></view>
+        <text class="formula-op">=</text>
+        <view class="formula-cell result strong"><text class="formula-k">建议摄入</text><text class="formula-v num">{{ num(plan.daily_budget) }}</text></view>
       </view>
     </view>
 
     <!-- ============ BMI ============ -->
-    <view class="card" v-if="plan && plan.bmi != null">
+    <view class="card bmi-card" v-if="plan && plan.bmi != null">
       <view class="card-head">
         <text class="card-title">身体质量指数 BMI</text>
         <text class="pill" :class="bmiClass" :style="{ color: bmiColor(plan.bmi), backgroundColor: 'var(--surface-2)' }">{{ plan.bmi_level }}</text>
@@ -77,7 +55,10 @@
       <view class="bmi-row">
         <text class="bmi-num num" :style="{ color: bmiColor(plan.bmi) }">{{ plan.bmi }}</text>
         <view class="bmi-scale">
-          <view class="scale-bar" />
+          <view class="scale-wrap">
+            <view class="scale-bar" />
+            <view class="scale-marker" :style="{ left: bmiMarkerLeft }" />
+          </view>
           <view class="scale-marks">
             <text>偏瘦</text><text>正常</text><text>超重</text><text>肥胖</text>
           </view>
@@ -117,7 +98,6 @@
       <button class="act-btn" @click="goGoal">调整减重目标</button>
     </view>
 
-    <view class="disclaimer">数据仅供个人参考，不构成医疗建议</view>
   </view>
 </template>
 
@@ -136,47 +116,12 @@ const goal = ref(null);
 
 // 活动系数（与后端 calc.py ACTIVITY_FACTORS 一致）
 const FACTORS = { 1: 1.2, 2: 1.375, 3: 1.55, 4: 1.725, 5: 1.9 };
-const ACTS = {
-  1: "久坐少动 · 日常几乎不运动",
-  2: "轻度活动 · 每周运动 1-3 次",
-  3: "中度活动 · 每周运动 3-5 次",
-  4: "高活动量 · 每周运动 6-7 次",
-  5: "运动员级 · 每天高强度训练",
-};
 
 function num(v) {
   return v == null ? "--" : Math.round(v);
 }
 
 const factorText = computed(() => FACTORS[profile.value?.activity_level || 1] ?? 1.2);
-const actNote = computed(() => ACTS[profile.value?.activity_level || 1] || "未设置活动量");
-
-const bmrNote = computed(() => {
-  const p = profile.value;
-  if (!p) return "补全资料后计算";
-  const g = p.gender === 2 ? "女" : p.gender === 1 ? "男" : "未选性别";
-  let age = "";
-  if (p.birthday) {
-    const b = new Date(p.birthday);
-    const t = new Date();
-    let a = t.getFullYear() - b.getFullYear();
-    if (t.getMonth() + 1 < b.getMonth() + 1 || (t.getMonth() + 1 === b.getMonth() + 1 && t.getDate() < b.getDate())) a--;
-    age = Math.max(a, 0) + "岁";
-  }
-  const h = p.height_cm ? p.height_cm + "cm" : "身高未填";
-  return `${g}${age ? " · " + age : ""} · ${h}`;
-});
-
-const deficitText = computed(() => {
-  if (!goal.value) return "--";
-  const d = Number(goal.value.daily_deficit) || 0;
-  return d > 0 ? `- ${d}` : "0";
-});
-const deficitNote = computed(() => {
-  if (!goal.value) return "未设置目标";
-  const d = Number(goal.value.daily_deficit) || 0;
-  return d > 0 ? "按当前减重目标设定" : "当前为维持体重的节奏";
-});
 const weeklyText = computed(() => {
   const r = plan.value?.weekly_rate;
   if (r == null) return "数据不足";
@@ -191,6 +136,16 @@ const bmiClass = computed(() => {
   if (l.includes("超重") || l.includes("偏胖")) return "a";
   if (l.includes("偏瘦")) return "b";
   return "g";
+});
+const bmiMarkerLeft = computed(() => {
+  const bmi = Number(plan.value?.bmi);
+  if (!Number.isFinite(bmi)) return "50%";
+  let pct;
+  if (bmi < 18.5) pct = ((Math.max(12, bmi) - 12) / 6.5) * 25;
+  else if (bmi < 24) pct = 25 + ((bmi - 18.5) / 5.5) * 25;
+  else if (bmi < 28) pct = 50 + ((bmi - 24) / 4) * 25;
+  else pct = 75 + ((Math.min(36, bmi) - 28) / 8) * 25;
+  return `${Math.min(98, Math.max(2, pct))}%`;
 });
 
 function goInfo() {
@@ -215,6 +170,13 @@ onMounted(async () => {
 
 </script>
 
+<style>
+page {
+  height: 100%;
+  overflow: hidden;
+}
+</style>
+
 <style scoped lang="scss">
 /* ============================================================
    热量测算 · V20 语义令牌局部化（与首页/记录页同源）
@@ -237,27 +199,32 @@ onMounted(async () => {
   --az600: var(--brand-400);
   --az400: var(--brand-400);
 
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
+  overflow: hidden;
   background: var(--bg);
-  padding: 20rpx 0 64rpx;
+  padding: 12rpx 0 calc(12rpx + env(safe-area-inset-bottom));
 }
 .card {
   background: var(--surface);
   border: 2rpx solid var(--line);
-  border-radius: 56rpx;
-  padding: 31rpx;
-  margin: 0 24rpx 20rpx;
-  box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
+  border-radius: 40rpx;
+  padding: 28rpx;
+  margin: 0 32rpx 32rpx;
+  box-shadow: 0 18rpx 50rpx var(--color-text-alpha-0-04);
 }
 .card-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24rpx;
+  margin-bottom: 20rpx;
 }
 .card-title {
-  font-size: 31rpx;
+  font-size: 30rpx;
   font-weight: 800;
   color: var(--ink);
   letter-spacing: -0.6rpx;
@@ -270,21 +237,36 @@ onMounted(async () => {
 }
 .num { font-variant-numeric: tabular-nums; }
 
-/* 预算大数字 */
+/* 预算结论 */
+.hero-card {
+  background: var(--brand-tint);
+  border-color: transparent;
+  padding: 28rpx 32rpx 26rpx;
+}
+.hero-card .card-head { margin-bottom: 12rpx; }
+.hero-label { display: block; font-size: 30rpx; font-weight: 800; color: var(--ink); }
+.hero-badge {
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--brand-deep);
+}
 .big-row {
   display: flex;
   align-items: baseline;
   gap: 12rpx;
 }
 .big {
-  font-size: 88rpx;
+  font-size: 62rpx;
   font-weight: 800;
   color: var(--ink);
   letter-spacing: -3rpx;
   line-height: 1.05;
 }
 .big-unit {
-  font-size: 26rpx;
+  font-size: 23rpx;
   font-weight: 700;
   color: var(--ink-3);
 }
@@ -309,27 +291,27 @@ onMounted(async () => {
   &::after { display: none; }
 }
 
-/* 测算过程
-   注意：类名用 calc-row，不能用 .step——components.css 全局 .step 是
-   72×72rpx 的步进器按钮（固定宽高），scoped 盖不掉宽高会把行锁死挤压 */
-.calc-row {
+/* 测算过程：用算式表达真实因果，而不是五行重复说明 */
+.formula-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20rpx;
-  padding: 20rpx 0;
-  border-bottom: 2rpx solid var(--line);
-  &:last-child { border-bottom: none; }
-  .calc-l { min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
-  .calc-t { font-size: 26rpx; font-weight: 700; color: var(--ink); }
-  .calc-s { font-size: 20rpx; font-weight: 600; color: var(--ink-3); }
-  .calc-v { font-size: 30rpx; font-weight: 800; color: var(--ink); flex-shrink: 0; }
-  &.sum .calc-v { color: var(--ink-2); }
-  .calc-v.minus { color: var(--ink); }
-  &.total {
-    .calc-v { color: var(--ink); font-size: 34rpx; }
-  }
+  gap: 10rpx;
 }
+.formula-cell {
+  flex: 1;
+  min-width: 0;
+  padding: 14rpx 12rpx;
+  border-radius: 18rpx;
+  background: var(--surface-2);
+  text-align: center;
+  &.compact { flex: 0.82; }
+  &.result { background: var(--brand-tint); }
+  &.strong .formula-v { color: var(--brand-deep); }
+}
+.formula-k { display: block; font-size: 18rpx; color: var(--ink-3); white-space: nowrap; }
+.formula-v { display: block; margin-top: 6rpx; font-size: 29rpx; line-height: 1; font-weight: 800; color: var(--ink); }
+.formula-op { flex-shrink: 0; font-size: 28rpx; font-weight: 600; color: var(--ink-3); }
+.formula-divider { height: 2rpx; margin: 16rpx 0; background: var(--line); }
 
 /* BMI */
 .pill {
@@ -348,6 +330,11 @@ onMounted(async () => {
   align-items: center;
   gap: 24rpx;
 }
+.bmi-card {
+  padding-top: 34rpx;
+  padding-bottom: 34rpx;
+}
+.bmi-card .card-head { margin-bottom: 26rpx; }
 .bmi-num {
   font-size: 56rpx;
   font-weight: 800;
@@ -359,6 +346,7 @@ onMounted(async () => {
   flex: 1;
   min-width: 0;
 }
+.scale-wrap { position: relative; padding-top: 12rpx; }
 /* 四段等分渐变：每段首尾都写停靠值，兼容不支持双位置颜色的旧 webview */
 .scale-bar {
   height: 12rpx;
@@ -368,6 +356,16 @@ onMounted(async () => {
     var(--color-bmi-normal) 25%, var(--color-bmi-normal) 50%,
     var(--color-bmi-high) 50%, var(--color-bmi-high) 75%,
     var(--color-bmi-obese) 75%, var(--color-bmi-obese) 100%);
+}
+.scale-marker {
+  position: absolute;
+  top: 4rpx;
+  width: 8rpx;
+  height: 28rpx;
+  border-radius: 999rpx;
+  background: var(--ink);
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 4rpx var(--surface);
 }
 .scale-marks {
   display: flex;
@@ -415,7 +413,7 @@ onMounted(async () => {
 .actions {
   display: flex;
   gap: 16rpx;
-  margin: 4rpx 24rpx 0;
+  margin: auto 32rpx 0;
 }
 .act-btn {
   flex: 1;
@@ -435,11 +433,5 @@ onMounted(async () => {
     box-shadow: none;
     border: 2rpx solid var(--line);
   }
-}
-.disclaimer {
-  margin: 24rpx 24rpx 0;
-  font-size: 20rpx;
-  color: var(--ink-3);
-  text-align: center;
 }
 </style>

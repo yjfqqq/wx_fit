@@ -88,7 +88,7 @@
     </view>
 
     <!-- 3. 预期时长：直接选目标达成日期 -->
-    <view class="card">
+    <view class="card duration-card">
       <view class="card-head">
         <view class="head-l">
           <view class="head-ico ico-amber"><AppIcon name="calendar" size="32" color="var(--color-warning)" /></view>
@@ -98,35 +98,38 @@
       </view>
       <view class="dpv-title">您预期达成时间是？</view>
       <view class="dpv-cols">
-        <scroll-view class="dp-col" scroll-y :scroll-into-view="'y' + selY" scroll-with-animation>
+        <scroll-view class="dp-col" scroll-y :show-scrollbar="false" :scroll-top="yearScrollTop" scroll-with-animation aria-label="选择年份" @scroll="onDateScroll('y', $event)">
+          <view class="dp-spacer" />
           <view
             v-for="y in yearList"
-            :id="'y' + y"
             :key="'y' + y"
             class="dp-item"
             :class="{ on: y === selY }"
             @click="pickDate('y', y)"
           ><text class="dp-txt num">{{ y }} 年</text></view>
+          <view class="dp-spacer" />
         </scroll-view>
-        <scroll-view class="dp-col" scroll-y :scroll-into-view="'m' + selM" scroll-with-animation>
+        <scroll-view class="dp-col" scroll-y :show-scrollbar="false" :scroll-top="monthScrollTop" scroll-with-animation aria-label="选择月份" @scroll="onDateScroll('m', $event)">
+          <view class="dp-spacer" />
           <view
             v-for="m in monthList"
-            :id="'m' + m"
             :key="'m' + m"
             class="dp-item"
             :class="{ on: m === selM }"
             @click="pickDate('m', m)"
           ><text class="dp-txt num">{{ m }} 月</text></view>
+          <view class="dp-spacer" />
         </scroll-view>
-        <scroll-view class="dp-col" scroll-y :scroll-into-view="'d' + selD" scroll-with-animation>
+        <scroll-view class="dp-col" scroll-y :show-scrollbar="false" :scroll-top="dayScrollTop" scroll-with-animation aria-label="选择日期" @scroll="onDateScroll('d', $event)">
+          <view class="dp-spacer" />
           <view
             v-for="d in dayList"
-            :id="'d' + d"
             :key="'d' + d"
             class="dp-item"
             :class="{ on: d === selD }"
             @click="pickDate('d', d)"
           ><text class="dp-txt num">{{ d }} 日</text></view>
+          <view class="dp-spacer" />
         </scroll-view>
       </view>
       <view class="dur-sum">
@@ -138,7 +141,6 @@
     <!-- 节奏结论 -->
     <view class="card plan">
       <text class="plan-main">需减 {{ remainText }} {{ weightUnitLabel }}<text class="plan-sep">·</text>每周 -{{ weeklyText }} {{ weightUnitLabel }}</text>
-      <text class="plan-sub">{{ planSubText }}</text>
     </view>
 
     <view class="disclaimer">数据仅供个人参考，不构成医疗建议</view>
@@ -149,11 +151,12 @@
       </button>
     </view>
     <view class="bottom-safe" />
+
   </view>
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, nextTick } from "vue";
 import { authApi, recordApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { addDays, daysInMonth, today } from "@/utils/date";
@@ -190,39 +193,56 @@ const monthsText = computed(() => String(months.value));
 const curY = Number(todayStr.slice(0, 4));
 const curM = Number(todayStr.slice(5, 7));
 const curD = Number(todayStr.slice(8, 10));
+const maxTargetDate = `${curY + 2}-12-31`;
+const pad2 = (n) => String(n).padStart(2, "0");
 const yearList = [curY, curY + 1, curY + 2];
 const selY = computed(() => Number(targetDate.value.slice(0, 4)));
 const selM = computed(() => Number(targetDate.value.slice(5, 7)));
 const selD = computed(() => Number(targetDate.value.slice(8, 10)));
 function monthListFor(y) {
   const start = y === curY ? curM : 1;
-  const list = [];
-  for (let m = start; m <= 12; m++) list.push(m);
-  return list;
+  return Array.from({ length: 13 - start }, (_, i) => start + i);
 }
 function dayListFor(y, m) {
   const start = y === curY && m === curM ? curD : 1;
-  const dim = daysInMonth(y, m);
-  const list = [];
-  for (let d = start; d <= Math.max(start, dim); d++) list.push(d);
-  return list;
+  return Array.from({ length: daysInMonth(y, m) - start + 1 }, (_, i) => start + i);
 }
 const monthList = computed(() => monthListFor(selY.value));
 const dayList = computed(() => dayListFor(selY.value, selM.value));
-const pad2 = (n) => String(n).padStart(2, "0");
-// 点选某一年/月/日：越界的月/日自动夹回可选范围（如 1 月 31 日切到 2 月 → 28 日）
-function pickDate(kind, v) {
+const rowPx = () => (typeof uni !== "undefined" && uni.upx2px ? uni.upx2px(72) : 36);
+// 滚动位置与选中值分离：实时改日期时不反向写入 scroll-top，避免拖动被拉回。
+const yearScrollTop = ref(Math.max(0, yearList.indexOf(selY.value)) * rowPx());
+const monthScrollTop = ref(Math.max(0, monthList.value.indexOf(selM.value)) * rowPx());
+const dayScrollTop = ref(Math.max(0, dayList.value.indexOf(selD.value)) * rowPx());
+function syncDateScrollTops() {
+  yearScrollTop.value = Math.max(0, yearList.indexOf(selY.value)) * rowPx();
+  monthScrollTop.value = Math.max(0, monthList.value.indexOf(selM.value)) * rowPx();
+  dayScrollTop.value = Math.max(0, dayList.value.indexOf(selD.value)) * rowPx();
+}
+function pickDate(kind, value, syncScroll = true) {
   let y = selY.value;
   let m = selM.value;
   let d = selD.value;
-  if (kind === "y") y = v;
-  if (kind === "m") m = v;
-  if (kind === "d") d = v;
-  const ms = monthListFor(y);
-  m = Math.min(Math.max(m, ms[0]), ms[ms.length - 1]);
-  const ds = dayListFor(y, m);
-  d = Math.min(Math.max(d, ds[0]), ds[ds.length - 1]);
+  if (kind === "y") y = value;
+  if (kind === "m") m = value;
+  if (kind === "d") d = value;
+  const monthsForYear = monthListFor(y);
+  m = Math.min(Math.max(m, monthsForYear[0]), monthsForYear[monthsForYear.length - 1]);
+  const daysForMonth = dayListFor(y, m);
+  d = Math.min(Math.max(d, daysForMonth[0]), daysForMonth[daysForMonth.length - 1]);
   targetDate.value = `${y}-${pad2(m)}-${pad2(d)}`;
+  if (syncScroll) nextTick(syncDateScrollTops);
+}
+
+// 滚动过程中实时计算中间行；跨过半行即更新选中日期与下方测算结果。
+function onDateScroll(kind, event) {
+  const scrollTop = Number(event?.detail?.scrollTop) || 0;
+  const list = kind === "y" ? yearList : kind === "m" ? monthList.value : dayList.value;
+  if (!list.length) return;
+  const index = Math.min(list.length - 1, Math.max(0, Math.round(scrollTop / rowPx())));
+  const value = list[index];
+  const selected = kind === "y" ? selY.value : kind === "m" ? selM.value : selD.value;
+  if (value !== selected) pickDate(kind, value, false);
 }
 
 // 点击大数字直接键入体重（与记录页同款交互），松手/确定后刻度尺跟着滑过去
@@ -278,17 +298,6 @@ const needDeficit = computed(() => {
   return Math.round((kg * 7700) / days.value);
 });
 const deficit = computed(() => Math.min(500, Math.max(200, needDeficit.value)));
-const tooFast = computed(() => {
-  if (!curW.value || !weeklyDisp.value) return false;
-  return weeklyDisp.value / curW.value > 0.01; // 每周掉重超过体重 1%
-});
-const weeklyKgText = computed(() => (weeklyDisp.value / unitFactor.value).toFixed(2));
-const planSubText = computed(() => {
-  const base = `每日热量缺口约 ${deficit.value} 千卡`;
-  if (needDeficit.value > 500) return `${base} · 预期偏快，已按最快节奏（500 千卡）测算`;
-  if (needDeficit.value < 200) return `${base} · 预期很宽松，已按最慢节奏（200 千卡）测算`;
-  return tooFast.value ? `${base} · 每周 ${weeklyKgText.value} 公斤偏快，注意别掉太快` : `${base} · 节奏健康，可持续`;
-});
 
 async function save() {
   if (curW.value == null) {
@@ -362,14 +371,15 @@ onMounted(async () => {
     // 已存过目标：直接沿用上次选的达成日期（超出滚轮范围/过期则回落到默认约 3 个月后）
     if (g && g.target_date) {
       const saved = String(g.target_date);
-      const maxStr = `${curY + 2}-12-31`;
       if (toMs(saved) > toMs(todayStr)) {
-        targetDate.value = saved > maxStr ? maxStr : saved;
+        targetDate.value = saved > maxTargetDate ? maxTargetDate : saved;
       }
     }
   } catch (e) {
     console.error(e);
   }
+  await nextTick();
+  syncDateScrollTops();
 });
 </script>
 
@@ -472,41 +482,85 @@ onMounted(async () => {
 .chip-hover { opacity: 0.85; }
 .warn { display: block; margin-top: 16rpx; font-size: 22rpx; color: var(--danger); }
 
-/* 预期时长：年/月/日 三列点选（scroll-view 滚动无声，替代系统滚轮的哒哒声） */
+/* 预期时长：参考图式五行滚轮；保留 scroll-view 以避免系统滚轮声音 */
+.duration-card {
+  padding-bottom: 36rpx;
+  overflow: hidden;
+}
 .dpv-title {
   text-align: center;
   font-size: 30rpx;
   font-weight: 700;
   color: var(--ink);
-  padding: 8rpx 0 12rpx;
+  padding: 16rpx 0 26rpx;
 }
 .dpv-cols {
+  position: relative;
   display: flex;
-  gap: 16rpx;
+  gap: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.dpv-cols::before,
+.dpv-cols::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 96rpx;
+  pointer-events: none;
+}
+.dpv-cols::before {
+  top: 0;
+  background: linear-gradient(180deg, var(--surface) 12%, rgba(255, 255, 255, 0));
+}
+.dpv-cols::after {
+  bottom: 0;
+  background: linear-gradient(0deg, var(--surface) 12%, rgba(255, 255, 255, 0));
 }
 .dp-col {
   flex: 1;
   min-width: 0;
-  height: 420rpx;
-  box-sizing: border-box;
-  padding: 66rpx 0;
-  background: var(--surface-2);
-  border-radius: 24rpx;
+  height: 360rpx;
+  background: transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.dp-col::-webkit-scrollbar,
+.dp-col ::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
+.dp-spacer { height: 144rpx; }
 .dp-item {
-  height: 88rpx;
-  line-height: 88rpx;
-  text-align: center;
-  margin: 0 8rpx;
-  border-radius: 20rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.dp-txt { font-size: 28rpx; font-weight: 600; color: var(--ink-3); }
-.dp-item.on { background: #fff; }
-.dp-item.on .dp-txt { font-size: 32rpx; font-weight: 700; color: var(--ink); }
-.dur-sum { margin-top: 20rpx; text-align: center; padding-bottom: 8rpx; }
-.dur-sum-main { font-size: 30rpx; font-weight: 700; color: var(--ink); }
-.dur-sum-em { font-size: 44rpx; color: var(--ink); }
-.dur-sum-sub { display: block; margin-top: 10rpx; font-size: 25rpx; color: var(--ink-2); }
+.dp-txt {
+  font-size: 30rpx;
+  font-weight: 500;
+  color: var(--ink-3);
+  opacity: 0.42;
+}
+.dp-item.on {
+  background: transparent;
+  box-shadow: none;
+}
+.dp-item.on .dp-txt {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 1;
+}
+.dur-sum { margin-top: 38rpx; text-align: center; padding-bottom: 4rpx; }
+.dur-sum-main { font-size: 34rpx; font-weight: 700; color: var(--ink); }
+.dur-sum-em { font-size: 46rpx; color: var(--brand-600); }
+.dur-sum-sub { display: block; margin-top: 12rpx; font-size: 23rpx; color: var(--ink-2); }
 
 /* 节奏结论 */
 .plan {
@@ -520,8 +574,6 @@ onMounted(async () => {
   color: var(--brand-deep);
 }
 .plan-sep { padding: 0 10rpx; color: var(--ink-3); font-weight: 400; }
-.plan-sub { display: block; margin-top: 10rpx; font-size: 22rpx; color: var(--ink-2); line-height: 1.5; }
-
 .disclaimer {
   text-align: center;
   font-size: 20rpx;
