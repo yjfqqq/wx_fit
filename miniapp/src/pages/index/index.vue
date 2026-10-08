@@ -1191,11 +1191,11 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .hero {
   position: relative;
   overflow: hidden;
-  border-radius: 68rpx;
+  border-radius: var(--r-card);
   background: var(--t-surface);
   border: 2rpx solid var(--color-text-alpha-0-06);
   box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);
-  padding: 38rpx 36rpx 36rpx;
+  padding: var(--pad-card);
 }
 .hero-top {
   display: flex;
@@ -1379,9 +1379,9 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .energy {
   position: relative;
   overflow: hidden;
-  margin-top: 32rpx;
-  padding: 34rpx 32rpx 30rpx;
-  border-radius: 56rpx;
+  margin-top: var(--gap-card);
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
   background: var(--t-surface);
   border: 2rpx solid var(--color-text-alpha-0-06);
   box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);
@@ -1599,14 +1599,14 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 .status-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20rpx;
-  margin-top: 36rpx;
+  gap: var(--gap-card);
+  margin-top: var(--gap-card);
 }
 .metric-card {
   min-width: 0;
   min-height: 408rpx;
-  padding: 28rpx 26rpx 26rpx;
-  border-radius: 52rpx;
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
   border: 2rpx solid var(--color-text-alpha-0-055);
   box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);
   background: var(--t-surface);
@@ -1657,16 +1657,17 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 }
 .step-ring-clip {
   position: relative;
-  width: 270rpx;
-  height: 150rpx; /* 半径 135 + 环宽 15：刚好露出上半弧，端点停在左右水平线上 */
+  /* 卡内边距统一 32rpx 后可用宽约 263rpx，环宽收到 240rpx 才不会被卡裁掉 */
+  width: 240rpx;
+  height: 135rpx; /* 半径 120 + 环宽 15：刚好露出上半弧，端点停在左右水平线上 */
   overflow: hidden;
 }
 .step-ring {
   position: absolute;
   top: 0;
   left: 0;
-  width: 270rpx;
-  height: 270rpx;
+  width: 240rpx;
+  height: 240rpx;
   border-radius: 50%;
 }
 /* 内圆用卡面同色把 conic 挖成环 */
@@ -2230,9 +2231,9 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 /* ============ 今日记录 ============ */
 .today-check {
   overflow: hidden;
-  margin-top: 36rpx;
-  padding: 24rpx;
-  border-radius: 52rpx;
+  margin-top: var(--gap-card);
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
   background: var(--t-surface);
   border: 2rpx solid var(--color-text-alpha-0-055);
   box-shadow: 0 24rpx 68rpx var(--color-text-alpha-0-05);

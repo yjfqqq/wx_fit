@@ -337,7 +337,7 @@ const makeupList = computed(() => {
   bottom: 0;
   max-height: 82vh;
   background: var(--sheet-bg);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
   box-shadow: var(--shadow-float);
   transform: translateY(100%);
   transition: transform var(--d-base) var(--e-out);

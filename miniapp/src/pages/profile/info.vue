@@ -191,7 +191,7 @@ onMounted(async () => {
 .card {
   background: var(--card);
   border: 1rpx solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   padding: var(--pad-card);
   margin: 0 var(--pad-x) var(--gap-card);
   box-shadow: var(--shadow-card);

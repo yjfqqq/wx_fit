@@ -651,11 +651,11 @@ function copyIcp() {
   display: flex;
   align-items: center;
   gap: 24rpx;
-  padding: 32rpx;
+  padding: var(--pad-card);
   margin: var(--gap-card) var(--pad-x) 0;
   background: var(--card);
   border: 1rpx solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
 }
 .hero-avatar {
@@ -751,7 +751,8 @@ button.hero-avatar-btn::after { display: none; }
   font-weight: 700;
   color: var(--ink-3);
   letter-spacing: 0.6rpx;
-  padding: 32rpx 32rpx 16rpx;
+  /* 分组标题：上接上一张卡（--gap-card），下接下一张卡（卡片自带 margin-top） */
+  padding: var(--gap-card) var(--pad-x) 0;
 }
 
 /* 底部安全区：避免 iPhone 横条压住最后一项 */
@@ -900,13 +901,14 @@ button.hero-avatar-btn::after { display: none; }
   padding: 12rpx 32rpx;
 }
 .menu-list-card {
-  padding: 0 32rpx;
+  /* 列表卡自身不给内边距：由 .menu 行撑出卡内边距，分隔线才能顶到卡边 */
+  padding: 0;
   overflow: hidden;
 }
 /* ============ 卡片 ============ */
 .card {
   background: var(--card);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   padding: var(--pad-card);
   margin: var(--gap-card) var(--pad-x) 0;
   box-shadow: var(--shadow-card);
@@ -1218,7 +1220,8 @@ button.btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20rpx 0;
+  /* 卡内边距落在行上（卡本身 padding 左右为 0），保证分隔线两端顶到卡边 */
+  padding: 20rpx var(--pad-card);
   &:not(:last-child) {
     border-bottom: 1rpx solid var(--line);
   }

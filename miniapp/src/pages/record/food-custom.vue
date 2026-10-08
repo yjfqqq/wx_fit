@@ -213,15 +213,15 @@ onShow(() => {
 
 <style scoped lang="scss">
 .page {
-  padding: 24rpx 0 64rpx;
+  padding: var(--gap-card) 0 64rpx;
   background: var(--bg);
   min-height: 100vh;
 }
 .card {
   background: var(--card);
-  border-radius: var(--r-lg);
-  padding: 32rpx;
-  margin: 24rpx;
+  border-radius: var(--r-card);
+  padding: var(--pad-card);
+  margin: 0 var(--pad-x) var(--gap-card);
   box-shadow: var(--shadow-card);
 }
 .card-head {

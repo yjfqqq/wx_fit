@@ -20,10 +20,14 @@ onLaunch(() => {
 
 /* Fresh Mint v3: color tokens are generated from styles/tokens.js. */
 page {
-  /* ---------- 空间尺度 ---------- */
+  /* ---------- 空间尺度 ----------
+     卡片三件套（全站统一，页面不要写死数值，一律引令牌）：
+       卡片距屏幕两侧 = --pad-x    = 32rpx
+       卡片内边距      = --pad-card = 32rpx
+       相邻卡片间距    = --gap-card = 32rpx   */
   --pad-x: 32rpx;
-  --gap-card: 20rpx;
-  --pad-card: 28rpx;
+  --gap-card: 32rpx;
+  --pad-card: 32rpx;
   --gap-block: 32rpx;
   --gap-field: 24rpx;
   --gap-label: 8rpx;
@@ -31,8 +35,9 @@ page {
   --hit-min: 88rpx;
 
   /* ---------- 圆角 ---------- */
-  --r-lg: 28rpx;
-  --r-md: 20rpx;
+  --r-card: 48rpx; /* 卡片统一圆角 */
+  --r-lg: 48rpx; /* 卡片圆角（旧引用名，等同 --r-card） */
+  --r-md: 20rpx; /* 输入框 / 按钮等卡片内控件 */
   --r-sm: 14rpx;
   --r-pill: 999rpx;
 

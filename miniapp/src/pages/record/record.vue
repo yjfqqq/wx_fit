@@ -2437,9 +2437,9 @@ onShow(() => {
 /* ============ 体重 tab（v8 设计稿：记录卡 + 趋势卡 + 历史列表 · 稿内绿色系配色） ============ */
 /* 记录体重卡：白色底（稿内绿色渐变改为白，绿色只留在按钮/徽标等点缀上） */
 .wc-card {
-  margin: 36rpx var(--pad-x) 0;
-  padding: 31rpx;
-  border-radius: 56rpx;
+  margin: var(--gap-card) var(--pad-x) 0;
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
   background: var(--surface);
   border: 1rpx solid var(--color-text-alpha-0-055);
   box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
@@ -2575,7 +2575,7 @@ onShow(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  margin: 42rpx calc(var(--pad-x) + 6rpx) 20rpx;
+  margin: var(--gap-card) var(--pad-x) 20rpx;
 }
 .st-title-row {
   display: flex;
@@ -2595,9 +2595,9 @@ onShow(() => {
 
 /* 趋势卡（trend-card）：白底，标题+图标进卡内 */
 .trend-card-v8 {
-  margin: 36rpx var(--pad-x) 0;
-  padding: 27rpx 25rpx 22rpx;
-  border-radius: 47rpx;
+  margin: var(--gap-card) var(--pad-x) 0;
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
   background: var(--surface);
   border: 1rpx solid var(--color-text-alpha-0-055);
   box-shadow: 0 22rpx 62rpx var(--color-text-alpha-0-045);
@@ -2731,14 +2731,15 @@ onShow(() => {
 .hist-list {
   margin: 0 var(--pad-x);
   overflow: hidden;
-  border-radius: 44rpx;
+  border-radius: var(--r-card);
   background: var(--surface);
   border: 1rpx solid var(--color-text-alpha-0-055);
   box-shadow: 0 22rpx 62rpx var(--color-text-alpha-0-045);
 }
 .hist-row {
   min-height: 107rpx;
-  padding: 18rpx 22rpx;
+  /* 列表卡不给内边距，由行提供卡内边距，保证行分隔线两端顶到卡边 */
+  padding: 18rpx var(--pad-card);
   display: grid;
   grid-template-columns: 70rpx minmax(0, 1fr) auto 60rpx;
   gap: 18rpx;
@@ -2802,8 +2803,8 @@ onShow(() => {
 .cal-panel {
   width: 650rpx;
   background: var(--surface);
-  border-radius: 44rpx;
-  padding: 32rpx 26rpx 24rpx;
+  border-radius: var(--r-card);
+  padding: var(--pad-card) var(--pad-card) 24rpx;
   box-shadow: 0 30rpx 80rpx var(--color-text-alpha-0-22);
 }
 .cal-head {
@@ -3017,7 +3018,7 @@ onShow(() => {
 .card {
   background: var(--card);
   border: 1rpx solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   padding: var(--pad-card);
   margin: var(--gap-card) var(--pad-x) 0;
   box-shadow: var(--shadow-card);
@@ -3101,9 +3102,9 @@ onShow(() => {
 
   /* 卡片骨架与体重卡 wc-card 对齐：同上边距 / 圆角 / 内边距 / 描边 / 投影 */
   .card {
-    margin-top: 36rpx;
-    border-radius: 56rpx;
-    padding: 31rpx;
+    margin-top: var(--gap-card);
+    border-radius: var(--r-card);
+    padding: var(--pad-card);
     border-color: var(--color-text-alpha-0-055);
     box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
   }
@@ -3849,9 +3850,9 @@ onShow(() => {
 
   /* 卡片骨架与体重/饮食卡对齐：同上边距 / 圆角 / 内边距 / 描边 / 投影 */
   .card {
-    margin-top: 36rpx;
-    border-radius: 56rpx;
-    padding: 31rpx;
+    margin-top: var(--gap-card);
+    border-radius: var(--r-card);
+    padding: var(--pad-card);
     border-color: var(--color-text-alpha-0-055);
     box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
   }

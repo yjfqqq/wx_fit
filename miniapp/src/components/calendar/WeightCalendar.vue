@@ -334,7 +334,7 @@ defineExpose({ refresh });
 .card {
   background: var(--card);
   border: 1rpx solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   padding: var(--pad-card);
   margin: var(--gap-card) var(--pad-x) 0;
   box-shadow: var(--shadow-card);
