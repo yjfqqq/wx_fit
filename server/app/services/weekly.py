@@ -259,6 +259,8 @@ def build_weekly_report(
         "end_date": end,
         "date_range_text": _range_text(start, end),
         "metrics": metrics,
+        # 周内真实每日体重（升序），供前端画走势曲线；x 轴按星期几落位
+        "weight_points": [{"date": d, "kg": w} for d, w in pairs],
         "highlights": highlights,
         "improvements": improvements,
         "next_goals": next_goals,

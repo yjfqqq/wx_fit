@@ -30,12 +30,20 @@ class WeeklyMetrics(BaseModel):
     waist_tone: str = ""
 
 
+class WeightPointOut(BaseModel):
+    """周内某一天的真实体重记录（缺天就是没有，前端按稀疏点画线）"""
+
+    date: date
+    kg: float
+
+
 class WeeklyReportOut(BaseModel):
     has_data: bool
     start_date: date
     end_date: date
     date_range_text: str
     metrics: WeeklyMetrics
+    weight_points: list[WeightPointOut] = []
     highlights: list[str] = []
     improvements: list[str] = []
     next_goals: list[str] = []
