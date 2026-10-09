@@ -84,6 +84,18 @@ class StepRecord(Base, TimestampMixin):
     steps: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
 
 
+class WaterRecord(Base, TimestampMixin):
+    """每日饮水总量。前端保留单次饮用明细，服务端按天汇总供跨设备与周报使用。"""
+
+    __tablename__ = "water_records"
+    __table_args__ = (UniqueConstraint("user_id", "record_date", name="uk_water_user_date"),)
+
+    id: Mapped[int] = mapped_column(pk_type(), primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    record_date: Mapped[date] = mapped_column(Date, nullable=False)
+    amount_ml: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
 class DailySummary(Base, TimestampMixin):
     """每日汇总。所有记录写操作都要触发重算，首页与趋势页直接读这里"""
 

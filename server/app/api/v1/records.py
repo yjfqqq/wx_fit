@@ -17,6 +17,7 @@ from app.models.record import (
     MealRecord,
     StepRecord,
     WeightRecord,
+    WaterRecord,
 )
 from app.models.user import Goal, User
 from app.schemas.record import (
@@ -31,6 +32,8 @@ from app.schemas.record import (
     StepOut,
     WeightIn,
     WeightOut,
+    WaterDailyIn,
+    WaterDailyOut,
 )
 from app.services.calc import estimate_exercise_calories
 from app.services.food_match import match_food_by_title
@@ -174,6 +177,56 @@ def delete_weight(
 ):
     _delete_record(db, WeightRecord, record_id, user.id)
     return {"ok": True}
+
+
+# ------------------------------ 饮水 ------------------------------
+
+
+@router.put("/water", response_model=WaterDailyOut, summary="保存某日饮水总量")
+def upsert_water(
+    body: WaterDailyIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rec = db.scalar(
+        select(WaterRecord).where(
+            WaterRecord.user_id == user.id,
+            WaterRecord.record_date == body.record_date,
+        )
+    )
+    if body.amount_ml == 0:
+        if rec is not None:
+            db.delete(rec)
+            db.commit()
+        return WaterDailyOut(record_date=body.record_date, amount_ml=0)
+    if rec is None:
+        rec = WaterRecord(user_id=user.id, record_date=body.record_date)
+        db.add(rec)
+    rec.amount_ml = body.amount_ml
+    db.commit()
+    db.refresh(rec)
+    return WaterDailyOut.model_validate(rec)
+
+
+@router.get("/water", response_model=list[WaterDailyOut], summary="饮水日汇总列表")
+def list_water(
+    start: date = Query(default=None),
+    end: date = Query(default=None),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    end = end or today_cn()
+    start = start or (end - timedelta(days=89))
+    rows = db.scalars(
+        select(WaterRecord)
+        .where(
+            WaterRecord.user_id == user.id,
+            WaterRecord.record_date >= start,
+            WaterRecord.record_date <= end,
+        )
+        .order_by(WaterRecord.record_date)
+    ).all()
+    return [WaterDailyOut.model_validate(row) for row in rows]
 
 
 # ------------------------------ 饮食 ------------------------------

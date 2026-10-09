@@ -7,6 +7,7 @@ from app.models.record import (
     MealRecord,
     StepRecord,
     WeightRecord,
+    WaterRecord,
 )
 from app.models.user import Goal, User, UserProfile
 
@@ -19,6 +20,7 @@ __all__ = [
     "ExerciseRecord",
     "DailySummary",
     "StepRecord",
+    "WaterRecord",
     "FoodItem",
     "CustomFood",
     "ExerciseItem",

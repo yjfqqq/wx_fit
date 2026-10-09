@@ -1,198 +1,101 @@
 <template>
-  <page-meta
-    background-text-style="dark"
-    background-color="#F7F9F8"
-    background-color-top="#F7F9F8"
-    background-color-bottom="#F7F9F8"
-    page-style="background-color:#F7F9F8"
-  >
-    <navigation-bar title="我的周报" front-color="#000000" background-color="#F7F9F8" />
+  <page-meta background-text-style="dark" background-color="#F4F7F5" background-color-top="#F4F7F5" background-color-bottom="#F4F7F5" page-style="background-color:#F4F7F5">
+    <navigation-bar title="我的周报" front-color="#000000" background-color="#F4F7F5" />
   </page-meta>
 
   <view class="page">
-    <!-- 周区间 -->
     <view class="week-switcher">
-      <view class="week-arrow hit" :class="{ off: offset >= MAX_OFFSET }" @click="turn(1)">
-        <AppIcon name="chevron-left" size="30" />
-      </view>
-      <view class="week-copy">
-        <text class="week-range">{{ report ? report.date_range_text : "加载中…" }}</text>
-        <text class="week-meta" v-if="report">{{ weekLabel }} · 已记录 {{ m.record_days || 0 }} 天</text>
-      </view>
-      <view class="week-arrow hit" :class="{ off: offset <= 0 }" @click="turn(-1)">
-        <AppIcon name="chevron-right" size="30" />
-      </view>
+      <button class="week-arrow" :disabled="offset >= MAX_OFFSET" aria-label="查看上一周" @click="turn(1)"><AppIcon name="chevron-left" size="28" /></button>
+      <text class="week-range">{{ report ? report.date_range_text : "加载中…" }}</text>
+      <button class="week-arrow" :disabled="offset <= 0" aria-label="查看下一周" @click="turn(-1)"><AppIcon name="chevron-right" size="28" /></button>
     </view>
 
     <template v-if="report && report.has_data">
-      <!-- 本周结果 -->
-      <view class="result-card">
-        <view class="result-top">
-          <text class="result-label">本周变化</text>
-          <text class="status-chip" :class="statusTone">{{ statusText }}</text>
+      <view class="hero-card">
+        <view class="hero-head">
+          <view>
+            <text class="hero-title">体重趋势</text>
+            <view class="trend-note" :class="trendTone">
+              <AppIcon :name="trendIcon" size="24" :color="trendIconColor" />
+              <text>{{ trendSummary }}</text>
+            </view>
+          </view>
+          <view class="current" v-if="hasWeight">
+            <text class="current-label">当前体重</text>
+            <view><text class="current-num num">{{ latestWeightText }}</text><text class="current-unit">{{ weightUnitLabel }}</text></view>
+          </view>
         </view>
 
-        <view class="result-main" v-if="hasWeight">
-          <view class="result-change">
-            <text class="result-hint">{{ changeTitle }}</text>
-            <view class="change-value">
-              <text class="change-num num">{{ changeValueText }}</text>
-              <text class="change-unit">{{ weightUnitLabel }}</text>
+        <view class="chart-wrap" v-if="hasWeight">
+          <template v-if="canDrawCurve">
+            <canvas type="2d" id="trendChart" class="trend-chart" />
+            <view class="chart-axis"><text v-for="d in WEEK_DAYS" :key="d">{{ d }}</text></view>
+          </template>
+          <template v-else>
+            <view class="trend-visual" :class="trendClass" v-if="m.start_weight != null && m.end_weight != null">
+              <view class="grid-line grid-a" /><view class="grid-line grid-b" /><view class="trend-segment" /><view class="trend-dot dot-start" /><view class="trend-dot dot-end" />
             </view>
-          </view>
-          <view class="current-weight" v-if="m.change != null">
-            <text>当前体重</text>
-            <view>
-              <text class="current-num num">{{ latestWeightText }}</text>
-              <text class="current-unit">{{ weightUnitLabel }}</text>
-            </view>
-          </view>
+            <view class="chart-axis"><text v-for="d in WEEK_DAYS" :key="d">{{ d }}</text></view>
+          </template>
         </view>
-        <view class="result-main record-result" v-else>
-          <view class="result-change">
-            <text class="result-hint">本周完成记录</text>
-            <view class="change-value">
-              <text class="change-num num">{{ m.record_days || 0 }}</text>
-              <text class="change-unit">天</text>
-            </view>
+        <view class="empty-trend" v-else><AppIcon name="scale" size="44" color="var(--ink-3)" /><text>本周还没有体重记录</text></view>
+
+        <view class="brief-row" v-if="hasWeight">
+          <view class="brief-item">
+            <text class="brief-label">周初体重</text>
+            <view><text class="brief-value num">{{ startWeightText }}</text><text class="brief-unit">{{ weightUnitLabel }}</text></view>
           </view>
-          <view class="current-weight">
-            <text>继续保持</text>
-            <view><text class="current-note">稳定记录就是进步</text></view>
+          <view class="brief-item">
+            <text class="brief-label">{{ changeBriefLabel }}</text>
+            <view class="weekly-change" :class="trendTone">
+              <AppIcon v-if="m.change != null" :name="trendIcon" size="28" :color="trendIconColor" />
+              <text class="brief-value num">{{ changeValueText }}</text><text class="brief-unit">{{ weightUnitLabel }}</text>
+            </view>
           </view>
         </view>
 
         <view class="goal-progress" v-if="hasGoalProgress">
-          <view class="goal-head">
-            <text>目标 {{ targetWeightText }} {{ weightUnitLabel }}</text>
-            <text>{{ goalProgress }}%</text>
-          </view>
-          <view class="progress-track">
-            <view class="progress-fill" :style="{ width: goalProgress + '%' }" />
-          </view>
+          <view class="goal-head"><text>目标 {{ targetWeightText }} {{ weightUnitLabel }}</text><text>{{ goalProgress }}%</text></view>
+          <view class="progress-track"><view class="progress-fill" :style="{ width: goalProgress + '%' }" /></view>
         </view>
-        <view class="no-weight-note" v-else-if="!hasWeight">本周还没有体重记录</view>
       </view>
 
-      <!-- 四项核心数据 -->
       <view class="section">
-        <view class="section-head">
-          <text class="section-title">本周数据</text>
-          <text class="section-sub">4 项核心记录</text>
-        </view>
+        <view class="section-head"><text class="section-title">本周数据</text><text class="section-note">4 项核心记录</text></view>
         <view class="stats-grid">
-          <view class="stats-row" v-for="(row, ri) in statRows" :key="'stat-row-' + ri">
-            <view class="stat-card" :class="s.tone" v-for="s in row" :key="s.label">
-              <view class="stat-head">
-                <view class="stat-icon">
-                  <AppIcon :name="s.icon" size="30" :color="s.color" />
-                </view>
-                <text class="stat-label">{{ s.label }}</text>
-              </view>
-              <view class="stat-value">
-                <text class="stat-num num">{{ s.value }}</text>
-                <text class="stat-unit">{{ s.unit }}</text>
-              </view>
+          <view class="stats-row" v-for="(row, ri) in statRows" :key="ri">
+            <view class="stat-card" v-for="item in row" :key="item.label">
+              <view class="stat-icon"><AppIcon :name="item.icon" size="44" :color="item.color" /></view>
+              <text class="stat-label">{{ item.label }}</text>
+              <view class="stat-value"><text class="stat-num num">{{ item.value }}</text><text class="stat-unit">{{ item.unit }}</text></view>
             </view>
           </view>
         </view>
       </view>
 
-      <!-- 体重趋势：weight_points 是真实每日记录，曲线按星期几落位；周内 <2 次称重退回两点斜线 -->
-      <view class="section" v-if="hasWeight">
-        <view class="section-head">
-          <text class="section-title">体重走势</text>
-          <text class="section-sub" :class="trendTone">{{ trendText }}</text>
-        </view>
-        <view class="trend-card">
-          <view class="trend-card-top">
-            <view>
-              <text class="trend-big num">{{ endWeightText }}</text>
-              <text class="trend-unit">{{ weightUnitLabel }}</text>
-            </view>
-            <view class="trend-chip" :class="trendTone" v-if="deltaText">{{ deltaText }}</view>
-          </view>
-
-          <template v-if="canDrawCurve">
-            <canvas type="2d" id="trendChart" class="trend-chart" />
-            <view class="chart-axis">
-              <text
-                v-for="(d, i) in WEEK_DAYS"
-                :key="d"
-                class="axis-t"
-                :style="{ left: `calc(16rpx + (100% - 32rpx) * ${i} / 6)` }"
-              >{{ d }}</text>
-            </view>
-          </template>
-          <!-- 周内不足两次称重画不了曲线：退回「周初→最新」两点斜线 -->
-          <template v-else>
-            <view class="trend-visual" :class="trendClass" v-if="m.start_weight != null && m.end_weight != null">
-              <view class="grid-line grid-a" />
-              <view class="grid-line grid-b" />
-              <view class="trend-segment" />
-              <view class="trend-dot dot-start" />
-              <view class="trend-dot dot-end" />
-            </view>
-            <view class="trend-labels" v-if="m.start_weight != null && m.end_weight != null">
-              <view>
-                <text>周初</text>
-                <text class="num">{{ startWeightText }}</text>
-              </view>
-              <view class="right">
-                <text>最新</text>
-                <text class="num">{{ endWeightText }}</text>
-              </view>
-            </view>
-          </template>
-        </view>
-      </view>
-
-      <!-- 本周小结 -->
       <view class="section">
-        <view class="section-head compact">
-          <text class="section-title">本周小结</text>
-        </view>
-        <view class="summary-card">
-          <view class="summary-grid">
-            <view class="summary-item" :class="s.tone" v-for="s in summaryItems" :key="s.title">
-              <text class="summary-title">{{ s.title }}</text>
-              <text class="summary-desc">{{ s.desc }}</text>
-            </view>
+        <view class="section-head"><text class="section-title">AI 周总结</text><text class="section-note">一眼看懂</text></view>
+        <view class="ai-card">
+          <view class="ai-top">
+            <view class="ai-badge"><AppIcon name="sparkles" size="30" color="var(--brand-deep)" /></view>
+            <view class="ai-title-wrap"><text class="ai-title">{{ aiTitle }}</text><text class="ai-sub">根据本周体重、饮食、运动和步数综合生成</text></view>
           </view>
-          <text class="summary-note" v-if="summaryNote">{{ summaryNote }}</text>
+          <text class="ai-summary">{{ aiSummary }}</text>
+          <view class="tag-list"><text class="tag" :class="tag.tone" v-for="tag in aiTags" :key="tag.text">{{ tag.text }}</text></view>
         </view>
       </view>
 
-      <!-- 下周目标 -->
-      <view class="section" v-if="goalItems.length">
-        <view class="section-head">
-          <text class="section-title">下周目标</text>
-          <text class="section-sub">只做 {{ goalItems.length }} 件事</text>
-        </view>
-        <view class="goals-card">
-          <view class="goal-row" v-for="(g, i) in goalItems" :key="'goal-' + i">
-            <view class="goal-check" />
-            <text class="goal-copy">{{ g }}</text>
-            <text class="goal-index">{{ i + 1 }}</text>
-          </view>
-        </view>
+      <view class="action-row">
+        <button class="action-btn primary" :disabled="busy" @click="shareImage">分享周报</button>
+        <button class="action-btn ghost" :disabled="busy" @click="saveImage">保存相册</button>
       </view>
-
-      <!-- 操作 -->
-      <view class="action-wrap">
-        <view class="share-btn hit" @click="shareImage">{{ busy ? "生成中…" : "分享本周成果" }}</view>
-        <view class="save-link hit" @click="saveImage">保存图片到相册</view>
-      </view>
-      <view class="disclaimer">数据仅用于个人健康管理参考</view>
     </template>
 
     <view class="empty" v-else-if="report">
-      <view class="empty-icon"><AppIcon name="calendar-week" size="42" color="var(--brand)" /></view>
-      <text class="empty-t">这一周还没有记录</text>
-      <text class="empty-s">先记一笔体重、饮食或运动，下周就能看到周报</text>
+      <view class="empty-icon"><AppIcon name="calendar-week" size="46" color="var(--brand)" /></view>
+      <text class="empty-t">这一周还没有记录</text><text class="empty-s">先记一笔体重、饮食或运动，下周就能看到周报</text>
     </view>
-
-    <!-- 离屏画布：分享/保存图片时使用 -->
+    <view class="loading-state" v-else>正在整理本周记录…</view>
     <canvas type="2d" id="shareCanvas" canvas-id="shareCanvas" class="share-canvas" />
   </view>
 </template>
@@ -218,8 +121,6 @@ const hasWeight = computed(() => m.value.start_weight != null || m.value.end_wei
 const startWeightText = computed(() => formatWeight(m.value.start_weight));
 const endWeightText = computed(() => formatWeight(m.value.end_weight));
 const latestWeightText = computed(() => formatWeight(m.value.end_weight ?? m.value.start_weight));
-
-const weekLabel = computed(() => (offset.value === 0 ? "本周" : `${offset.value} 周前`));
 
 const changeValueText = computed(() => {
   const c = m.value.change;
@@ -254,6 +155,21 @@ const trendText = computed(() => {
   if (c == null) return "本周暂无变化";
   if (Math.abs(c) < 0.05) return "本周基本持平";
   return `本周 ${c < 0 ? "-" : "+"}${Math.abs(weightFromKg(c)).toFixed(1)} ${weightUnitLabel.value}`;
+});
+
+const trendIcon = computed(() => (Number(m.value.change || 0) > 0.05 ? "trend-up" : "trend-down"));
+const trendIconColor = computed(() => (Number(m.value.change || 0) > 0.05 ? "var(--danger)" : "var(--brand)"));
+const trendSummary = computed(() => {
+  const c = m.value.change;
+  if (c == null) return hasWeight.value ? "本周称重次数还不够" : "记录体重后查看趋势";
+  if (Math.abs(c) < 0.05) return "这一周体重整体平稳";
+  return c < 0 ? "这一周体重整体下降" : "这一周体重有所上升";
+});
+const changeBriefLabel = computed(() => {
+  const c = m.value.change;
+  if (c == null) return "本周变化";
+  if (Math.abs(c) < 0.05) return "本周持平";
+  return c < 0 ? "本周减少" : "本周增加";
 });
 
 const statusText = computed(() => {
@@ -311,16 +227,16 @@ const coreStats = computed(() => {
       value: Number(x.avg_steps || 0).toLocaleString(),
       unit: "步",
       icon: "walk",
-      color: "#7B8FF2",
+      color: "var(--color-exercise)",
       tone: "step",
     },
     {
-      label: "记录天数",
-      value: Number(x.record_days || 0),
-      unit: "天",
-      icon: "calendar-week",
-      color: "var(--brand)",
-      tone: "record",
+      label: "日均饮水",
+      value: Number(x.avg_water_ml || 0).toLocaleString(),
+      unit: "ml",
+      icon: "drop",
+      color: "var(--color-water)",
+      tone: "water",
     },
   ];
 });
@@ -341,17 +257,23 @@ const summaryItems = computed(() => {
   const avgSteps = Number(x.avg_steps || 0);
   return [
     {
-      title: `饮食 ${foodDays >= 4 ? "✓" : "·"}`,
+      title: "饮食",
+      icon: "rice-bowl",
+      color: "var(--icon-food)",
       desc: foodDays > 0 ? `达标 ${foodDays} 天` : (x.avg_intake ? "已有记录" : "待记录"),
       tone: foodDays >= 4 ? "good" : "mid",
     },
     {
-      title: `运动 ${exerciseCount >= 3 ? "✓" : "·"}`,
+      title: "运动",
+      icon: "run",
+      color: "var(--icon-exercise)",
       desc: exerciseCount ? `完成 ${exerciseCount} 次` : "本周未记录",
       tone: exerciseCount >= 3 ? "good" : "mid",
     },
     {
-      title: `步数 ${avgSteps >= 8000 ? "✓" : "↑"}`,
+      title: "步数",
+      icon: "walk",
+      color: "var(--icon-exercise)",
       desc: avgSteps ? `日均 ${Math.round(avgSteps).toLocaleString()}` : "待同步",
       tone: avgSteps >= 8000 ? "good" : "mid",
     },
@@ -362,9 +284,31 @@ const summaryNote = computed(() => {
   const r = report.value;
   if (!r) return "";
   const text = (r.improvements && r.improvements[0]) || (r.highlights && r.highlights[0]) || "继续保持记录，稳定的节奏比短期波动更重要。";
-  return text.length > 42 ? `${text.slice(0, 42)}…` : text;
+  return text;
 });
 const goalItems = computed(() => (report.value?.next_goals || []).slice(0, 3));
+
+const aiTitle = computed(() => {
+  const c = m.value.change;
+  if (c != null && c < -0.05) return "整体节奏稳定，减重方向正确";
+  if (c != null && c > 0.05) return "本周略有波动，继续调整节奏";
+  if ((m.value.record_days || 0) >= 5) return "记录保持稳定，继续积累变化";
+  return "先保持记录，再逐步调整节奏";
+});
+const aiSummary = computed(() => {
+  const r = report.value || {};
+  const parts = [...(r.highlights || []), ...(r.improvements || [])].filter(Boolean).slice(0, 3);
+  if (!parts.length) return "继续保持记录，稳定的节奏比短期波动更重要。";
+  return parts.map((item) => String(item).replace(/[。；;]+$/, "")).join("；") + "。";
+});
+const aiTags = computed(() => {
+  const x = m.value;
+  return [
+    { text: Number(x.budget_hit_days || 0) >= 4 ? "饮食稳定" : "饮食待调整", tone: "green" },
+    { text: Number(x.exercise_count || 0) >= 3 ? "运动达标" : "运动待加强", tone: "blue" },
+    { text: Number(x.avg_steps || 0) >= 8000 ? "步数达标" : "步数待提升", tone: "orange" },
+  ];
+});
 
 /* ---------------- 体重走势曲线（真实每日数据） ---------------- */
 const WEEK_DAYS = ["一", "二", "三", "四", "五", "六", "日"];
@@ -547,42 +491,6 @@ function loadAvatarImage(canvas) {
   });
 }
 
-/**
- * canvas 加载包内静态图片，双通道兜底：
- * 1) createImage 直接吃包内绝对路径（微信 canvas 2d 支持，最快）
- * 2) uni.getImageInfo 换临时路径再喂给 canvas（部分机型/平台上面的不行）
- * 全失败返回 null，由 drawCard 侧的矢量图标兜底。
- */
-function loadCanvasImage(canvas, src) {
-  return new Promise((resolve) => {
-    const finish = (img) => resolve(img && img.width ? img : null);
-    const viaGetImageInfo = () => {
-      uni.getImageInfo({
-        src,
-        success: ({ path }) => {
-          try {
-            const img = canvas.createImage();
-            img.onload = () => finish(img);
-            img.onerror = () => resolve(null);
-            img.src = path;
-          } catch {
-            resolve(null);
-          }
-        },
-        fail: () => resolve(null),
-      });
-    };
-    try {
-      const img = canvas.createImage();
-      img.onload = () => finish(img);
-      img.onerror = viaGetImageInfo;
-      img.src = src;
-    } catch {
-      viaGetImageInfo();
-    }
-  });
-}
-
 /** 把周报画到离屏 canvas，导出临时文件路径 */
 async function renderCard() {
   const canvas = await getCanvasNode();
@@ -591,38 +499,17 @@ async function renderCard() {
 
   if (!user.avatarDataUri) await user.loadAvatarData();
   const avatarImg = await loadAvatarImage(canvas);
-  const [good, warn, goal, arrow, cal, flame, run, bolt] = await Promise.all([
-    loadCanvasImage(canvas, "/static/icons/trophy_white.png"),
-    loadCanvasImage(canvas, "/static/icons/alert-triangle_white.png"),
-    loadCanvasImage(canvas, "/static/icons/target_white.png"),
-    loadCanvasImage(canvas, "/static/icons/arrow-right_default.png"),
-    loadCanvasImage(canvas, "/static/icons/calendar-week_brand.png"),
-    loadCanvasImage(canvas, "/static/icons/flame_amber.png"),
-    loadCanvasImage(canvas, "/static/icons/run_blue.png"),
-    loadCanvasImage(canvas, "/static/icons/bolt_default.png"),
-  ]);
-  const icons = {
-    arrow,
-    "calendar-week": cal,
-    flame,
-    run,
-    bolt,
-    // 点评块图标走 _white 后缀，落在实心彩色圆上
-    trophy_white: good,
-    "alert-triangle_white": warn,
-    target_white: goal,
-  };
 
   // 先用足够高的画布量出布局；改 canvas 尺寸会重置变换，定稿后要重新 scale
   canvas.width = CARD_W * dpr;
   canvas.height = 1400 * dpr;
   ctx.scale(dpr, dpr);
-  const layout = buildLayout(ctx, report.value, !!avatarImg);
+  const layout = buildLayout(ctx, report.value, !!avatarImg, user.goal);
 
   canvas.width = CARD_W * dpr;
   canvas.height = Math.ceil(layout.height) * dpr;
   ctx.scale(dpr, dpr);
-  drawCard(ctx, report.value, layout, avatarImg, icons);
+  drawCard(ctx, report.value, layout, avatarImg);
 
   return new Promise((resolve, reject) => {
     uni.canvasToTempFilePath({
@@ -735,207 +622,82 @@ onShareAppMessage(() => ({
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  padding: 18rpx 0 52rpx;
-  background: var(--bg);
-  box-sizing: border-box;
-}
-
-/* 周切换 */
-.week-switcher {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 var(--pad-x) 28rpx;
-}
-.week-arrow {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 24rpx;
-  background: var(--card);
-  border: 1rpx solid var(--line);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink-2);
-  box-shadow: 0 4rpx 16rpx var(--color-text-alpha-0-045);
-}
-.week-arrow.off { opacity: .35; }
-.week-copy { flex: 1; text-align: center; padding: 0 16rpx; }
-.week-range { display: block; font-size: 29rpx; font-weight: 700; color: var(--ink); }
-.week-meta { display: block; margin-top: 4rpx; font-size: 21rpx; color: var(--ink-3); }
-
-/* 顶部结果卡 */
-.result-card {
-  position: relative;
-  overflow: hidden;
-  margin: 0 var(--pad-x);
-  padding: 36rpx 36rpx 32rpx;
-  border-radius: 48rpx;
-  background: linear-gradient(145deg, var(--card) 0%, #F9FDFC 62%, var(--brand-tint) 100%);
-  border: 1rpx solid #E3ECE8;
-  box-shadow: 0 12rpx 36rpx var(--color-text-alpha-0-05);
-}
-.result-card::after {
-  content: "";
-  position: absolute;
-  width: 300rpx;
-  height: 300rpx;
-  right: -150rpx;
-  top: -170rpx;
-  border-radius: 50%;
-  background: var(--color-primary-alpha-0-12);
-}
-.result-top, .result-main, .goal-progress, .no-weight-note { position: relative; z-index: 1; }
-.result-top { display: flex; align-items: center; justify-content: space-between; }
-.result-label { font-size: 24rpx; color: var(--ink-3); }
-.status-chip {
-  font-size: 21rpx;
-  font-weight: 700;
-  padding: 8rpx 16rpx;
-  border-radius: var(--r-pill);
-}
-.status-chip.good { color: var(--brand-deep); background: var(--brand-tint); }
-.status-chip.warn { color: #C77D35; background: var(--amber-tint); }
-.result-main { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 20rpx; }
-.result-hint { display: block; font-size: 25rpx; color: var(--ink-3); margin-bottom: 2rpx; }
-.change-value { display: flex; align-items: baseline; }
-.change-num { font-size: 78rpx; line-height: 1.08; font-weight: 750; letter-spacing: -3rpx; color: var(--brand); }
-.change-unit { margin-left: 7rpx; font-size: 25rpx; font-weight: 600; color: var(--ink-3); }
-.current-weight { text-align: right; padding-bottom: 8rpx; }
-.current-weight > text { display: block; font-size: 21rpx; color: var(--ink-3); }
-.current-weight > view { margin-top: 4rpx; display: flex; align-items: baseline; justify-content: flex-end; }
-.current-num { font-size: 38rpx; font-weight: 700; color: var(--ink); }
-.current-unit { margin-left: 5rpx; font-size: 20rpx; color: var(--ink-3); }
-.current-note { font-size: 22rpx; font-weight: 600; color: var(--ink-2); }
-.goal-progress { margin-top: 28rpx; }
-.goal-head { display: flex; justify-content: space-between; font-size: 20rpx; color: var(--ink-3); }
-.progress-track { height: 12rpx; margin-top: 10rpx; background: #E5ECE8; border-radius: var(--r-pill); overflow: hidden; }
-.progress-fill { height: 100%; min-width: 0; border-radius: inherit; background: var(--brand); }
-.no-weight-note { margin-top: 20rpx; font-size: 23rpx; color: var(--ink-3); }
-
-/* 通用分区 */
-.section { margin-top: 36rpx; }
-.section-head {
-  margin: 0 calc(var(--pad-x) + 4rpx) 16rpx;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.section-head.compact { justify-content: flex-start; }
-.section-title { font-size: 31rpx; font-weight: 750; color: var(--ink); letter-spacing: -.5rpx; }
-.section-sub { font-size: 21rpx; color: var(--ink-3); }
-.section-sub.good { color: var(--brand); }
-.section-sub.warn { color: #C77D35; }
-
-/* 四项数据：按行 slice + flex:1（安卓 webview 上 calc(50%-Xrpx)+flex-wrap 会掉单列） */
-.stats-grid { margin: 0 var(--pad-x); }
-.stats-row { display: flex; gap: 16rpx; }
-.stats-row + .stats-row { margin-top: 16rpx; }
-.stat-card {
-  flex: 1;
-  min-width: 0;
-  padding: 26rpx;
-  border-radius: 32rpx;
-  background: var(--card);
-  border: 1rpx solid var(--line);
-  box-shadow: 0 4rpx 18rpx var(--color-text-alpha-0-045);
-}
-.stat-head { display: flex; align-items: center; gap: 14rpx; }
-.stat-icon { width: 54rpx; height: 54rpx; border-radius: 18rpx; display: flex; align-items: center; justify-content: center; }
-.stat-card.food .stat-icon { background: var(--color-food-soft); }
-.stat-card.sport .stat-icon { background: var(--color-exercise-soft); }
-.stat-card.step .stat-icon { background: #F0F2FF; }
-.stat-card.record .stat-icon { background: var(--brand-tint); }
-.stat-label { font-size: 22rpx; color: var(--ink-3); }
-.stat-value { display: flex; align-items: baseline; margin-top: 20rpx; min-width: 0; }
-.stat-num { font-size: 40rpx; font-weight: 750; color: var(--ink); letter-spacing: -1rpx; }
-.stat-unit { margin-left: 5rpx; font-size: 19rpx; color: var(--ink-3); }
-
-/* 体重走势 */
-.trend-card {
-  margin: 0 var(--pad-x);
-  padding: 28rpx 28rpx 24rpx;
-  border-radius: 40rpx;
-  background: var(--card);
-  border: 1rpx solid var(--line);
-  box-shadow: 0 8rpx 28rpx var(--color-text-alpha-0-05);
-}
-.trend-card-top { display: flex; align-items: flex-end; justify-content: space-between; }
-.trend-big { font-size: 46rpx; line-height: 1; font-weight: 750; color: var(--ink); }
-.trend-unit { margin-left: 5rpx; font-size: 20rpx; color: var(--ink-3); }
-.trend-chip { font-size: 20rpx; font-weight: 700; padding: 8rpx 14rpx; border-radius: var(--r-pill); }
-.trend-chip.good { color: var(--brand-deep); background: var(--brand-tint); }
-.trend-chip.warn { color: #C77D35; background: var(--amber-tint); }
-.trend-chip.neutral { color: var(--ink-3); background: var(--surface-2); }
-/* 走势曲线画布 + 星期轴（112px ≈ 设计稿曲线高度） */
-.trend-chart { display: block; width: 100%; height: 224rpx; margin-top: 16rpx; }
-.chart-axis { position: relative; height: 32rpx; margin-top: 2rpx; }
-.axis-t { position: absolute; top: 2rpx; transform: translateX(-50%); font-size: 18rpx; color: #9AA39F; }
-.trend-visual { height: 138rpx; margin-top: 18rpx; position: relative; overflow: hidden; }
+.page { min-height: 100vh; min-height: 100dvh; padding: 14rpx var(--pad-x) 44rpx; background: var(--bg); box-sizing: border-box; }
+.num { font-variant-numeric: tabular-nums; }
+.week-switcher { display: flex; align-items: center; justify-content: center; gap: 16rpx; margin-bottom: 28rpx; }
+.week-arrow { display: flex; align-items: center; justify-content: center; width: 60rpx; height: 60rpx; flex-shrink: 0; border-radius: var(--r-pill); color: var(--ink-2); background: var(--card); box-shadow: 0 8rpx 24rpx var(--color-text-alpha-0-045); }
+.week-arrow[disabled] { opacity: .3; }
+.week-range { font-size: 28rpx; line-height: 1.35; font-weight: 700; color: var(--ink); }
+.hero-card, .ai-card { background: var(--card); border-radius: 56rpx; box-shadow: 0 20rpx 60rpx var(--color-text-alpha-0-06); }
+.hero-card { padding: 32rpx; }
+.hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; margin-bottom: 24rpx; }
+.hero-title { display: block; margin-bottom: 8rpx; font-size: 30rpx; line-height: 1.35; font-weight: 800; color: var(--ink); }
+.trend-note { display: flex; align-items: center; gap: 8rpx; font-size: 24rpx; color: var(--ink-2); }
+.trend-note.good { color: var(--brand-deep); }
+.trend-note.warn { color: var(--danger); }
+.current { flex-shrink: 0; text-align: right; }
+.current-label { display: block; margin-bottom: 8rpx; font-size: 22rpx; color: var(--ink-3); }
+.current-num { font-size: 56rpx; line-height: 1; font-weight: 800; letter-spacing: -1rpx; color: var(--ink); }
+.current-unit { margin-left: 5rpx; font-size: 26rpx; font-weight: 700; color: var(--ink-2); }
+.chart-wrap { margin-bottom: 16rpx; }
+.trend-chart { display: block; width: 100%; height: 292rpx; }
+.chart-axis { display: flex; justify-content: space-between; margin-top: -8rpx; padding: 0 2rpx; font-size: 22rpx; color: var(--ink-3); }
+.brief-row { display: flex; gap: 20rpx; margin-top: 24rpx; margin-bottom: 24rpx; }
+.brief-item { flex: 1; min-width: 0; padding: 24rpx 24rpx 20rpx; border: 1rpx solid var(--line); border-radius: 32rpx; background: var(--surface-2); }
+.brief-label { display: block; margin-bottom: 12rpx; font-size: 22rpx; color: var(--ink-3); }
+.brief-value { font-size: 36rpx; line-height: 1.2; font-weight: 800; color: var(--ink); }
+.brief-unit { margin-left: 5rpx; font-size: 24rpx; font-weight: 700; color: var(--ink-2); }
+.weekly-change { display: flex; align-items: center; gap: 4rpx; }
+.weekly-change.good .brief-value, .weekly-change.good .brief-unit { color: var(--brand-deep); }
+.weekly-change.warn .brief-value, .weekly-change.warn .brief-unit { color: var(--danger); }
+.goal-progress { margin-top: 4rpx; }
+.goal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; font-size: 24rpx; color: var(--ink-2); }
+.progress-track { height: 12rpx; overflow: hidden; border-radius: var(--r-pill); background: var(--line); }
+.progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--brand), var(--brand-light)); }
+.empty-trend { height: 260rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16rpx; color: var(--ink-3); font-size: 24rpx; }
+.section { margin-top: 32rpx; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20rpx; padding: 0 4rpx; }
+.section-title { font-size: 30rpx; font-weight: 800; color: var(--ink); }
+.section-note { font-size: 22rpx; color: var(--ink-3); }
+.stats-row { display: flex; gap: 20rpx; }
+.stats-row + .stats-row { margin-top: 20rpx; }
+.stat-card { flex: 1; min-width: 0; min-height: 196rpx; padding: 28rpx 24rpx 26rpx; border-radius: 40rpx; background: var(--card); box-shadow: 0 20rpx 60rpx var(--color-text-alpha-0-06); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.stat-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-bottom: 10rpx; }
+.stat-label { margin-bottom: 8rpx; font-size: 26rpx; font-weight: 600; color: var(--ink-2); }
+.stat-value { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: 8rpx; }
+.stat-num { font-size: 44rpx; line-height: 1.2; font-weight: 800; letter-spacing: -.6rpx; color: var(--ink); overflow-wrap: anywhere; }
+.stat-unit { font-size: 28rpx; font-weight: 600; color: var(--ink-3); }
+.ai-card { padding: 32rpx; background: linear-gradient(180deg, var(--card), #FBFDFC); }
+.ai-top { display: flex; align-items: center; gap: 20rpx; margin-bottom: 24rpx; }
+.ai-badge { width: 72rpx; height: 72rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 28rpx; background: var(--brand-tint); }
+.ai-title-wrap { flex: 1; min-width: 0; }
+.ai-title { display: block; margin-bottom: 6rpx; font-size: 30rpx; line-height: 1.4; font-weight: 800; color: var(--ink); }
+.ai-sub { display: block; font-size: 22rpx; line-height: 1.5; color: var(--ink-3); }
+.ai-summary { display: block; margin-bottom: 24rpx; padding: 26rpx 28rpx; border: 1rpx solid var(--brand-tint); border-radius: 32rpx; background: var(--brand-tint-50); font-size: 26rpx; line-height: 1.7; color: #355047; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 16rpx; }
+.tag { padding: 14rpx 24rpx; border-radius: var(--r-pill); font-size: 24rpx; font-weight: 700; }
+.tag.green { color: var(--brand-deep); background: var(--brand-tint-50); }
+.tag.blue { color: #5A87E7; background: var(--color-exercise-soft); }
+.tag.orange { color: #D98B31; background: var(--color-food-soft); }
+.action-row { display: flex; gap: 20rpx; margin-top: 32rpx; }
+.action-btn { display: flex; align-items: center; justify-content: center; flex: 1; height: 96rpx; margin: 0; padding: 0; border-radius: var(--r-md); font-size: 30rpx; font-weight: 700; line-height: 1; }
+.action-btn::after { border: none; }
+.action-btn.primary { color: var(--on-brand); background: var(--brand); box-shadow: 0 12rpx 32rpx var(--color-text-alpha-0-045); }
+.action-btn.ghost { color: var(--brand-deep); background: var(--brand-tint); }
+.action-btn[disabled] { opacity: .5; }
+.empty { margin-top: 80rpx; padding: 60rpx 32rpx; border-radius: 56rpx; background: var(--card); display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: 0 20rpx 60rpx var(--color-text-alpha-0-06); }
+.empty-icon { width: 100rpx; height: 100rpx; display: flex; align-items: center; justify-content: center; margin-bottom: 24rpx; border-radius: 50%; background: var(--brand-tint); }
+.empty-t { font-size: 30rpx; font-weight: 700; color: var(--ink); }
+.empty-s { margin-top: 12rpx; font-size: 24rpx; line-height: 1.7; color: var(--ink-2); }
+.loading-state { padding: 100rpx 0; text-align: center; font-size: 26rpx; color: var(--ink-3); }
+.trend-visual { height: 260rpx; position: relative; overflow: hidden; }
 .grid-line { position: absolute; left: 0; right: 0; height: 1rpx; background: var(--line); }
-.grid-a { top: 42rpx; }
-.grid-b { top: 94rpx; }
-.trend-segment {
-  position: absolute;
-  left: 34rpx;
-  right: 34rpx;
-  height: 5rpx;
-  border-radius: var(--r-pill);
-  background: var(--color-weight);
-  transform-origin: left center;
-}
-.trend-dot { position: absolute; width: 14rpx; height: 14rpx; border: 4rpx solid var(--color-weight); background: var(--card); border-radius: 50%; box-sizing: border-box; z-index: 2; }
-.trend-visual.down .trend-segment { top: 34rpx; transform: rotate(8deg); }
-.trend-visual.down .dot-start { left: 28rpx; top: 29rpx; }
-.trend-visual.down .dot-end { right: 28rpx; top: 85rpx; }
-.trend-visual.up .trend-segment { top: 91rpx; transform: rotate(-8deg); }
-.trend-visual.up .dot-start { left: 28rpx; top: 86rpx; }
-.trend-visual.up .dot-end { right: 28rpx; top: 30rpx; }
-.trend-visual.flat .trend-segment { top: 66rpx; transform: none; }
-.trend-visual.flat .dot-start { left: 28rpx; top: 61rpx; }
-.trend-visual.flat .dot-end { right: 28rpx; top: 61rpx; }
-.trend-labels { display: flex; justify-content: space-between; margin-top: -2rpx; }
-.trend-labels > view { display: flex; flex-direction: column; gap: 2rpx; font-size: 19rpx; color: var(--ink-3); }
-.trend-labels .right { text-align: right; }
-.trend-labels .num { font-size: 22rpx; font-weight: 650; color: var(--ink-2); }
-
-/* 小结 */
-.summary-card {
-  margin: 0 var(--pad-x);
-  padding: 24rpx;
-  border-radius: 36rpx;
-  background: var(--card);
-  border: 1rpx solid var(--line);
-}
-.summary-grid { display: flex; gap: 12rpx; }
-.summary-item { flex: 1; min-width: 0; padding: 20rpx 8rpx; text-align: center; border-radius: 24rpx; background: var(--surface-2); }
-.summary-title { display: block; font-size: 24rpx; font-weight: 700; color: var(--ink-2); }
-.summary-item.good .summary-title { color: var(--brand-deep); }
-.summary-item.mid .summary-title { color: #C77D35; }
-.summary-desc { display: block; margin-top: 5rpx; font-size: 18rpx; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.summary-note { display: block; margin-top: 18rpx; padding: 18rpx 20rpx; border-radius: 22rpx; background: var(--brand-tint-50); color: #4B6259; font-size: 22rpx; line-height: 1.5; }
-
-/* 下周目标 */
-.goals-card { margin: 0 var(--pad-x); padding: 4rpx 28rpx; border-radius: 36rpx; background: var(--card); border: 1rpx solid var(--line); }
-.goal-row { min-height: 94rpx; display: flex; align-items: center; gap: 18rpx; }
-.goal-row + .goal-row { border-top: 1rpx solid var(--line); }
-.goal-check { width: 34rpx; height: 34rpx; border: 3rpx solid var(--line-strong); border-radius: 11rpx; box-sizing: border-box; flex-shrink: 0; }
-.goal-copy { flex: 1; font-size: 25rpx; font-weight: 600; color: var(--ink-2); line-height: 1.4; }
-.goal-index { min-width: 44rpx; height: 38rpx; padding: 0 8rpx; border-radius: 13rpx; background: var(--brand-tint); color: var(--brand-deep); font-size: 20rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-
-/* 操作 */
-.action-wrap { margin: 36rpx var(--pad-x) 0; }
-.share-btn { height: 94rpx; border-radius: 28rpx; background: var(--brand); color: var(--on-brand); font-size: 28rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-btn); }
-.save-link { height: 70rpx; display: flex; align-items: center; justify-content: center; font-size: 23rpx; color: var(--ink-3); }
-.disclaimer { margin-top: 8rpx; text-align: center; color: var(--ink-4); font-size: 19rpx; }
-
-/* 空态 */
-.empty { margin: 80rpx var(--pad-x) 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.empty-icon { width: 92rpx; height: 92rpx; border-radius: 30rpx; background: var(--brand-tint); display: flex; align-items: center; justify-content: center; margin-bottom: 22rpx; }
-.empty-t { font-size: 30rpx; font-weight: 700; color: var(--ink-2); }
-.empty-s { margin-top: 10rpx; font-size: 23rpx; color: var(--ink-3); line-height: 1.5; }
-
+.grid-a { top: 80rpx; } .grid-b { top: 176rpx; }
+.trend-segment { position: absolute; left: 40rpx; right: 40rpx; height: 6rpx; border-radius: var(--r-pill); background: var(--color-weight); transform-origin: left center; }
+.trend-dot { position: absolute; width: 16rpx; height: 16rpx; border: 4rpx solid var(--color-weight); background: var(--card); border-radius: 50%; box-sizing: border-box; z-index: 2; }
+.trend-visual.down .trend-segment { top: 72rpx; transform: rotate(8deg); } .trend-visual.down .dot-start { left: 34rpx; top: 66rpx; } .trend-visual.down .dot-end { right: 34rpx; top: 142rpx; }
+.trend-visual.up .trend-segment { top: 154rpx; transform: rotate(-8deg); } .trend-visual.up .dot-start { left: 34rpx; top: 148rpx; } .trend-visual.up .dot-end { right: 34rpx; top: 72rpx; }
+.trend-visual.flat .trend-segment { top: 116rpx; } .trend-visual.flat .dot-start { left: 34rpx; top: 110rpx; } .trend-visual.flat .dot-end { right: 34rpx; top: 110rpx; }
+@media (max-width: 360px) { .hero-card { padding: 28rpx; } .current-num { font-size: 50rpx; } .stat-card { padding: 24rpx; } .stat-num { font-size: 34rpx; } .ai-title { font-size: 28rpx; } }
 .share-canvas { position: fixed; left: -9999rpx; top: 0; width: 375px; height: 1400px; }
 </style>

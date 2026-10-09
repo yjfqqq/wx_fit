@@ -95,6 +95,16 @@ class MealOut(ORMModel):
     note: str
 
 
+class WaterDailyIn(BaseModel):
+    record_date: date
+    amount_ml: int = Field(ge=0, le=20000)
+
+
+class WaterDailyOut(ORMModel):
+    record_date: date
+    amount_ml: int
+
+
 class StepsSyncIn(BaseModel):
     """微信步数同步：wx.login 的 code + wx.getWeRunData 的加密数据，由后端解密"""
 

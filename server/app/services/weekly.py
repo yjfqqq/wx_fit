@@ -3,8 +3,8 @@
 
 周报是「实时算」而不是「定时落库」：云托管容器无状态，落库要额外建表，
 而周报的输入本来就是 daily_summaries / 各类记录表，实时聚合成本可忽略。
-「每周日自动生成」体现在：周日当天本周即视为完整（周日是一周最后一天），
-之后打开小程序看到的就是那一周的周报；其余日子展示最近一个已结束的自然周。
+默认展示当前自然周（周一到周日），尚未发生的日期自然没有记录；
+用户可以通过 offset 查看更早的完整自然周。
 
 对外只暴露 build_weekly_report()，返回可直接序列化的 dict。
 """
@@ -17,7 +17,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.record import DailySummary, ExerciseRecord, StepRecord
+from app.models.record import DailySummary, ExerciseRecord, StepRecord, WaterRecord
 from app.models.user import Goal, UserProfile
 from app.services.calc import (
     calc_age,
@@ -45,16 +45,9 @@ def week_start_of(d: date) -> date:
 def last_completed_week(
     today: date | None = None, offset: int = 0
 ) -> tuple[date, date]:
-    """最近一个「已结束」的自然周（周一 ~ 周日）。
-
-    - 周日当天：本周已走到最后一天，视为完整 → 返回本周
-    - 其余日子：本周尚未结束 → 返回上一周
-    - offset=1 再往前推一周，用于翻历史周报
-    """
+    """当前自然周（周一 ~ 周日）；offset=1 再往前推一周。"""
     today = today or today_cn()
-    this_monday = week_start_of(today)
-    start = this_monday if today.weekday() == 6 else this_monday - timedelta(days=7)
-    start -= timedelta(days=7 * offset)
+    start = week_start_of(today) - timedelta(days=7 * offset)
     return start, start + timedelta(days=6)
 
 
@@ -107,6 +100,17 @@ def build_weekly_report(
             DailySummary.user_id == user_id,
             DailySummary.summary_date >= start,
             DailySummary.summary_date <= end,
+        )
+        .order_by(DailySummary.summary_date)
+    ).all()
+    prev_start = start - timedelta(days=7)
+    prev_end = start - timedelta(days=1)
+    prev_summaries = db.scalars(
+        select(DailySummary)
+        .where(
+            DailySummary.user_id == user_id,
+            DailySummary.summary_date >= prev_start,
+            DailySummary.summary_date <= prev_end,
         )
         .order_by(DailySummary.summary_date)
     ).all()
@@ -175,39 +179,75 @@ def build_weekly_report(
     meal_days = [s for s in summaries if s.meal_count]
     avg_intake = round(sum(_f(s.intake_kcal) for s in meal_days) / len(meal_days)) if meal_days else 0
     avg_protein = round(sum(_f(s.protein) for s in meal_days) / len(meal_days)) if meal_days else 0
+    prev_meal_days = [s for s in prev_summaries if s.meal_count]
+    prev_avg_intake = round(sum(_f(s.intake_kcal) for s in prev_meal_days) / len(prev_meal_days)) if prev_meal_days else 0
 
-    # ---------------------------------------------------------- 步数 / 运动
-    avg_steps = int(
-        db.scalar(
-            select(func.coalesce(func.avg(StepRecord.steps), 0)).where(
-                StepRecord.user_id == user_id,
-                StepRecord.record_date >= start,
-                StepRecord.record_date <= end,
+    # ---------------------------------------------------------- 步数 / 运动 / 饮水
+    def _avg_steps_between(range_start: date, range_end: date) -> int:
+        return int(
+            db.scalar(
+                select(func.coalesce(func.avg(StepRecord.steps), 0)).where(
+                    StepRecord.user_id == user_id,
+                    StepRecord.record_date >= range_start,
+                    StepRecord.record_date <= range_end,
+                )
             )
+            or 0
         )
-        or 0
+
+    def _exercise_between(range_start: date, range_end: date) -> tuple[int, int]:
+        count = int(
+            db.scalar(
+                select(func.count()).select_from(ExerciseRecord).where(
+                    ExerciseRecord.user_id == user_id,
+                    ExerciseRecord.record_date >= range_start,
+                    ExerciseRecord.record_date <= range_end,
+                )
+            )
+            or 0
+        )
+        minutes = int(
+            db.scalar(
+                select(func.coalesce(func.sum(ExerciseRecord.duration_min), 0)).where(
+                    ExerciseRecord.user_id == user_id,
+                    ExerciseRecord.record_date >= range_start,
+                    ExerciseRecord.record_date <= range_end,
+                )
+            )
+            or 0
+        )
+        return count, minutes
+
+    def _avg_water_between(range_start: date, range_end: date) -> int:
+        return int(
+            db.scalar(
+                select(func.coalesce(func.avg(WaterRecord.amount_ml), 0)).where(
+                    WaterRecord.user_id == user_id,
+                    WaterRecord.record_date >= range_start,
+                    WaterRecord.record_date <= range_end,
+                    WaterRecord.amount_ml > 0,
+                )
+            )
+            or 0
+        )
+
+    avg_steps = _avg_steps_between(start, end)
+    prev_avg_steps = _avg_steps_between(prev_start, prev_end)
+    exercise_count, exercise_min = _exercise_between(start, end)
+    prev_exercise_count, prev_exercise_min = _exercise_between(prev_start, prev_end)
+    avg_water_ml = _avg_water_between(start, end)
+    prev_avg_water_ml = _avg_water_between(prev_start, prev_end)
+
+    def _week_delta(current: int, previous: int, has_current: bool, has_previous: bool) -> int | None:
+        return current - previous if has_current and has_previous else None
+
+    avg_intake_change = _week_delta(avg_intake, prev_avg_intake, bool(meal_days), bool(prev_meal_days))
+    avg_steps_change = _week_delta(avg_steps, prev_avg_steps, avg_steps > 0, prev_avg_steps > 0)
+    exercise_min_change = _week_delta(
+        exercise_min, prev_exercise_min, exercise_count > 0, prev_exercise_count > 0
     )
-    exercise_count = int(
-        db.scalar(
-            select(func.count())
-            .select_from(ExerciseRecord)
-            .where(
-                ExerciseRecord.user_id == user_id,
-                ExerciseRecord.record_date >= start,
-                ExerciseRecord.record_date <= end,
-            )
-        )
-        or 0
-    )
-    exercise_min = int(
-        db.scalar(
-            select(func.coalesce(func.sum(ExerciseRecord.duration_min), 0)).where(
-                ExerciseRecord.user_id == user_id,
-                ExerciseRecord.record_date >= start,
-                ExerciseRecord.record_date <= end,
-            )
-        )
-        or 0
+    avg_water_change = _week_delta(
+        avg_water_ml, prev_avg_water_ml, avg_water_ml > 0, prev_avg_water_ml > 0
     )
 
     # ---------------------------------------------------------- 热量预算达成
@@ -223,7 +263,7 @@ def build_weekly_report(
             elif intake > budget * 1.1:
                 over_days += 1
 
-    has_data = bool(record_days or pairs or exercise_count or avg_steps)
+    has_data = bool(record_days or pairs or exercise_count or avg_steps or avg_water_ml)
 
     metrics = {
         "start_weight": start_weight,
@@ -232,9 +272,14 @@ def build_weekly_report(
         "record_days": record_days,
         "streak_days": streak_days,
         "avg_intake": avg_intake,
+        "avg_intake_change": avg_intake_change,
         "avg_steps": avg_steps,
+        "avg_steps_change": avg_steps_change,
+        "avg_water_ml": avg_water_ml,
+        "avg_water_change": avg_water_change,
         "exercise_count": exercise_count,
         "exercise_min": exercise_min,
+        "exercise_min_change": exercise_min_change,
         "avg_protein": avg_protein,
         "budget_kcal": round(budget) if budget else None,
         "budget_hit_days": hit_days,

@@ -17,6 +17,9 @@ export const recordApi = {
   listWeight: (params) => http.get("/records/weight", params),
   delWeight: (id) => http.del(`/records/weight/${id}`),
 
+  saveWater: (record_date, amount_ml) => http.put("/records/water", { record_date, amount_ml }),
+  listWater: (params) => http.get("/records/water", params),
+
   addMeal: (data) => http.post("/records/meal", data),
   // 选择食物页多选后一次性入当前餐次：一次提交、一次重算，避免逐条 toast
   addMealBatch: (data) => http.post("/records/meal/batch", data),
@@ -83,7 +86,7 @@ export const statsApi = {
 };
 
 export const weeklyApi = {
-  // offset=0 为最近一个完整自然周（周日当天即本周），1 为再往前一周
+  // offset=0 为当前自然周（周一到周日），1 为再往前一周
   report: (offset) => http.get("/weekly/report", { offset }),
 };
 

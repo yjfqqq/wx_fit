@@ -12,9 +12,14 @@ class WeeklyMetrics(BaseModel):
     record_days: int = 0
     streak_days: int = 0
     avg_intake: int = 0
+    avg_intake_change: int | None = None
     avg_steps: int = 0
+    avg_steps_change: int | None = None
+    avg_water_ml: int = 0
+    avg_water_change: int | None = None
     exercise_count: int = 0
     exercise_min: int = 0
+    exercise_min_change: int | None = None
     avg_protein: int = 0
     budget_kcal: int | None = None
     budget_hit_days: int = 0
