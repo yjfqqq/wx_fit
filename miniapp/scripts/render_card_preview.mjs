@@ -10,7 +10,7 @@
  *
  * 说明：加载的是真实的 src/utils/share-card.js（与线上同一份 buildLayout / drawCard）；
  * icons 传空对象强制走 drawVectorIcon 矢量兜底，avatarImg 传 null 走占位圆。
- * 输出 PNG 到 docs/。
+ * 输出 PNG 到系统临时目录（避免污染仓库）。
  */
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { copyFileSync, mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
@@ -125,7 +125,7 @@ for (const s of samples) {
   const ctx = canvas.getContext("2d");
   ctx.scale(DPR, DPR);
   drawCard(ctx, s.report, layout, null, {});
-  const out = join(__dirname, "../../docs", `${s.name}.png`);
+  const out = join(tmpdir(), `${s.name}.png`);
   writeFileSync(out, await canvas.encode("png"));
   console.log(`  -> ${out}`);
 }

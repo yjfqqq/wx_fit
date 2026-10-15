@@ -62,12 +62,6 @@ page {
   -webkit-font-smoothing: antialiased;
 }
 
-/* 窗口底色兜底（H5 / 非小程序端）。小程序端 page 已自带 background: var(--bg)。 */
-html body,
-uni-page-body {
-  background: var(--color-bg);
-}
-
 /* 覆盖 uni-app <button> 的默认边框与内边距 */
 button {
   padding: 0;

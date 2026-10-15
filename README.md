@@ -1,8 +1,6 @@
 # 减肥记录小程序（wx_fit）
 
-> uni-app (Vue3) + FastAPI + MySQL ｜ 微信静默登录 ｜ 活力青绿「治愈自然」UI
-> 设计规范最新稿:`docs/ui-design-v20.html`（青绿主色）｜ 历史稿:v4 `docs/ui-design-v4.html`、v3、v2
-> 富态组件稿:`docs/ui-richness.html` ｜ 可交互预览:`docs/weekly-report-preview.html`、`docs/share-card-icon-preview.html`
+> uni-app (Vue3) + FastAPI + MySQL ｜ 微信静默登录 ｜ Fresh Mint v3 UI（浅色单主题）
 > CI：`.github/workflows/ci.yml`（push/PR 自动跑后端编译 + 单测、前端单测 + 构建）
 
 ## 项目结构
@@ -11,7 +9,7 @@
 wx_fit/
 ├── server/          FastAPI 后端
 │   ├── app/
-│   │   ├── api/v1/        接口层（auth/records/foods/summary/stats/weekly/export/subscribe/food_*）
+│   │   ├── api/v1/        接口层（auth/records/foods/summary/stats/weekly/export/subscribe/food_*/ai_chat）
 │   │   ├── core/          配置、数据库、JWT、鉴权依赖、time（统一业务时区）
 │   │   ├── models/        SQLAlchemy 模型（16 张表）
 │   │   ├── schemas/       Pydantic 请求/响应模型
@@ -27,10 +25,10 @@ wx_fit/
 │   └── .env.example
 └── miniapp/         uni-app 前端（Vue3 + Vite）
     └── src/
-        ├── pages/           index / record / trend / profile + goal、plan、info、health、report、detail、food-custom
+        ├── pages/           index / record / ai（AI 助手）/ trend / profile + goal、plan、info、health、report、detail、food-custom
         ├── components/      AppIcon、FoodPhotoRecorder + calendar/（减肥日历 4 组件）
         ├── api/             request.js（自动带 token、401 自动重登）+ 接口封装
-        ├── utils/           portion-unit / weight-unit / date / share-card / record-intent
+        ├── utils/           portion-unit / weight-unit / date / share-card / record-intent / water-log
         └── store/           Pinia 用户状态
 ```
 
@@ -100,13 +98,11 @@ npm run dev:mp-weixin
 `DEBUG=false` 时应用会做**启动自检**：JWT 密钥是占位值、没配 AppID（等于全员共享账号）、CORS 通配、
 公网部署却信任 openid 头 —— 任一命中就直接拒绝启动，而不是悄悄带病上线。
 
-部署到 **Docker Compose + Caddy** 时，除了保持 `TRUST_OPENID_HEADER=false`，
-`deploy/Caddyfile` 里还要在网关层剥掉客户端伪造的身份头：`header_up -x-wx-openid`。
-
 ## 上线部署
 
-见 [`deploy/DEPLOY.md`](deploy/DEPLOY.md)：Docker Compose 一键起 MySQL + 后端 + Caddy 自动 HTTPS，
-含备案、DNS、备份、提审注意事项的完整 runbook。环境变量模板见 `deploy/.env.production.example`。
+走**微信云托管**：`server/`（含 Dockerfile）上传为云托管服务，环境变量在云托管控制台 / `cloudbaserc.json` 配置；
+小程序端经 `wx.cloud.callContainer` 直接访问，无需配置请求域名白名单。
+部署在云托管网关后面时 `TRUST_OPENID_HEADER=true` 才是安全的；任何公网直连部署都保持 `false` 并在网关剥离伪造头。
 
 ## 关键配置（server/.env）
 
