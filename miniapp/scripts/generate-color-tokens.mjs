@@ -24,7 +24,7 @@ await writeFile(pagesUrl, pages);
 
 // Native tab-bar uses PNG assets. Recolor RGB only; preserve every alpha pixel
 // and original dimensions, so icon shape, alignment and animation do not change.
-for (const name of ["today", "record", "trend", "profile"]) {
+for (const name of ["today", "record", "ai", "trend", "profile"]) {
   for (const [variant, color] of [["brand", colors.primary], ["gray", colors["text-tertiary"]]]) {
     const url = new URL(`../src/static/tabbar/tab_${name}_${variant}.png`, import.meta.url);
     const png = pngjs.PNG.sync.read(await readFile(url));
@@ -36,13 +36,12 @@ for (const name of ["today", "record", "trend", "profile"]) {
   }
 }
 
-// Share-card Canvas loads these existing PNGs directly, bypassing AppIcon masks.
+// AppIcon 的 PNG 兜底底色：把注册表选中的形状文件按语义色重新着色
 for (const [name, color] of Object.entries({
   "calendar-week_brand": colors.primary,
-  "flame_amber": colors.food,
-  "run_blue": colors.exercise,
+  "flame_amber-deep": colors.food,
+  "run_default": colors.exercise,
   "bolt_default": colors["text-secondary"],
-  "arrow-right_default": colors["text-secondary"],
 })) {
   const url = new URL(`../src/static/icons/${name}.png`, import.meta.url);
   const png = pngjs.PNG.sync.read(await readFile(url));

@@ -17,6 +17,14 @@
       }
     },
     {
+      "path": "pages/ai/assistant",
+      "style": {
+        "navigationBarTitleText": "AI 助手",
+        "navigationBarBackgroundColor": "#F7F9F8",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/trend/trend",
       "style": {
         "navigationBarTitleText": "趋势",
@@ -131,10 +139,10 @@
         "selectedIconPath": "static/tabbar/tab_record_brand.png"
       },
       {
-        "pagePath": "pages/trend/trend",
-        "text": "趋势",
-        "iconPath": "static/tabbar/tab_trend_gray.png",
-        "selectedIconPath": "static/tabbar/tab_trend_brand.png"
+        "pagePath": "pages/ai/assistant",
+        "text": "AI 助手",
+        "iconPath": "static/tabbar/tab_ai_gray.png",
+        "selectedIconPath": "static/tabbar/tab_ai_brand.png"
       },
       {
         "pagePath": "pages/profile/profile",

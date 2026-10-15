@@ -85,6 +85,12 @@ export const statsApi = {
   aiAnalysis: (days) => http.get("/stats/ai-analysis", { days }),
 };
 
+export const aiApi = {
+  // AI 助手：未配 KEY 时 enabled=false，页面引导改用手动记录
+  chatConfig: () => http.get("/ai/chat/config"),
+  chat: (data) => http.post("/ai/chat", data),
+};
+
 export const weeklyApi = {
   // offset=0 为当前自然周（周一到周日），1 为再往前一周
   report: (offset) => http.get("/weekly/report", { offset }),

@@ -6,7 +6,7 @@
 const TAB_INDEX = {
   "pages/index/index": 0,
   "pages/record/record": 1,
-  "pages/trend/trend": 2,
+  "pages/ai/assistant": 2,
   "pages/profile/profile": 3,
 };
 

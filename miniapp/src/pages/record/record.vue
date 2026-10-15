@@ -1013,7 +1013,8 @@ function histTime(w) {
 }
 
 function goTrend() {
-  uni.switchTab({ url: "/pages/trend/trend" });
+  // 趋势已不是 tab 页（tab 换成了 AI 助手），改普通页面跳转
+  uni.navigateTo({ url: "/pages/trend/trend" });
 }
 
 // ---------------- 体重刻度尺（左右滑动选值，设计稿 v8） ----------------
@@ -3830,7 +3831,7 @@ onShow(() => {
 }
 
 /* ============================================================
-   运动面板 v5（docs/../designs/exercise-redesign-v5.html）
+   运动面板 v5
    形状系统：卡 56rpx / 内部模块 24rpx / 胶囊 999rpx / 步进钮正圆
    间距尺度：8 / 16 / 20 / 24 / 28 / 36 / 40
    色彩锁：消耗与千卡只在琥珀语境（am500/am700）；

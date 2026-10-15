@@ -16,10 +16,10 @@ const LIST = [
     iconActive: "/static/tabbar/tab_record_brand.png",
   },
   {
-    pagePath: "/pages/trend/trend",
-    text: "趋势",
-    icon: "/static/tabbar/tab_trend_gray.png",
-    iconActive: "/static/tabbar/tab_trend_brand.png",
+    pagePath: "/pages/ai/assistant",
+    text: "AI 助手",
+    icon: "/static/tabbar/tab_ai_gray.png",
+    iconActive: "/static/tabbar/tab_ai_brand.png",
   },
   {
     pagePath: "/pages/profile/profile",

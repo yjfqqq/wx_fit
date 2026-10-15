@@ -3,7 +3,6 @@
   <view class="page">
     <!-- ============ 顶部个人主页（横向排布，170px 级 → 190rpx 级） ============ -->
     <view class="profile-hero">
-      <!-- #ifdef MP-WEIXIN -->
       <!-- 微信官方 chooseAvatar 按钮：点击后弹出系统级头像选择器(含微信头像缩略图 / 相册 / 拍照) -->
       <button
         class="hero-avatar-btn hit"
@@ -22,28 +21,6 @@
           <text class="hero-avatar-char">{{ user.displayName.slice(0, 1) }}</text>
         </view>
       </button>
-      <!-- #endif -->
-      <!-- #ifndef MP-WEIXIN -->
-      <view class="hero-avatar-wrap hit">
-        <image
-          v-if="user.avatarSrc && !avatarBroken"
-          class="hero-avatar"
-          :src="user.avatarSrc"
-          mode="aspectFill"
-          aria-label="用户头像"
-          @error="onAvatarError"
-          @click="onAlbumAvatar"
-        />
-        <view
-          v-else
-          class="hero-avatar hero-avatar-ph"
-          :class="genderClass"
-          @click="onAlbumAvatar"
-        >
-          <text class="hero-avatar-char">{{ user.displayName.slice(0, 1) }}</text>
-        </view>
-      </view>
-      <!-- #endif -->
       <view class="hero-body">
         <view class="hero-name-row">
           <text class="hero-name">{{ user.displayName }}</text>
@@ -104,6 +81,7 @@
       <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="flag" size="38" color="var(--icon-exercise)" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="goPlan"><view class="menu-left"><view class="menu-ico calorie"><AppIcon name="calculator" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">我的热量测算</text><text class="menu-sub">{{ planSub }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="report-analytics" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
+      <navigator url="/pages/trend/trend" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="chart-line" size="38" color="var(--icon-weight)" /></view><view class="menu-txt"><text class="menu-title">数据趋势</text><text class="menu-sub">体重 · 体脂 · 腰围 · 热量收支</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
     </view>
 
     <view class="grp">数据与设置</view>
@@ -220,28 +198,6 @@ const lostText = computed(() => {
 function onChooseWechatAvatar(e) {
   closeHeroSheet(); // 从弹层进的，选完头像把弹层收掉
   if (e.detail && e.detail.avatarUrl) saveAvatar(e.detail.avatarUrl);
-}
-// 非 MP-WEIXIN 平台没有 chooseAvatar，提供简单的相册选择
-function onAlbumAvatar() {
-  if (typeof uni.chooseMedia === "function") {
-    uni.chooseMedia({
-      count: 1,
-      mediaType: ["image"],
-      sourceType: ["album", "camera"],
-      sizeType: ["compressed"],
-      success: (res) => {
-        const f = res.tempFiles && res.tempFiles[0];
-        if (f && (f.tempFilePath || f.path)) saveAvatar(f.tempFilePath || f.path);
-      },
-    });
-    return;
-  }
-  uni.chooseImage({
-    count: 1,
-    sizeType: ["compressed"],
-    sourceType: ["album", "camera"],
-    success: (r) => saveAvatar(r.tempFilePaths && r.tempFilePaths[0]),
-  });
 }
 // 云托管 callContainer 文本请求体上限 100KiB，base64 留足余量
 const MAX_AVATAR_B64 = 90 * 1024;
@@ -688,11 +644,6 @@ button.hero-avatar-btn::after { display: none; }
   border: 6rpx solid var(--card);
   box-shadow: 0 8rpx 24rpx var(--color-primary-alpha-0-20);
   display: block;
-}
-.hero-avatar-wrap {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
 }
 .hero-avatar-ph {
   display: flex;
