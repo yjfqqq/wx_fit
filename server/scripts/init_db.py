@@ -249,6 +249,81 @@ def widen_weight_precision(db) -> int:
     return done
 
 
+def add_remind_system_columns(db) -> int:
+    """remind_settings 补「手机系统每日提醒」两列（一次性 + 幂等）。
+
+    线上库的 remind_settings 早已存在，create_all 不会给已有表补列；
+    app/models/notify.py 新增的 system_reminder_enabled / system_reminder_time
+    必须在这里用 ALTER 补上，否则 /subscribe 相关接口会因缺列直接 500。
+
+    - 用 inspector 判断列是否存在：缺哪列补哪列，都缺就补两列，已存在直接跳过；
+    - 只 ADD COLUMN（新列带默认值），不修改、不删除任何存量提醒数据；
+    - 通过 schema_migrations 打标记，Docker 每次启动不会重复 ALTER；
+    - 失败时抛出「列名 + SQL + 原始异常」的明确错误（不静默吞掉），且不打标记，
+      下次启动会自动重试。
+
+    与 app/main.py 的 _ensure_remind_columns 互为兜底（两边都幂等）。
+    """
+    mig = "remind_settings_system_columns"
+    if migration_applied(db, mig):
+        print("[skip] 系统提醒字段迁移已执行过，跳过")
+        return 0
+
+    insp = inspect(engine)
+    if "remind_settings" not in insp.get_table_names():
+        # 极端情况：表不在（正常流程 create_tables 已保证建全表）。打标记避免每次启动重查
+        mark_migration(db, mig)
+        print("[skip] 未找到 remind_settings 表，跳过（新库由 create_all 直接建全列）")
+        return 0
+
+    cols = {c["name"] for c in insp.get_columns("remind_settings")}
+    pending: list[tuple[str, str]] = []
+    if "system_reminder_enabled" not in cols:
+        pending.append(
+            (
+                "system_reminder_enabled",
+                "ALTER TABLE remind_settings ADD COLUMN system_reminder_enabled "
+                "SMALLINT NOT NULL DEFAULT 0",
+            )
+        )
+    if "system_reminder_time" not in cols:
+        pending.append(
+            (
+                "system_reminder_time",
+                "ALTER TABLE remind_settings ADD COLUMN system_reminder_time "
+                "VARCHAR(5) NOT NULL DEFAULT '22:00'",
+            )
+        )
+
+    if not pending:
+        # 列已齐（例如新库 create_all 直接带全列，或补列后标记丢失）：直接标记完成
+        mark_migration(db, mig)
+        print("[skip] remind_settings 已含系统提醒字段，直接标记完成")
+        return 0
+
+    done = 0
+    for column, sql in pending:
+        try:
+            db.execute(text(sql))
+        except Exception as e:
+            db.rollback()
+            # 不静默吞掉：带上列名 / SQL / 原始异常，方便直接定位（权限？锁表？）
+            raise RuntimeError(
+                f"系统提醒字段迁移失败（migration={mig}）："
+                f"remind_settings.`{column}` 添加失败；SQL: {sql}；"
+                f"原始错误：{e.__class__.__name__}: {e}"
+            ) from e
+        done += 1
+
+    db.commit()
+    mark_migration(db, mig)
+    print(
+        f"[ok] remind_settings 已补充系统提醒字段：{done} 列"
+        "（system_reminder_enabled / system_reminder_time）；已标记完成，后续启动不再重复 ALTER"
+    )
+    return done
+
+
 def seed_exercises(db) -> int:
     exist = db.query(ExerciseItem).count()
     if exist:
@@ -290,6 +365,15 @@ def main() -> None:
             widen_weight_precision(db)
         except Exception as e:
             print(f"[warn] 体重精度升级跳过（{e.__class__.__name__}: {e}）")
+        # 系统提醒字段：失败不阻断启动（沿用上两条约定），但必须打出完整错误，不静默；
+        # 未打标记 → 下次启动与 app 启动兜底都会自动重试
+        try:
+            add_remind_system_columns(db)
+        except Exception as e:
+            print(f"[error] {e}")
+            print("        补救：确认数据库账号有 ALTER 权限后重启容器即可自动重试；")
+            print("        或手工执行：ALTER TABLE remind_settings ADD COLUMN system_reminder_enabled SMALLINT NOT NULL DEFAULT 0;")
+            print("                    ALTER TABLE remind_settings ADD COLUMN system_reminder_time VARCHAR(5) NOT NULL DEFAULT '22:00';")
         seed_exercises(db)
     finally:
         db.close()

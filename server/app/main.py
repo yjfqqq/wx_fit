@@ -58,6 +58,35 @@ def _ensure_meal_source_column(engine) -> None:
     logger.info("已补充 meal_records.food_source 列")
 
 
+def _ensure_remind_columns(engine) -> None:
+    """老库 remind_settings 补「手机系统每日提醒」两列（create_all 不会给已有表加列）。
+
+    只增加、不动现有列；仅存用户设置状态，后端不操作手机日历。
+    与 scripts/init_db.py 的一次性迁移 add_remind_system_columns 互为兜底（两边都幂等）。
+    """
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    if "remind_settings" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("remind_settings")}
+    stmts = []
+    if "system_reminder_enabled" not in cols:
+        stmts.append(
+            "ALTER TABLE remind_settings ADD COLUMN system_reminder_enabled SMALLINT NOT NULL DEFAULT 0"
+        )
+    if "system_reminder_time" not in cols:
+        stmts.append(
+            "ALTER TABLE remind_settings ADD COLUMN system_reminder_time VARCHAR(5) NOT NULL DEFAULT '22:00'"
+        )
+    if not stmts:
+        return
+    with engine.begin() as conn:
+        for s in stmts:
+            conn.execute(text(s))
+    logger.info(f"已补充系统提醒字段：{len(stmts)} 列")
+
+
 def _clear_dead_avatar_urls(engine) -> None:
     """清掉指向已丢失文件的旧头像地址（幂等，每次启动跑一遍）。
 
@@ -93,6 +122,10 @@ async def lifespan(app: FastAPI):
         _ensure_meal_source_column(engine)
     except Exception as e:
         logger.warning(f"meal_records.food_source 迁移失败：{e}")
+    try:
+        _ensure_remind_columns(engine)
+    except Exception as e:
+        logger.warning(f"remind_settings 系统提醒字段迁移失败：{e}")
     try:
         _clear_dead_avatar_urls(engine)
     except Exception as e:  # 清理失败不影响启动

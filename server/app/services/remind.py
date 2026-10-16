@@ -1,7 +1,20 @@
-"""每日打卡提醒：给已开启提醒且今天还没记体重的用户发一条订阅消息。"""
+"""微信智能提醒（遗漏补提醒）：给「已开启微信提醒 + 今天还没记体重 + 有未消费授权」的用户发订阅消息。
+
+与「手机系统每日提醒」相互独立：
+- 系统提醒由手机日历触发（即使没有微信订阅次数也能提醒）；
+- 本模块只负责微信通道，用户没开系统提醒也照常按微信规则发送。
+
+发送规则（每条均可单独测试）：
+- 今天已记录体重 → 不发；
+- 微信提醒开关关闭 / 无未消费 grant → 不发；
+- 发送成功：grant 标记 used_at（消费）+ 写 remind_logs；
+- 发送失败：记录微信错误码与信息（落服务端日志），释放当日占位，
+  同一天内不会被反复重试（调度器每天只跑一次；手动 force 触发由运维控制）。
+"""
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 from sqlalchemy import select
@@ -13,6 +26,8 @@ from app.core.time import now_cn_naive
 from app.models.notify import RemindLog, RemindSetting, SubscribeGrant
 from app.models.record import WeightRecord
 from app.services.wx_message import send_remind
+
+logger = logging.getLogger("uvicorn.error")
 
 
 def send_pending_reminds(
@@ -101,11 +116,13 @@ def send_pending_reminds(
                 db.commit()
                 sent += 1
             else:
+                # 失败：记录错误码与信息，释放当日占位（grant 不消费，下次仍可复用）
                 failed += 1
+                logger.warning("微信提醒发送失败 user_id=%s：%s", row.user_id, msg)
                 failures.append(
                     {"user_id": row.user_id, "openid": grant.openid[-6:], "reason": msg}
                 )
-                db.delete(log)  # 失败释放占位，下轮可重试
+                db.delete(log)  # 失败释放占位；调度器每天只跑一次，不会无限重试
                 db.commit()
 
     result = {

@@ -89,7 +89,7 @@
       <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico unit"><AppIcon name="weight" size="38" color="var(--icon-ai)" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
       <view class="menu" @click="goHealth"><view class="menu-left"><view class="menu-ico health"><AppIcon name="heartbeat" size="38" color="var(--icon-danger)" /></view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ healthSummary }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="onRemind" role="button" aria-label="每日记录提醒开关"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">每日记录提醒</text><text class="menu-sub" :class="{ on: remind.enabled }">{{ remindText }}</text></view></view><view class="menu-right"><view class="switch" :class="{ on: remind.enabled }" role="switch" :aria-checked="remind.enabled"><view class="knob" /></view></view></view>
+      <view class="menu" @click="goRemind" role="button" aria-label="打卡提醒设置"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">打卡提醒</text><text class="menu-sub" :class="{ on: remindOn }">{{ remindText }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help"><AppIcon name="help-circle" size="38" /></view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu clear-data" :class="{ disabled: clearingData }" @click="confirmClearData" role="button" :aria-disabled="clearingData"><view class="menu-left"><view class="menu-ico clear"><AppIcon name="alert-circle" size="38" variant="danger" /></view><view class="menu-txt"><text class="menu-title danger">清除数据</text><text class="menu-sub">删除全部体重、饮食、运动和步数记录</text></view></view><text class="clear-status" v-if="clearingData">清除中…</text><AppIcon v-else name="chevron-right" size="36" /></view>
     </view>
@@ -139,10 +139,12 @@ const nicknameDraft = ref("");
 const nicknameSaving = ref(false);
 // 头像就地编辑保存中的标志
 const avatarSaving = ref(false);
-const remind = ref({ enabled: false, remind_time: "22:00", template_id: "" });
-// 防抖：requestSubscribeMessage 弹窗期间/接口往返期间忽略重复点击
-// （连点会报 requestSubscribeMessage:fail last call has not ended）
-const remindBusy = ref(false);
+const remind = ref({
+  system_reminder_enabled: false,
+  system_reminder_time: "22:00",
+  wechat_reminder_enabled: false,
+  available_subscribe_count: 0,
+});
 // 清除接口执行期间锁定入口，避免连续点击发出重复删除请求
 const clearingData = ref(false);
 // 头像加载失败时置 true，退回首字占位图，避免留一片空白
@@ -155,11 +157,19 @@ const goalSummary = computed(() =>
     : "设置你的目标体重"
 );
 const genderClass = computed(() => (form.value.gender === 2 ? "girl" : "boy"));
-const remindText = computed(() =>
-  remind.value.enabled
-    ? `已开启 · 每天 ${remind.value.remind_time}`
-    : "未开启"
+// 打卡提醒入口摘要：系统每日提醒（主）+ 微信智能提醒（辅），详情在设置页
+const remindOn = computed(
+  () => remind.value.system_reminder_enabled || remind.value.wechat_reminder_enabled
 );
+const remindText = computed(() => {
+  const r = remind.value;
+  if (r.system_reminder_enabled && r.wechat_reminder_enabled) {
+    return `已开启 · 系统 ${r.system_reminder_time} + 微信智能提醒`;
+  }
+  if (r.system_reminder_enabled) return `已开启 · 系统提醒 ${r.system_reminder_time}`;
+  if (r.wechat_reminder_enabled) return "已开启 · 微信智能提醒";
+  return "未开启，点击设置";
+});
 // 「个人资料」菜单项摘要：性别 · 年龄 · 身高 · 活动量
 const profileDone = computed(() => !!(form.value.gender && form.value.height_cm));
 const profileSummary = computed(() => {
@@ -199,7 +209,7 @@ function onChooseWechatAvatar(e) {
   closeHeroSheet(); // 从弹层进的，选完头像把弹层收掉
   if (e.detail && e.detail.avatarUrl) saveAvatar(e.detail.avatarUrl);
 }
-// 云托管 callContainer 文本请求体上限 100KiB，base64 留足余量
+// 头像 base64 上限 90KiB（服务端限制 96KiB，留出 JSON 包装余量）
 const MAX_AVATAR_B64 = 90 * 1024;
 
 function getFs() {
@@ -435,10 +445,10 @@ async function confirmClearData() {
 }
 
 function exportCsv() {
-  const root = BASE_URL.replace(/\/api\/v1\/?$/, "");
   uni.showLoading({ title: "导出中" });
   uni.downloadFile({
-    url: `${root}/api/v1/export/records.csv?days=365`,
+    // BASE_URL 已含 /api/v1，直接拼接；下载域名需在小程序后台配 downloadFile 合法域名
+    url: `${BASE_URL}/export/records.csv?days=365`,
     header: { Authorization: `Bearer ${uni.getStorageSync("token")}` },
     success: (res) => {
       if (res.statusCode === 200) {
@@ -455,80 +465,15 @@ function exportCsv() {
     complete: () => uni.hideLoading(),
   });
 }
-// 每日打卡提醒：开启 = 申请一次性订阅授权 → 上报 grant → 打开开关
-// 注意 requestSubscribeMessage 必须在用户点击回调里同步调用（不能先 await），
-// 所以模板 ID 在页面加载时就预取好了
-function onRemind() {
-  if (remindBusy.value) return;
-  if (!remind.value.template_id) {
-    // template_configured=false = 服务端确实没配模板；否则多半是配置还没加载完
-    uni.showToast({
-      title:
-        remind.value.template_configured === false
-          ? "提醒功能暂未配置模板"
-          : "提醒配置加载中，请稍后再试",
-      icon: "none",
-    });
-    return;
-  }
-  if (remind.value.enabled) {
-    uni.showModal({
-      title: "关闭提醒",
-      content: `不再发送每天 ${remind.value.remind_time} 的打卡提醒？`,
-      success: async (r) => {
-        if (r.confirm) {
-          remindBusy.value = true;
-          try {
-            // toggle 接口不返回 template_id，保留本地已预取的值，否则下次点击会误判"未配置模板"
-            remind.value = { ...remind.value, ...(await subscribeApi.toggle(false)) };
-            uni.showToast({ title: "已关闭", icon: "none" });
-          } finally {
-            remindBusy.value = false;
-          }
-        }
-      },
-    });
-    return;
-  }
-  remindBusy.value = true;
-  uni.requestSubscribeMessage({
-    tmplIds: [remind.value.template_id],
-    success: async (res) => {
-      // 拒绝授权：既不存 grant 也不开开关，否则开关开着却永远 no_grant 收不到
-      if (res[remind.value.template_id] !== "accept") {
-        uni.showToast({ title: "未授权将无法收到提醒", icon: "none" });
-        remindBusy.value = false;
-        return;
-      }
-      try {
-        await subscribeApi.grant();
-      } catch (e) {
-        console.error(e);
-      }
-      try {
-        remind.value = { ...remind.value, ...(await subscribeApi.toggle(true)) };
-        uni.showToast({ title: "已开启", icon: "success" });
-      } finally {
-        remindBusy.value = false;
-      }
-    },
-    fail: (err) => {
-      // 订阅授权失败的 errMsg 是定位关键（主开关关闭 / 模板 ID 无效 / 非点击触发等）
-      console.error("requestSubscribeMessage fail:", err);
-      uni.showModal({
-        title: "订阅授权失败",
-        content: (err && err.errMsg) || "未知错误",
-        showCancel: false,
-      });
-      remindBusy.value = false;
-    },
-  });
+// 每日打卡提醒：统一走「打卡提醒」设置页（系统每日提醒 + 微信智能提醒双通道）
+function goRemind() {
+  uni.navigateTo({ url: "/pages/profile/remind" });
 }
 
 async function load() {
   try {
     await user.ensureLogin();
-    // 头像接口又大又慢（base64 走 callContainer），不放进串行链：
+    // 头像接口数据量大（base64），不放进串行链：
     // 页面先用本地缓存秒显，拉到新头像由响应式渲染自动替换
     avatarBroken.value = false;
     user.loadAvatarData();
@@ -552,13 +497,9 @@ async function load() {
     plan.value = pl;
     overview.value = ov;
 
-    // 打卡提醒状态 + 模板 ID（供点击时同步调用 requestSubscribeMessage）
+    // 打卡提醒状态摘要（详情设置在 /pages/profile/remind 里做）
     try {
-      const [st, cfg] = await Promise.all([
-        subscribeApi.status(),
-        subscribeApi.config(),
-      ]);
-      remind.value = { ...st, template_id: cfg.template_id || "" };
+      remind.value = await subscribeApi.status();
     } catch (e) {
       console.error(e);
     }
@@ -1232,35 +1173,6 @@ button.btn {
   flex-shrink: 0;
   color: var(--red);
   font-size: 22rpx;
-}
-.menu-right {
-  .switch {
-    flex-shrink: 0; /* 防 flex 行挤压变窄，圆圈按固定位移滑动会溢出轨道 */
-    display: flex; /* knob 垂直居中靠 flex，不依赖 rpx 像素对齐 */
-    align-items: center;
-    width: 88rpx;
-    height: 52rpx;
-    border-radius: var(--r-pill);
-    background: var(--line-strong);
-    padding: 5rpx;
-    box-sizing: border-box;
-    transition: background 0.25s;
-    &.on {
-      background: var(--grad-brand);
-    }
-    .knob {
-      width: 42rpx;
-      height: 42rpx;
-      border-radius: 50%;
-      background: var(--card);
-      box-shadow: 0 2rpx 6rpx var(--color-text-alpha-0-15);
-      transition: transform 0.25s var(--e-out);
-    }
-    /* 位移 = 88 - 5*2(内边距) - 42(圆圈) = 36rpx，刚好贴右内边 */
-    &.on .knob {
-      transform: translateX(36rpx);
-    }
-  }
 }
 .unit-switch {
   flex-shrink: 0;

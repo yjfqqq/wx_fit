@@ -8,7 +8,13 @@ from app.models.base import TimestampMixin, pk_type
 
 
 class RemindSetting(Base, TimestampMixin):
-    """每日打卡提醒开关（每用户一行）"""
+    """每日打卡提醒设置（每用户一行）。
+
+    两条相互独立的提醒通道：
+    - enabled=1：微信智能提醒 —— 当天没记录体重时由 APScheduler 发一次性订阅消息；
+    - system_reminder_enabled=1：手机系统每日提醒 —— 日历事件由小程序端写入手机系统，
+      后端只保存用户设置状态（微信没有删除/修改手机日历的 API，后端无法远程操作手机日历）。
+    """
 
     __tablename__ = "remind_settings"
 
@@ -16,8 +22,16 @@ class RemindSetting(Base, TimestampMixin):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True
     )
-    # 1 开启 / 0 关闭
+    # 1 开启 / 0 关闭 —— 微信智能提醒通道
     enabled: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
+    # 手机系统每日提醒：仅记录用户设置状态，1 开启 / 0 关闭
+    system_reminder_enabled: Mapped[int] = mapped_column(
+        SmallInteger, default=0, server_default="0"
+    )
+    # 系统提醒时间 "HH:MM"（与微信通道的全局提醒时间相互独立）
+    system_reminder_time: Mapped[str] = mapped_column(
+        String(5), default="22:00", server_default="22:00"
+    )
 
 
 class SubscribeGrant(Base, TimestampMixin):

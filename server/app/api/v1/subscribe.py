@@ -1,3 +1,4 @@
+import re
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -13,6 +14,9 @@ from app.models.user import User
 from app.services.remind import send_pending_reminds
 
 router = APIRouter(prefix="/subscribe", tags=["订阅提醒"])
+
+# 系统提醒时间 "HH:MM"（00–23 时、00–59 分）
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 def _cron_token_ok(provided: str | None, expected: str) -> bool:
@@ -35,10 +39,20 @@ def _status(db: Session, user: User) -> dict:
         .where(SubscribeGrant.user_id == user.id, SubscribeGrant.used_at.is_(None))
     )
     setting = db.scalar(select(RemindSetting).where(RemindSetting.user_id == user.id))
+    wechat_enabled = bool(setting and setting.enabled == 1)
     return {
-        "enabled": bool(setting and setting.enabled == 1),
+        # ---- 手机系统每日提醒（日历事件由小程序端写入手机系统，这里只存设置状态）----
+        "system_reminder_enabled": bool(setting and setting.system_reminder_enabled == 1),
+        "system_reminder_time": (
+            (setting.system_reminder_time if setting else None) or "22:00"
+        ),
+        # ---- 微信智能提醒（当天没记录时才发）----
+        "wechat_reminder_enabled": wechat_enabled,
+        "available_subscribe_count": int(unused or 0),
         "remind_time": f"{settings.WX_REMIND_HOUR:02d}:00",
         "template_configured": bool(settings.WX_TEMPLATE_ID),
+        # ---- 兼容字段（旧版小程序仍在读）----
+        "enabled": wechat_enabled,
         "unused_grants": int(unused or 0),
     }
 
@@ -65,10 +79,10 @@ def grant(user: User = Depends(get_current_user), db: Session = Depends(get_db))
     return {"granted": True, **_status(db, user)}
 
 
-@router.post("/remind-cron", summary="[CRON] 云托管定时任务触发每日提醒")
-@router.get("/remind-cron", summary="[CRON] 云托管定时任务触发每日提醒（GET 兜底）")
+@router.post("/remind-cron", summary="[CRON] 外部定时任务触发每日提醒（兜底入口）")
+@router.get("/remind-cron", summary="[CRON] 外部定时任务触发每日提醒（GET 兜底）")
 def remind_cron(request: Request, force: bool = False):
-    """供云托管「定时任务」调用，不受实例缩容影响（平台会先拉起实例再请求）。
+    """外部触发器兜底入口（默认由容器内 APScheduler 触发，无需调用）。
 
     - 请求头需带 X-Cron-Token，值等于环境变量 CRON_TOKEN
     - force=true 时忽略小时检查（用于控制台手动验证），默认按 WX_REMIND_HOUR 校验
@@ -84,7 +98,7 @@ class ToggleIn(BaseModel):
     enabled: bool
 
 
-@router.post("/toggle", summary="开启/关闭每日打卡提醒")
+@router.post("/toggle", summary="开启/关闭微信智能提醒")
 def toggle(
     body: ToggleIn,
     user: User = Depends(get_current_user),
@@ -95,6 +109,40 @@ def toggle(
         setting = RemindSetting(user_id=user.id)
         db.add(setting)
     setting.enabled = 1 if body.enabled else 0
+    db.commit()
+    return _status(db, user)
+
+
+class SystemReminderIn(BaseModel):
+    """手机系统每日提醒设置状态。
+
+    微信没有删除/修改手机日历事件的 API，日历事件完全由手机系统管理；
+    后端只同步保存用户的设置状态（enabled / time 至少提供一个）。
+    """
+
+    enabled: bool | None = None
+    time: str | None = None
+
+
+@router.post("/system-reminder", summary="同步手机系统每日提醒设置状态")
+def set_system_reminder(
+    body: SystemReminderIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if body.enabled is None and body.time is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "enabled / time 至少要提供一个")
+    if body.time is not None and not _TIME_RE.match(body.time):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "时间格式应为 HH:MM")
+
+    setting = db.scalar(select(RemindSetting).where(RemindSetting.user_id == user.id))
+    if setting is None:
+        setting = RemindSetting(user_id=user.id)
+        db.add(setting)
+    if body.time is not None:
+        setting.system_reminder_time = body.time
+    if body.enabled is not None:
+        setting.system_reminder_enabled = 1 if body.enabled else 0
     db.commit()
     return _status(db, user)
 

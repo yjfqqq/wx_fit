@@ -3,8 +3,8 @@ import { http } from "./request";
 export const authApi = {
   me: () => http.get("/auth/me"),
   updateProfile: (data) => http.put("/auth/profile", data),
-  // 头像走 wx.cloud.callContainer（云托管通道）：不受小程序 uploadFile 域名白名单限制。
-  // base64 字符串长度需 < 96KB，前端先压缩再传。
+  // 头像以 base64 JSON 提交：服务端限 96KiB，前端先压缩再传。
+  // 走 request 通道，不必额外配置 uploadFile 合法域名。
   uploadAvatar: (base64) => http.post("/auth/avatar-base64", { data: base64 }),
   getAvatar: () => http.get("/auth/avatar-data"),
   getGoal: () => http.get("/auth/goal"),
@@ -100,5 +100,8 @@ export const subscribeApi = {
   config: () => http.get("/subscribe/config"),
   status: () => http.get("/subscribe/status"),
   grant: () => http.post("/subscribe/grant", {}),
+  // 微信智能提醒开关（一次性订阅授权收集仍需 grant）
   toggle: (enabled) => http.post("/subscribe/toggle", { enabled }),
+  // 同步手机系统每日提醒状态到后端（后端只存用户设置状态，无法远程操作手机日历）
+  systemReminder: (data) => http.post("/subscribe/system-reminder", data),
 };

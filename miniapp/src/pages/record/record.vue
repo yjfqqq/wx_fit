@@ -93,6 +93,17 @@
             <text>{{ weightBtnLabel }}</text>
           </view>
         </view>
+
+        <!-- 保存成功后的续订轻提示：微信智能提醒开着但已无可用次数时出现（点击按钮才申请授权） -->
+        <view v-if="renewHint" class="renew-hint">
+          <view class="renew-hint-txt">
+            <text class="renew-ok">✓ 今日体重已记录</text>
+            <text class="renew-ask">想让明天忘记时提醒你吗？</text>
+          </view>
+          <view class="renew-hint-btn hit" hover-class="renew-hint-btn-hover" role="button" aria-label="续订下一次提醒" @click="onRenewSubscribe">
+            <text>续订下一次提醒</text>
+          </view>
+        </view>
       </view>
 
       <!-- 体重趋势：标题+图标+变化胶囊进卡内 -->
@@ -751,10 +762,11 @@
 <script setup>
 import { ref, computed, watch, watchEffect, nextTick, getCurrentInstance } from "vue";
 import { onShow } from "@dcloudio/uni-app";
-import { authApi, foodApi, recordApi, statsApi } from "@/api";
+import { authApi, foodApi, recordApi, statsApi, subscribeApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { today, addDays, monthGrid, shiftMonth } from "@/utils/date";
+import { renewWechatReminder } from "@/services/reminder";
 import { consumeIntent } from "@/utils/record-intent";
 import {
   WEIGHT_UNIT_JIN,
@@ -874,6 +886,13 @@ const allWeights = ref([]);   // 全部历史（升序），供趋势折线与�
 const savingWeight = ref(false);
 const existingWeightKg = ref(null); // 当前查看日期已有的记录（kg），null = 无
 let goalPrefilled = false; // 本次会话只拉一次目标：新用户第一次的默认体重用「设定目标时的当前体重」
+// 保存体重成功后的续订轻提示：仅当微信智能提醒开着且没有可用次数时出现
+const renewHint = ref(false);
+const remindTemplateId = ref("");
+// 切换查看日期时收起提示（它只针对「刚刚记录」的场景）
+watch(curDate, () => {
+  renewHint.value = false;
+});
 // 已记录体重的日期集合：日历弹层里给这些日子打点
 const weightRecordDays = computed(() => {
   const set = new Set();
@@ -1362,12 +1381,56 @@ async function saveWeight() {
     await recordApi.addWeight(payload);
     uni.showToast({ title: "已记录", icon: "success" });
     loadDay(); // 重新回填 → 卡头状态胶囊变「HH:MM 已记录」，趋势/历史同步刷新
+    // 今天记录成功、且微信提醒开着但没有可用次数 → 轻量提示续订（不自动弹授权）
+    if (isToday.value) checkRenewHint();
   } catch (e) {
     // request.js 已 toast 过具体原因；这里兜一层，避免「点了没反应」
     console.error("保存体重失败", e);
   } finally {
     savingWeight.value = false;
   }
+}
+
+/** 判断是否显示「续订微信提醒」轻提示：微信提醒开着 + 可用次数为 0 + 模板已配置 */
+async function checkRenewHint() {
+  try {
+    const [st, cfg] = await Promise.all([subscribeApi.status(), subscribeApi.config()]);
+    remindTemplateId.value = (cfg && cfg.template_id) || "";
+    renewHint.value =
+      !!st.wechat_reminder_enabled &&
+      Number(st.available_subscribe_count || 0) === 0 &&
+      cfg &&
+      cfg.template_configured !== false;
+  } catch (e) {
+    /* 提示只是锦上添花，失败静默 */
+  }
+}
+
+/** 续订：requestSubscribeMessage 必须由点击直接发起（前面不能有 await） */
+function onRenewSubscribe() {
+  const renewal = renewWechatReminder(remindTemplateId.value);
+  renewal.then((res) => {
+    if (res.status === "accept") {
+      renewHint.value = false;
+      uni.showToast({ title: "已续订下一次提醒", icon: "none" });
+      return;
+    }
+    if (res.status === "no_template") {
+      uni.showToast({ title: "提醒功能暂未配置", icon: "none" });
+      return;
+    }
+    if (res.status === "reject") {
+      uni.showToast({ title: "未授权，无法续订提醒", icon: "none" });
+      renewHint.value = false;
+      return;
+    }
+    if (res.status === "ban") {
+      uni.showToast({ title: "订阅已被禁止，可在「设置」中恢复", icon: "none" });
+      renewHint.value = false;
+      return;
+    }
+    uni.showToast({ title: "订阅失败，请稍后重试", icon: "none" });
+  });
 }
 
 async function delWeight(id) {
@@ -2569,6 +2632,47 @@ onShow(() => {
 .wc-save-hover {
   opacity: 0.92;
   transform: scale(0.99);
+}
+
+/* 保存成功后的续订轻提示：微信提醒额度用尽时出现 */
+.renew-hint {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 24rpx;
+  padding: 18rpx 24rpx;
+  border-radius: 22rpx;
+  background: var(--brand-tint);
+}
+.renew-hint-txt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+.renew-ok {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--brand-700);
+}
+.renew-ask {
+  font-size: 22rpx;
+  color: var(--ink-2);
+}
+.renew-hint-btn {
+  flex-shrink: 0;
+  padding: 14rpx 28rpx;
+  border-radius: var(--r-pill);
+  background: var(--grad-brand);
+  text {
+    font-size: 24rpx;
+    font-weight: 600;
+    color: var(--on-brand);
+  }
+}
+.renew-hint-btn-hover {
+  opacity: 0.88;
 }
 
 /* 区块标题（section-title） */
