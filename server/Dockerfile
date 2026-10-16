@@ -9,7 +9,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# 依赖安装走清华镜像并加大重试/超时：生产服务器直连 files.pythonhosted.org 偶发 ReadTimeout
+RUN pip install \
+--no-cache-dir \
+--retries 5 \
+--timeout 120 \
+-i https://pypi.tuna.tsinghua.edu.cn/simple \
+-r requirements.txt
 
 COPY . .
 
