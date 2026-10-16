@@ -25,9 +25,10 @@ wx_fit/
 │   └── .env.example
 └── miniapp/         uni-app 前端（Vue3 + Vite）
     └── src/
-        ├── pages/           index / record / ai（AI 助手）/ trend / profile + goal、plan、info、health、report、detail、food-custom
+        ├── pages/           index / record / ai（AI 助手）/ trend / profile + goal、plan、info、health、remind（打卡提醒）、report、detail、food-custom
         ├── components/      AppIcon、FoodPhotoRecorder + calendar/（减肥日历 4 组件）
         ├── api/             request.js（自动带 token、401 自动重登）+ 接口封装
+        ├── services/        reminder.js（系统每日提醒 + 微信订阅续订的统一封装，页面不直接调 wx 日历/订阅 API）
         ├── utils/           portion-unit / weight-unit / date / share-card / record-intent / water-log
         └── store/           Pinia 用户状态
 ```
@@ -81,17 +82,17 @@ npm run dev:mp-weixin
 # 用微信开发者工具打开 dist/dev/mp-weixin
 ```
 
-**后端地址**在 `miniapp/src/config.js` 里切换（三档：开发者工具模拟器 / 真机预览局域网 IP / 正式域名），改完重新编译。
+**后端地址**在 `miniapp/src/config.js` 里按编译环境自动切换：开发构建默认 `http://localhost:8000`（真机预览改成电脑的局域网 IP），生产构建固定 `https://api.kglog.cn`。改完重新编译。
 
 **微信开发者工具**：详情 → 本地设置 → 勾选「不校验合法域名」（本地调试必须）。
 
 ## 上线前必读（安全）
 
-**后端地址、云环境 ID 这类值可以写在源码里，但下面三处配错会直接导致账号被接管：**
+**后端地址这类值可以写在源码里，但下面三处配错会直接导致账号被接管：**
 
 | 配置 | 默认值 | 风险 |
 |---|---|---|
-| `TRUST_OPENID_HEADER` | `false` | 设为 true 却**不是**跑在微信云托管网关后面时，任何人都能用 `curl -H "x-wx-openid: 他人openid"` 登录任意账号。只有请求必经 callContainer 网关时才开 |
+| `TRUST_OPENID_HEADER` | `false` | 信任 `x-wx-openid` 请求头的开关。小程序端已改走 `https://api.kglog.cn` 直连 + `code2session` 登录，**生产必须保持 false**：一旦开启，任何人都能用 `curl -H "x-wx-openid: 他人openid"` 登录任意账号 |
 | `JWT_SECRET` | 空 | 留空或用占位串 → 任何人可自签 token 绕过全部鉴权 |
 | `DEBUG` | `false` | 连锁开关：开启后会暴露 `/auth/test-login` 后门、把含用户数据的 SQL 全量打进日志、并打开 uvicorn 自动重载 |
 
@@ -100,9 +101,20 @@ npm run dev:mp-weixin
 
 ## 上线部署
 
-走**微信云托管**：`server/`（含 Dockerfile）上传为云托管服务，环境变量在云托管控制台 / `cloudbaserc.json` 配置；
-小程序端经 `wx.cloud.callContainer` 直接访问，无需配置请求域名白名单。
-部署在云托管网关后面时 `TRUST_OPENID_HEADER=true` 才是安全的；任何公网直连部署都保持 `false` 并在网关剥离伪造头。
+生产后端对外域名为 `https://api.kglog.cn`，小程序端所有请求（`miniapp/src/config.js` 的
+`production.baseUrl`）统一走该域名，不再使用微信云托管 `callContainer` 通道。
+
+上线前必做：
+
+1. 微信公众平台「开发 → 开发设置 → 服务器域名」：把 `https://api.kglog.cn` 加入
+   **request 合法域名**；「我的」页导出 CSV 用到 `uni.downloadFile`，还需加入 **downloadFile 合法域名**。
+   （头像与拍照识别均为 base64 JSON 提交，无需 uploadFile 域名。）
+2. 服务端生产环境变量：`DEBUG=false`、`JWT_SECRET`（随机 48 位）、`WX_APPID` / `WX_SECRET`
+   （真实小程序凭证，登录经 `wx.login` code → `code2session` 换 openid）、`WX_MOCK_LOGIN=false`、
+   `TRUST_OPENID_HEADER=false`（公网域名部署**必须**关闭，否则伪造 `x-wx-openid`
+   请求头即可登录任意账号）。
+3. 域名的 HTTPS 证书与反向代理由部署侧负责；`DEBUG=false` 时后端会做启动自检，
+   以上任一项配错会直接拒绝启动。
 
 ## 关键配置（server/.env）
 
@@ -111,7 +123,7 @@ npm run dev:mp-weixin
 | `DB_ENGINE` | `mysql`（正式）或 `sqlite`（本机无 MySQL 时体验用） |
 | `WX_MOCK_LOGIN` | `true`：跳过真实微信登录，返回固定 openid。**没配 AppID 时后端本就会自动走 mock**，所以本地一般不用显式开；生产必须为 `false` |
 | `WX_APPID` / `WX_SECRET` | 小程序后台拿到后填入 |
-| `TRUST_OPENID_HEADER` | 仅「部署在微信云托管、请求必经网关」时设为 `true`，其余情况一律 `false`（详见上方「上线前必读」） |
+| `TRUST_OPENID_HEADER` | 生产一律 `false`（小程序端已改走公网域名直连，不再经过 callContainer 网关） |
 | `DEBUG` | 本地 `true`；生产 `false`（默认），详见上方表格 |
 | `ENABLE_DOCS` | 生产想开交互式文档时设为 `true` |
 
@@ -130,7 +142,7 @@ npm run dev:mp-weixin
 ### 账号与数据
 
 - [x] 微信静默登录 + JWT 鉴权（正式 AppID 与 mock 模式可切换）
-- [x] 头像上传走 `wx.cloud.callContainer`（base64，不受小程序域名白名单限制，前端压至 300px）
+- [x] 头像上传走统一 API（base64 JSON 提交，前端压至 300px，服务端限 96KiB）
 - [x] 体重 / 饮食 / 运动 / 步数记录增删查，写入自动重算每日汇总
 - [x] 数据导出 CSV（带 BOM 防 Excel 乱码，含体脂率/腰围列）
 
@@ -168,12 +180,14 @@ npm run dev:mp-weixin
 - [x] 食物库 150+ 条（支持拼音首字母搜索）、运动库 53 条（MET 估算消耗）
 - [x] 全项目图标统一 Tabler Icons，走 `miniapp/scripts/gen_icons.py` 按需生成，
       并支持场景色变体（energy/sport/water/meal/protein/carb/fat 等）
-- [x] 每日体重打卡提醒（微信订阅消息，APScheduler 定时 + `remind_logs` 按用户按天去重）
+- [x] 打卡提醒双通道：手机系统每日提醒（`wx.addPhoneRepeatCalendar`，主，不依赖订阅次数）
+      + 微信智能遗漏提醒（一次性订阅，辅；APScheduler 每天检查、当天未记录且有未消费授权才发，
+      `remind_logs` 按用户按天去重）
 
 ## 拍照识别食物
 
 
-饮食页选择餐次后，点击「拍照识别」或「从相册选」。照片自动压缩并通过现有云托管
+饮食页选择餐次后，点击「拍照识别」或「从相册选」。照片自动压缩并通过统一 API
 通道识别；结果支持修改食物名称、克数、每100克热量及移除误识别项，确认后整批记录，
 自动更新当日摄入和趋势汇总。照片不写入本项目的数据库或磁盘，记录标记为「拍照估算」。
 识别不能精确测量份量和用油，界面展示的热量均为估算值；未识别到食物时不会创建记录。
@@ -207,3 +221,29 @@ npm run build:mp-weixin
 
 真机验收：先选历史日期和餐次→拍照/选相册→修改克数→确认记录→核对该日汇总；
 再验证取消选图、拒绝相机权限、非食物照片、断网后重试保存。
+
+## 打卡提醒（双通道）
+
+入口：「我的 → 打卡提醒」（`miniapp/src/pages/profile/remind.vue`），两条相互独立的通道：
+
+| 通道 | 实现 | 平台限制 |
+|---|---|---|
+| 每日固定提醒（推荐） | 前端 `wx.addPhoneRepeatCalendar` 写入手机系统日历（每天重复，标题「记录今日体重」） | 与订阅消息一样**只能在用户点击手势里调用**（先 await 或放弹窗回调里会报 TAP gesture 错误）；微信**没有删除/修改日历事件的 API**，关闭或改时间后需用户到手机系统日历手动删除旧日程（页面已做明确提示） |
+| 微信智能提醒 | 一次性订阅：点「续订下一次提醒」授权 → `subscribe_grants` 记一条；APScheduler 每天检查，当天没记录体重的用户消耗一条授权发送 | 一次授权对应一次发送额度；`reject/ban` 不登记；0 额度时开关保持开启、只引导续订，不自动关闭 |
+
+后端接口：`/subscribe/status`（含 `system_reminder_enabled/time`、`wechat_reminder_enabled`、
+`available_subscribe_count`）、`/subscribe/system-reminder`（同步系统提醒设置状态）、
+`/subscribe/toggle`（微信通道开关）、`/subscribe/grant`（登记授权）。
+`remind_settings` 的 `system_reminder_enabled` / `system_reminder_time` 两列由幂等迁移补齐：
+`scripts/init_db.py` 的一次性迁移 `remind_settings_system_columns`（容器启动时自动执行、
+`schema_migrations` 打标记不重复 ALTER）+ `app/main.py` 启动兜底 `_ensure_remind_columns`，
+两条路径互相兜底、都可重复执行，**老库无需手工 SQL**。
+
+上线前置与验证：
+
+- 小程序后台「用户隐私保护指引」需声明**「日历（仅写入）」**权限，否则正式环境调用日历 API 会失败（体验版可能正常）。
+- 开发者工具不支持日历 API（会走 fail 分支给出提示），**系统提醒必须真机验证**；真机能力检测用
+  `wx.addPhoneRepeatCalendar` 函数存在性 + `canIUse`，不按环境预判。
+- 旧云函数 `miniapp/cloudfunctions/remind-caller` 已标记废弃（见文件头注释）：微信提醒现由容器内
+  APScheduler 触发（`/health` 的 `remind_mode=in-process`）。真机验证新方案通过后，可删除该目录并在
+  云开发控制台停用对应定时触发器。

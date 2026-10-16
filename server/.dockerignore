@@ -1,8 +1,25 @@
-# 不打进镜像的内容（.env 等敏感文件由 docker compose 的环境变量注入）
-__pycache__/
-*.pyc
-venv/
-.venv/
+# 不打进部署包/镜像的内容（敏感配置由部署环境变量注入，本地文件一律排除）
+# 说明：模式按构建上下文全路径匹配，所以用 **/ 前缀兜底多级目录（如 scripts/__pycache__）
+
+# 编译缓存
+**/__pycache__
+**/*.pyc
+
+# 敏感配置（保留 .env.example 供字段说明）
 .env
+.env.*
+!.env.example
+
+# 本地数据库与运行期用户内容
 *.db
-scripts/__pycache__/
+**/*.db
+uploads
+**/uploads
+
+# 版本控制与虚拟环境
+.git
+**/.git
+venv
+.venv
+**/venv
+**/.venv
