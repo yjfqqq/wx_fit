@@ -15,8 +15,9 @@
     <scroll-view
       class="ai-scroll"
       scroll-y
-      :scroll-into-view="anchorId"
-      scroll-with-animation
+      :scroll-top="scrollTop"
+      :scroll-with-animation="scrollAnim"
+      @scroll="onChatScroll"
     >
       <!-- 问题引导：渐变面板（仅空对话时展示） -->
       <view class="ask-panel" v-if="messages.length === 0">
@@ -40,7 +41,7 @@
           </view>
           <!-- AI：白卡片，无署名 -->
           <view class="msg-ai" v-else>
-            <view class="a-body">{{ m.text }}</view>
+            <view class="a-body">{{ m.text }}<text v-if="m.streaming" class="caret">▍</text></view>
             <view class="follow" v-if="m.followups && m.followups.length">
               <view
                 v-for="(f, j) in m.followups"
@@ -53,14 +54,12 @@
           </view>
         </template>
 
-        <!-- 回答中：白卡 + 三点 -->
-        <view class="msg-ai typing-card" v-if="sending">
+        <!-- 回答中：白卡 + 三点（首段文本到达后由流式气泡接手） -->
+        <view class="msg-ai typing-card" v-if="showTyping">
           <view class="typing">
             <text class="dot d1"></text><text class="dot d2"></text><text class="dot d3"></text>
           </view>
         </view>
-
-        <view :id="anchorId"></view>
       </view>
       <view class="scroll-pad"></view>
     </scroll-view>
@@ -131,14 +130,15 @@
 </template>
 
 <script setup>
-import { nextTick, ref } from "vue";
-import { onShow } from "@dcloudio/uni-app";
+import { computed, getCurrentInstance, ref } from "vue";
+import { onReady, onShow, onUnload } from "@dcloudio/uni-app";
 import AppIcon from "@/components/AppIcon.vue";
 import { aiApi } from "@/api";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { openRecord, RECORD_TAB } from "@/utils/record-intent";
 import { today } from "@/utils/date";
 import { addWaterCup } from "@/utils/water-log";
+import { streamChat } from "@/services/chat-stream";
 
 const CONVO_KEY = "fit_ai_conversations_v1";
 const CONVO_MAX = 20;
@@ -159,13 +159,57 @@ const enabled = ref(true);
 const configLoaded = ref(false);
 const historySheet = ref(false);
 const convos = ref([]);
-const anchorId = ref("");
 let convoId = null;
 let seq = 0;
+let activeStream = null; // 当前流式任务（页面卸载时中止）
+
+// ---------------- 滚动跟随 ----------------
+// 规则：默认贴底自动跟随新内容；用户上滑查看历史时暂停跟随，滑回底部自动恢复。
+const SCROLL_MAX = 999999;
+const scrollTop = ref(0);
+const scrollAnim = ref(true);
+const autoStick = ref(true);
+let scrollNudge = 0;
+let viewportH = 0;
+const instance = getCurrentInstance();
+
+/** 三点提示只在「已发送、还没出第一段文本」时显示（流式气泡出现后由光标接手） */
+const showTyping = computed(() => sending.value && !messages.value.some((m) => m.streaming));
+
+function measureViewport() {
+  uni
+    .createSelectorQuery()
+    .in(instance.proxy)
+    .select(".ai-scroll")
+    .boundingClientRect((r) => {
+      if (r && r.height) viewportH = r.height;
+    })
+    .exec();
+}
+
+/** 滚到底：scroll-view 会把超范围的值收敛到底部，交替两个超界值保证每次都能触发 */
+function scrollToBottom(smooth = false) {
+  scrollAnim.value = !!smooth;
+  scrollNudge = scrollNudge === SCROLL_MAX ? SCROLL_MAX - 1000 : SCROLL_MAX;
+  scrollTop.value = scrollNudge;
+}
+
+/** 新内容到达时的跟随：仅在用户贴着底部时滚动（上滑看历史时不打扰） */
+function followBottom(smooth = false) {
+  if (autoStick.value) scrollToBottom(smooth);
+}
+
+function onChatScroll(e) {
+  const d = e.detail || {};
+  if (!viewportH) return;
+  const distance = (d.scrollHeight || 0) - (d.scrollTop || 0) - viewportH;
+  autoStick.value = distance < 60; // 距底 60px 内视为「贴底」
+}
 
 onShow(() => {
   syncTabBar("pages/ai/assistant");
   loadConvs();
+  measureViewport();
   if (!configLoaded.value) {
     configLoaded.value = true;
     aiApi
@@ -180,6 +224,16 @@ onShow(() => {
   }
 });
 
+onReady(() => measureViewport());
+
+onUnload(() => {
+  // 页面销毁：中止未完成的流，避免回调写入已卸载的页面
+  if (activeStream) {
+    activeStream.abort();
+    activeStream = null;
+  }
+});
+
 function noop() {}
 
 function nowTime() {
@@ -187,16 +241,7 @@ function nowTime() {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-function scrollBottom() {
-  nextTick(() => {
-    anchorId.value = "";
-    nextTick(() => {
-      anchorId.value = "chat-bottom";
-    });
-  });
-}
-
-// ---------------- 发送 ----------------
+// ---------------- 发送（流式 + 打字机） ----------------
 function onConfirm() {
   const text = (input.value || "").trim();
   if (text) send(text);
@@ -218,33 +263,116 @@ function send(text) {
     time: nowTime(),
   });
   sending.value = true;
-  scrollBottom();
+  autoStick.value = true; // 主动发问 → 回到贴底跟随
+  scrollToBottom(true);
 
   const history = messages.value
     .filter((m) => m.role === "user" || (m.role === "ai" && m.text))
     .slice(-HISTORY_TURNS - 1, -1)
     .map((m) => ({ role: m.role === "ai" ? "assistant" : "user", content: m.text }));
 
-  aiApi
-    .chat({ message: content, history })
-    .then((res) => {
+  // ---- 打字机：网络按段到达，这里再按节奏逐字上屏，避免整段闪现 ----
+  let aiMsg = null; // 流式气泡（首段文本到达时创建；存代理对象保证响应式）
+  let pending = ""; // 已到达、待展示的文本缓冲
+  let streamEnded = false; // 流已结束（等缓冲排空后收尾）
+  let finalPayload = null; // done 事件负载（权威全文 + 追问）
+  let timer = null;
+
+  const ensureAiMsg = () => {
+    if (!aiMsg) {
       messages.value.push({
         id: `m${++seq}`,
         role: "ai",
-        text: res.reply,
-        followups: res.followups || [],
+        text: "",
+        followups: [],
+        streaming: true,
+        time: nowTime(),
+      });
+      aiMsg = messages.value[messages.value.length - 1];
+    }
+    return aiMsg;
+  };
+
+  const stopTimer = () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+
+  const finishStream = () => {
+    stopTimer();
+    if (finalPayload && finalPayload.reply && !aiMsg) {
+      // 没有收到任何增量（理论不出现，兜底）：整段落卡
+      messages.value.push({
+        id: `m${++seq}`,
+        role: "ai",
+        text: finalPayload.reply,
+        followups: finalPayload.followups || [],
+        streaming: false,
         time: nowTime(),
       });
       saveConversation();
-      scrollBottom();
-    })
-    .catch(() => {
-      /* 具体原因 request 层已 toast；保留用户消息方便重试 */
-    })
-    .finally(() => {
+    } else if (aiMsg) {
+      aiMsg.streaming = false;
+      if (finalPayload) {
+        // 以服务端全文为准（已 trim），避免增量拼接的边角差异
+        if (finalPayload.reply) aiMsg.text = finalPayload.reply;
+        aiMsg.followups = finalPayload.followups || [];
+      }
+      saveConversation();
+    }
+    sending.value = false;
+    followBottom(false);
+  };
+
+  const tick = () => {
+    if (!pending) {
+      if (streamEnded) finishStream();
+      return;
+    }
+    // 积压越多吐得越快：既有打字机的节奏，又不会在大段到达时明显滞后
+    const step = Math.max(1, Math.ceil(pending.length / 6));
+    ensureAiMsg().text += pending.slice(0, step);
+    pending = pending.slice(step);
+    followBottom(false);
+    if (!pending && streamEnded) finishStream();
+  };
+
+  const startTimer = () => {
+    if (!timer) timer = setInterval(tick, 40);
+  };
+
+  activeStream = streamChat({
+    message: content,
+    history,
+    onDelta: (t) => {
+      pending += t;
+      ensureAiMsg();
+      startTimer();
+    },
+    onDone: (payload) => {
+      activeStream = null;
+      finalPayload = payload;
+      streamEnded = true;
+      if (!timer && !pending) finishStream(); // 极端兜底：没有增量时直接收尾
+    },
+    onError: (detail) => {
+      activeStream = null;
+      streamEnded = true;
+      if (aiMsg) {
+        // 保留已生成内容（含还没展示完的缓冲），不留半截悬念
+        aiMsg.text += pending;
+        pending = "";
+        aiMsg.streaming = false;
+        if (aiMsg.text) saveConversation();
+      }
+      stopTimer();
       sending.value = false;
-      scrollBottom();
-    });
+      followBottom(false);
+      if (detail) uni.showToast({ title: detail, icon: "none", duration: 2000 });
+    },
+  });
 }
 
 // ---------------- 快捷记录 ----------------
@@ -298,7 +426,7 @@ function newChat() {
   if (sending.value) return;
   messages.value = [];
   convoId = null;
-  anchorId.value = "";
+  autoStick.value = true;
 }
 
 function openHistory() {
@@ -316,7 +444,8 @@ function loadConvo(c) {
   messages.value = (c.messages || []).slice();
   convoId = c.id;
   closeHistory();
-  scrollBottom();
+  autoStick.value = true;
+  scrollToBottom(true);
 }
 
 function deleteConvo(id) {
@@ -449,6 +578,23 @@ function deleteConvo(id) {
   color: var(--ink-2);
   white-space: pre-wrap;
   word-break: break-all;
+}
+/* 流式回答光标：随打字机闪烁 */
+.caret {
+  font-size: 26rpx;
+  color: var(--color-ai);
+  opacity: 0.75;
+  animation: ai-caret 1s steps(2, start) infinite;
+}
+@keyframes ai-caret {
+  50% {
+    opacity: 0.15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
 }
 .follow {
   display: flex;

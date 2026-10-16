@@ -4,7 +4,15 @@
 区别于其他 AI 能力：这里是自由文本对话，输出 JSON 里带 reply + followups（追问建议）。
 用户上下文（近 7 天体重、预算、目标）复用趋势页一键分析的 gather_stats 采集器，
 让回答基于真实记录而不是模型编造。
+
+两种出口：
+- chat_with_user：一次性返回完整 JSON（旧接口 /ai/chat，保留兼容）
+- stream_chat_with_user：NDJSON 事件流（/ai/chat/stream），从 JSON 输出里
+  增量提取 reply 字段逐段下发，实现打字机效果；结束再发 done/error 收尾
 """
+
+import json
+from collections.abc import AsyncIterator
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -12,7 +20,12 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.schemas.ai_chat import AiChatOut
 from app.services.ai_analysis import gather_stats
-from app.services.ai_client import chat_json
+from app.services.ai_client import (
+    AIStreamError,
+    chat_json,
+    stream_completion,
+    strip_markdown_fence,
+)
 
 # 对话比结构化抽取慢，放宽到 20s（其他 AI 能力是 10s）
 _CHAT_TIMEOUT = 20
@@ -93,13 +106,19 @@ def _clamp(data: dict) -> AiChatOut:
     return AiChatOut(reply=reply, followups=followups)
 
 
-async def chat_with_user(db, user_id: int, message: str, history: list) -> AiChatOut:
-    if not chat_configured():
-        raise HTTPException(503, "AI 助手暂未开通，可先在记录页手动记录")
+def build_chat_messages(db, user_id: int, message: str, history: list) -> list[dict]:
+    """组装发给模型的 messages（system 里带真实数据上下文）。流式与一次性接口共用。"""
     messages = [{"role": "system", "content": f"{SYSTEM_PROMPT}\n\n{_build_context(db, user_id)}"}]
     for turn in history[-_MAX_HISTORY:]:
         messages.append({"role": turn.role, "content": turn.content})
     messages.append({"role": "user", "content": message})
+    return messages
+
+
+async def chat_with_user(db, user_id: int, message: str, history: list) -> AiChatOut:
+    if not chat_configured():
+        raise HTTPException(503, "AI 助手暂未开通，可先在记录页手动记录")
+    messages = build_chat_messages(db, user_id, message, history)
 
     data = await chat_json(
         messages,
@@ -113,3 +132,158 @@ async def chat_with_user(db, user_id: int, message: str, history: list) -> AiCha
         return _clamp(data)
     except (ValueError, TypeError, KeyError):
         raise HTTPException(502, "这次没回答好，换个问法试试") from None
+
+
+# ---------------- 流式对话（NDJSON 事件） ----------------
+
+def extract_reply_prefix(buf: str) -> tuple[str, bool]:
+    """从（可能不完整的）模型 JSON 输出里提取 reply 字段当前已生成的内容。
+
+    返回 (已解码的文本前缀, 是否已读到 reply 字符串的收尾引号)。
+    定位不到 reply 键时返回 ("", False) —— 调用方按「暂无内容」处理。
+    只处理字符串字面量内的转义；转义序列未到齐/未知转义时停在当前位置等后续数据。
+    （导出用于单元测试）
+    """
+    key = '"reply"'
+    i = buf.find(key)
+    if i < 0:
+        return "", False
+    j = i + len(key)
+    while j < len(buf) and buf[j] in " \t\r\n":
+        j += 1
+    if j >= len(buf) or buf[j] != ":":
+        return "", False
+    j += 1
+    while j < len(buf) and buf[j] in " \t\r\n":
+        j += 1
+    if j >= len(buf) or buf[j] != '"':
+        return "", False
+    j += 1
+
+    out: list[str] = []
+    simple = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+    while j < len(buf):
+        c = buf[j]
+        if c == '"':
+            return "".join(out), True
+        if c != "\\":
+            out.append(c)
+            j += 1
+            continue
+        # ---- 转义序列 ----
+        if j + 1 >= len(buf):
+            break  # "\" 后还没数据，等下一段
+        e = buf[j + 1]
+        if e in simple:
+            out.append(simple[e])
+            j += 2
+            continue
+        if e != "u":
+            break  # 未知转义：停止（最终 json.loads 会按格式错误处理）
+        if j + 6 > len(buf):
+            break  # \uXXXX 未到齐
+        try:
+            code = int(buf[j + 2 : j + 6], 16)
+        except ValueError:
+            break
+        j += 6
+        if 0xD800 <= code <= 0xDBFF:
+            # 高代理：可能是 emoji 代理对的一半，等低代理（或按落单处理）
+            if j >= len(buf):
+                break
+            if buf[j : j + 2] == "\\u":
+                if j + 6 > len(buf):
+                    break
+                try:
+                    low = int(buf[j + 2 : j + 6], 16)
+                except ValueError:
+                    low = 0
+                if 0xDC00 <= low <= 0xDFFF:
+                    out.append(chr(0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)))
+                    j += 6
+                    continue
+            out.append("\ufffd")  # 落单代理：替换，避免后续 UTF-8 编码失败
+            continue
+        if 0xD800 <= code <= 0xDFFF:
+            out.append("\ufffd")  # 落单低代理
+            continue
+        out.append(chr(code))
+    return "".join(out), False
+
+
+def _ndjson(obj: dict) -> str:
+    """一行一个 JSON 事件；ensure_ascii=False + 兜底清洗，杜绝落单代理导致编码失败。"""
+    line = json.dumps(obj, ensure_ascii=False)
+    line = line.encode("utf-8", "replace").decode("utf-8")
+    return line + "\n"
+
+
+def _final_reply(buf: str) -> AiChatOut | None:
+    """整段收尾解析：合法 JSON 时返回清洗后的结果，否则 None。"""
+    try:
+        return _clamp(json.loads(strip_markdown_fence(buf)))
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+async def stream_chat_with_user(messages: list[dict]) -> AsyncIterator[str]:
+    """AI 对话的 NDJSON 事件流：若干 delta → done 或 error（随后关闭）。
+
+    降级规则（流一旦开始就不能再改 HTTP 状态码，所以错误都走事件）：
+    - 正常结束：整段解析成功 → done（reply + followups）；
+    - 正常结束但不是合法 JSON：能提取出正文就按「截断」保留已生成内容（followups 置空），
+      一个字都没有 → error；
+    - 中途出错：先试收尾解析（可能只是收尾阶段断流、内容已完整）；不行则
+      已产出过正文就保留，否则 → error。
+    """
+    buf = ""
+    emitted = 0
+    try:
+        async for frag in stream_completion(
+            messages,
+            settings.AI_MODEL,
+            _CHAT_TIMEOUT,
+            timeout_msg="回复超时了，再问一次试试",
+            unavailable_msg="AI 助手暂时不可用，请稍后再试",
+        ):
+            buf += frag
+            prefix, _complete = extract_reply_prefix(buf)
+            if prefix:
+                shown = prefix[:_MAX_REPLY_LEN]
+                if len(shown) > emitted:
+                    yield _ndjson({"type": "delta", "text": shown[emitted:]})
+                    emitted = len(shown)
+    except AIStreamError as e:
+        out = _final_reply(buf)
+        if out is not None:
+            yield _ndjson({"type": "done", "reply": out.reply, "followups": out.followups})
+            return
+        if emitted == 0:
+            yield _ndjson({"type": "error", "code": e.code, "detail": e.detail})
+            return
+        prefix, _ = extract_reply_prefix(buf)
+        yield _ndjson(
+            {
+                "type": "done",
+                "reply": (prefix or "").strip()[:_MAX_REPLY_LEN],
+                "followups": [],
+            }
+        )
+        return
+
+    out = _final_reply(buf)
+    if out is not None:
+        yield _ndjson({"type": "done", "reply": out.reply, "followups": out.followups})
+        return
+    prefix, _ = extract_reply_prefix(buf)
+    if prefix.strip():
+        # JSON 违规但正文可救（如 max_tokens 截断）：返回已生成内容，不整段丢弃
+        yield _ndjson(
+            {
+                "type": "done",
+                "reply": prefix.strip()[:_MAX_REPLY_LEN],
+                "followups": [],
+            }
+        )
+        return
+    yield _ndjson({"type": "error", "code": 502, "detail": "这次没回答好，换个问法试试"})
