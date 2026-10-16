@@ -1,8 +1,9 @@
 # 后端生产部署流水线
 #
-# 触发：仅 main 分支且 server/** 有变化时（PR 合并/直接推送都会命中）
-# 流程：测试（编译 + 单测）→ 通过后 SSH 部署 → 备份 → rsync → 构建重启 → 双端健康检查
-# 任何一步失败即整个 workflow 失败，不会假装成功。
+# 触发：main 分支上 server/** 或本 workflow 文件有变化时自动触发；
+#       也支持在 Actions 页面手动触发（workflow_dispatch）。
+# 流程：测试（编译 + 单测）→ 通过后 SSH 部署 → 备份（自动只保留最近 5 份）→ rsync →
+#       构建重启 → 双端健康检查。任何一步失败即整个 workflow 失败，不会假装成功。
 #
 # 需要在仓库「Settings → Secrets and variables → Actions」配置：
 #   SERVER_HOST    生产服务器地址（IP 或域名，SSH 端口默认 22）
@@ -19,6 +20,9 @@ on:
     branches: [main]
     paths:
       - "server/**"
+      # 部署流程自身的改动也要能触发（手动触发入口见 workflow_dispatch）
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
 
 # 生产部署串行：同一时间只允许一个部署在跑，且不打断进行中的部署
 concurrency:
@@ -84,7 +88,7 @@ jobs:
       - name: 验证 SSH 连接
         run: ssh -o BatchMode=yes deploy-target 'echo "SSH 连接成功：$(whoami)@$(hostname)"'
 
-      - name: 备份现有部署
+      - name: 备份现有部署（只保留最近 5 份）
         run: |
           ssh -o BatchMode=yes deploy-target '
             set -euo pipefail
@@ -94,6 +98,15 @@ jobs:
               echo "已备份：/opt/apps/backend/server_backup_${ts}"
             else
               echo "目标目录不存在，跳过备份（首次部署）"
+            fi
+            # 备份轮转：按修改时间倒序，只保留最近 5 个 server_backup_*，更旧的删除；
+            # 一次都没有时（ls 无匹配）静默跳过，不算失败
+            cd /opt/apps/backend
+            if ls server_backup_* >/dev/null 2>&1; then
+              ls -1dt server_backup_* | tail -n +6 | while read -r old; do
+                rm -rf -- "$old"
+                echo "已清理旧备份：$old"
+              done
             fi
           '
 
