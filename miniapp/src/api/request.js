@@ -1,10 +1,14 @@
 /**
- * 统一请求封装
+ * 统一请求封装（所有请求直达正式后端，地址见 ../config 的 BASE_URL）
  * - 自动带 token
  * - 401 时清掉本地 token 并重新走登录
  * - 统一错误提示
+ *
+ * 正式环境：https://api.kglog.cn（微信小程序后台需配 request 合法域名）。
+ * 登录：wx.login 拿临时 code → 后端 code2session 换 openid，
+ * AppSecret 只存在服务端，前端不保存任何密钥。
  */
-import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE } from "../config";
+import { BASE_URL } from "../config";
 
 // token 过期时，所有并发请求共享同一个「重新登录」Promise。
 // 之前用布尔锁，第一个请求去登录、其余的直接 reject("未登录")，
@@ -36,33 +40,28 @@ function toast(msg) {
   uni.showToast({ title: msg, icon: "none", duration: 2000 });
 }
 
-function cloudPath(url, method, data) {
-  const path = "/api/v1" + url;
-  if (method !== "GET" || !data || Object.keys(data).length === 0) return path;
-
-  const query = Object.entries(data)
-    .filter(([, value]) => value !== undefined && value !== null && value !== "")
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-    .join("&");
-  return query ? `${path}?${query}` : path;
+/** GET 查询参数：剔除空值，避免后端把空串当非法布尔/数字解析（如 steps_authorized=""） */
+function queryOf(data) {
+  if (!data) return undefined;
+  const entries = Object.entries(data).filter(
+    ([, value]) => value !== undefined && value !== null && value !== ""
+  );
+  return entries.length ? Object.fromEntries(entries) : undefined;
 }
+
+// 客户端超时 20s：覆盖服务端 AI 最长耗时（视觉识别 12s）+ 网络余量
+const TIMEOUT_MS = 20000;
 
 function request(method, url, data = {}, _retry = true) {
   return new Promise((resolve, reject) => {
-    if (typeof wx === "undefined" || !wx.cloud) {
-      toast("当前微信基础库不支持云托管调用");
-      reject(new Error("当前微信基础库不支持云托管调用"));
-      return;
-    }
-
     const token = getToken();
-    wx.cloud.callContainer({
-      config: { env: CLOUD_ENV_ID },
-      path: cloudPath(url, method, data),
+    uni.request({
+      url: BASE_URL + url,
       method,
-      data: method === "GET" ? undefined : data,
+      // GET 时 data 由 uni 自动拼成 query string；先剔除空值
+      data: method === "GET" ? queryOf(data) : data,
+      timeout: TIMEOUT_MS,
       header: {
-        "X-WX-SERVICE": CLOUD_SERVICE,
         "Content-Type": "application/json",
         Authorization: token ? `Bearer ${token}` : "",
       },
@@ -88,40 +87,47 @@ function request(method, url, data = {}, _retry = true) {
         reject(new Error(detail || `HTTP ${status}`));
       },
       fail: (err) => {
-        toast("云托管连接失败，请检查服务状态");
+        toast("网络连接失败，请检查网络后重试");
         reject(err);
       },
     });
   });
 }
 
-export async function doLogin() {
+/** 微信静默登录：wx.login 拿 code → 后端 code2session 换 openid 与 token */
+export function doLogin() {
   return new Promise((resolve, reject) => {
-    if (typeof wx === "undefined" || !wx.cloud) {
-      reject(new Error("当前微信基础库不支持云托管调用"));
-      return;
-    }
-
-    wx.cloud.callContainer({
-      config: { env: CLOUD_ENV_ID },
-      path: "/api/v1/auth/login",
-      method: "POST",
-      header: {
-        "X-WX-SERVICE": CLOUD_SERVICE,
-        "Content-Type": "application/json",
-      },
-      // 后端模型仍要求 code 字段；云托管登录实际使用网关注入的 x-wx-openid。
-      data: { code: "cloudrun" },
-      success: (res) => {
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          setToken(res.data.token);
-          resolve(res.data);
+    uni.login({
+      provider: "weixin",
+      success: (loginRes) => {
+        if (!loginRes || !loginRes.code) {
+          reject(new Error("微信登录失败：未拿到 code"));
           return;
         }
-        const detail = res.data && (res.data.detail || res.data.message);
-        reject(new Error(detail || `登录接口异常（HTTP ${res.statusCode}）`));
+        uni.request({
+          url: BASE_URL + "/auth/login",
+          method: "POST",
+          data: { code: loginRes.code },
+          timeout: TIMEOUT_MS,
+          header: { "Content-Type": "application/json" },
+          success: (res) => {
+            if (
+              res.statusCode >= 200 &&
+              res.statusCode < 300 &&
+              res.data &&
+              res.data.token
+            ) {
+              setToken(res.data.token);
+              resolve(res.data);
+              return;
+            }
+            const detail = res.data && (res.data.detail || res.data.message);
+            reject(new Error(detail || `登录接口异常（HTTP ${res.statusCode}）`));
+          },
+          fail: reject,
+        });
       },
-      fail: reject,
+      fail: (err) => reject(new Error((err && err.errMsg) || "微信登录调用失败")),
     });
   });
 }
@@ -154,7 +160,7 @@ function uploadFile(url, filePath, name = "file") {
         }
       },
       fail: (err) => {
-        toast("网络连接失败，请检查后端是否启动");
+        toast("网络连接失败，请检查网络后重试");
         reject(err);
       },
     });

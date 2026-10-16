@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class PhotoIn(BaseModel):
-    # 小于 callContainer 的 100KiB 文本请求体限制，含 JSON 包装仍有余量。
+    # 前端压缩上限 90KiB（见 miniapp/src/utils/food-photo.js），含 JSON 包装仍有余量。
     image_base64: str = Field(min_length=16, max_length=90 * 1024)
 
 

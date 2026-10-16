@@ -21,10 +21,10 @@ class LoginOut(BaseModel):
 
 
 class AvatarBase64In(BaseModel):
-    """头像 base64 上传（走 wx.cloud.callContainer 通道，绕开小程序域名白名单）
+    """头像 base64 上传（JSON 通道提交，前端压至 90KiB 内）
 
     data 可以是纯 base64 字符串，也可以是 `data:image/png;base64,xxx` 形式。
-    受云托管「文本请求体 ≤ 100KiB」限制，前端需先压缩。
+    服务端限制 96KiB，前端需先压缩。
     """
 
     data: str

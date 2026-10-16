@@ -1,16 +1,12 @@
 <script setup>
 import { onLaunch } from "@dcloudio/uni-app";
 import { useUserStore } from "@/store/user";
-import { CLOUD_ENV_ID } from "@/config";
 
 onLaunch(() => {
+  // 后端请求统一走 src/config.js 的 BASE_URL（正式环境 https://api.kglog.cn），
+  // 不再使用微信云托管通道（wx.cloud）。
   const user = useUserStore();
   user.restore();
-
-  // 微信云托管初始化；后续登录通过 callContainer 获取可信 openid。
-  if (typeof wx !== "undefined" && wx.cloud) {
-    wx.cloud.init({ env: CLOUD_ENV_ID });
-  }
 });
 </script>
 

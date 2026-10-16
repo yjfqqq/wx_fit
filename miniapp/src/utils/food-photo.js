@@ -1,4 +1,4 @@
-// 照片通过现有云托管 JSON 通道发送，预留 JSON 字段与请求包装空间。
+// 照片经统一 API 以 JSON base64 发送，预留 JSON 字段与请求包装空间。
 export const MAX_PHOTO_BASE64 = 90 * 1024;
 
 function readBase64(filePath) {

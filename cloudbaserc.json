@@ -15,7 +15,7 @@
           "containerPort": 8000,
           "uploadType": "image",
           "envVariables": {
-            "TRUST_OPENID_HEADER": "true"
+            "TRUST_OPENID_HEADER": "false"
           },
           "cpu": 0.5,
           "mem": 1,

@@ -104,7 +104,7 @@ class Settings(BaseSettings):
     AI_API_BASE: str = "https://api.deepseek.com/v1"
     AI_API_KEY: str = ""
     AI_MODEL: str = "deepseek-chat"
-    # 秒。小程序端 callContainer 超时 15s，这里要留出余量
+    # 秒。小程序端请求超时 20s（miniapp/src/api/request.js），这里要留出余量
     AI_TIMEOUT: int = 10
 
     # 拍照识别复用 AI_API_BASE / AI_API_KEY（DeepSeek），只单独选择视觉模型。

@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 # 允许的头像图片类型与文件大小上限（2MB）
 _ALLOWED_AVATAR_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 _MAX_AVATAR_BYTES = 2 * 1024 * 1024
-# wx.cloud.callContainer 文本请求体上限 100KiB，base64 再留点余量给 JSON 包装
+# 头像 base64 上限 96KiB：前端压缩后上传，留出 JSON 包装余量
 _MAX_AVATAR_B64_CHARS = 96 * 1024
 _MIME_BY_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
 _SAFE_FILENAME = re.compile(r"[\w.\-]+")
@@ -217,7 +217,7 @@ def upload_avatar(
 @router.post(
     "/avatar-base64",
     response_model=ProfileOut,
-    summary="上传头像（base64，走 wx.cloud.callContainer，不受域名白名单限制）",
+    summary="上传头像（base64 JSON 提交，前端先压缩）",
 )
 def upload_avatar_base64(
     body: AvatarBase64In,
@@ -256,7 +256,7 @@ def upload_avatar_base64(
 @router.get(
     "/avatar-data",
     response_model=AvatarDataOut,
-    summary="取当前头像的 data URI（同样走 callContainer，无需域名白名单）",
+    summary="取当前头像的 data URI",
 )
 def get_avatar_data(user: User = Depends(get_current_user)):
     # 优先取库存的二进制（持久化，不随容器重建丢失）

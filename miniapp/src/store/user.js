@@ -4,7 +4,7 @@ import { clearToken, doLogin, getToken } from "@/api/request";
 import { BASE_URL } from "@/config";
 
 const staticRoot = BASE_URL.replace(/\/api\/v1\/?$/, "");
-// 头像 data URI 的本地缓存：接口又大又慢（base64 走 callContainer），
+// 头像 data URI 的本地缓存：头像接口数据量大（base64，压缩后仍近百 KB），
 // 先用缓存秒显，接口在后台刷新。拿到空（容器回收）时保留旧图。
 const AVATAR_CACHE_KEY = "fit_avatar_cache";
 
@@ -21,7 +21,7 @@ export const useUserStore = defineStore("user", {
     token: "",
     profile: null,
     goal: null,
-    // 头像走后端经 callContainer 返回的 data URI（无需域名白名单）
+    // 头像走后端返回的 data URI（<image> 直接可用，无需图片外链域名）
     avatarDataUri: "",
   }),
   getters: {
@@ -69,8 +69,8 @@ export const useUserStore = defineStore("user", {
       this.goal = await authApi.setGoal(data);
     },
     /**
-     * 经 callContainer 取头像的 data URI。
-     * 头像存在容器磁盘上，云托管扩缩容/重启后可能被回收，
+     * 取头像的 data URI。
+     * 服务端磁盘可能回收头像文件（头像二进制已入库为主存储），
      * 那时后端返回空 data_uri——**保留缓存里的旧图继续展示**，不清空。
      */
     async loadAvatarData() {
