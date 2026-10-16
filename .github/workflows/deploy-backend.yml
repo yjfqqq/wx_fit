@@ -1,0 +1,153 @@
+# 后端生产部署流水线
+#
+# 触发：仅 main 分支且 server/** 有变化时（PR 合并/直接推送都会命中）
+# 流程：测试（编译 + 单测）→ 通过后 SSH 部署 → 备份 → rsync → 构建重启 → 双端健康检查
+# 任何一步失败即整个 workflow 失败，不会假装成功。
+#
+# 需要在仓库「Settings → Secrets and variables → Actions」配置：
+#   SERVER_HOST    生产服务器地址（IP 或域名，SSH 端口默认 22）
+#   SERVER_USER    部署用户（需有 /opt/apps/backend 目录写权限）
+#   SERVER_SSH_KEY 部署私钥（与服务器 authorized_keys 对应，建议 ed25519）
+#
+# 服务器前置条件：已安装 rsync、docker（含 docker compose 插件），
+# 且 /opt/apps/backend/server 下已有 .env 与 compose.yaml（两者不会被部署覆盖）。
+
+name: Deploy Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+
+# 生产部署串行：同一时间只允许一个部署在跑，且不打断进行中的部署
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: 后端（编译 + 单测）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 语法编译检查
+        run: python -m compileall -q app scripts tests
+
+      - name: 运行单元测试
+        run: python -m unittest discover -s tests -v
+
+  deploy:
+    name: 部署到生产
+    needs: test # 测试不通过时不会进入部署阶段
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_USER: ${{ secrets.SERVER_USER }}
+      SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 配置 SSH 私钥
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SERVER_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # 预写 known_hosts（失败也不阻塞，下面 accept-new 会兜底）
+          ssh-keyscan -H "$SERVER_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $SERVER_HOST
+            User $SERVER_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking accept-new
+            ServerAliveInterval 30
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: 验证 SSH 连接
+        run: ssh -o BatchMode=yes deploy-target 'echo "SSH 连接成功：$(whoami)@$(hostname)"'
+
+      - name: 备份现有部署
+        run: |
+          ssh -o BatchMode=yes deploy-target '
+            set -euo pipefail
+            ts=$(date +%Y%m%d%H%M%S)
+            if [ -d /opt/apps/backend/server ]; then
+              cp -a /opt/apps/backend/server "/opt/apps/backend/server_backup_${ts}"
+              echo "已备份：/opt/apps/backend/server_backup_${ts}"
+            else
+              echo "目标目录不存在，跳过备份（首次部署）"
+            fi
+          '
+
+      - name: rsync 同步代码
+        run: |
+          # --delete 让远端与仓库保持一致；被 --exclude 排除的文件不会传输、也不会被删除
+          rsync -az --delete \
+            --exclude='.env' \
+            --exclude='compose.yaml' \
+            --exclude='uploads/' \
+            --exclude='*.db' \
+            --exclude='__pycache__/' \
+            --exclude='*.pyc' \
+            -e "ssh -F $HOME/.ssh/config" \
+            server/ deploy-target:/opt/apps/backend/server/
+
+      - name: 构建并重启服务
+        run: |
+          ssh -o BatchMode=yes deploy-target '
+            set -euo pipefail
+            cd /opt/apps/backend/server
+            docker compose build backend
+            docker compose up -d --force-recreate backend
+          '
+
+      - name: 本地健康检查（服务器本机）
+        run: |
+          # 等待服务就绪：最多 12 次 × 5 秒；始终起不来则本步骤失败
+          ssh -o BatchMode=yes deploy-target '
+            set -euo pipefail
+            for i in $(seq 1 12); do
+              if curl --fail --silent --show-error --max-time 15 http://127.0.0.1:8000/health; then
+                echo ""
+                echo "本地健康检查通过（第 ${i} 次尝试）"
+                exit 0
+              fi
+              echo "第 ${i} 次未就绪，5 秒后重试…"
+              sleep 5
+            done
+            echo "60 秒内服务仍未就绪"
+            exit 1
+          '
+
+      - name: 公网健康检查
+        run: |
+          # 从 runner 上检查公网域名：最多 6 次 × 5 秒
+          for i in $(seq 1 6); do
+            if curl --fail --silent --show-error --max-time 15 https://api.kglog.cn/health; then
+              echo ""
+              echo "公网健康检查通过（第 ${i} 次尝试）"
+              exit 0
+            fi
+            echo "第 ${i} 次未通过，5 秒后重试…"
+            sleep 5
+          done
+          echo "公网健康检查失败"
+          exit 1
