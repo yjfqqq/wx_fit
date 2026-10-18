@@ -317,8 +317,8 @@ async def stream_chat_with_user(messages: list[dict]) -> AsyncIterator[str]:
             )
             out = _clamp(data)
         except HTTPException as e:
-            yield _ndjson({"type": "error", "code": e.status_code, "detail": e.detail})
-            return
+            # 格式修复是补救步骤，失败时保留首次输出异常的提示。
+            logger.warning("AI 对话格式修复失败（状态码=%s）", e.status_code)
         except (ValueError, TypeError, KeyError):
             pass
         else:
