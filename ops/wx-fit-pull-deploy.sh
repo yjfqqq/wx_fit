@@ -39,7 +39,7 @@ FAILED_SHA=""
 if [ "$MODE" = "--retry" ]; then rm -f "$FAILED_FILE"; FAILED_SHA=""; MODE="run"; fi
 if [ "$MODE" != "--check" ] && [ -n "$FAILED_SHA" ] && [ "$TARGET_SHA" = "$FAILED_SHA" ]; then die "该提交上次部署失败，已停止自动重试。修复原因后手动运行 --retry。"; fi
 EXCLUDES=(--exclude='.env' --exclude='compose.yaml' --exclude='compose.yml' --exclude='docker-compose.yaml' --exclude='docker-compose.yml' --exclude='uploads/' --exclude='*.db' --exclude='__pycache__/' --exclude='*.pyc' --exclude='.git/')
-CHANGES="$(rsync -a --checksum --dry-run --delete --itemize-changes --out-format='%i %n' "${EXCLUDES[@]}" "$SOURCE_DIR/server/" "$PROD_DIR/")"
+CHANGES="$(rsync -rcn --delete --itemize-changes --out-format='%i %n' "${EXCLUDES[@]}" "$SOURCE_DIR/server/" "$PROD_DIR/")"
 if [ "$MODE" = "--check" ]; then
   log "成功提交：${SUCCESS_SHA:-未建立}；失败提交：${FAILED_SHA:-无}"
   if [ -n "$CHANGES" ]; then log "只读同步预览："; printf '%s\n' "$CHANGES"; else log "生产代码与批准提交一致，无需重建。"; fi
