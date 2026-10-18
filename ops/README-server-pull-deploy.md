@@ -28,7 +28,7 @@ chmod 644 /home/ubuntu/.ssh/wx_fit_deploy_key.pub
 ### 2. 严格校验 GitHub SSH 主机
 
 ```bash
-curl -fsSL https://api.github.com/meta | python3 -c 'import json,sys; d=json.load(sys.stdin); print("\\n".join("github.com "+k for k in d["ssh_keys"]))' > /home/ubuntu/.ssh/known_hosts
+curl -fsSL https://api.github.com/meta | python3 -c 'import json,sys; d=json.load(sys.stdin); print("\n".join("github.com "+k for k in d["ssh_keys"]))' > /home/ubuntu/.ssh/known_hosts
 chmod 600 /home/ubuntu/.ssh/known_hosts
 cat > /home/ubuntu/.ssh/config <<'EOF'
 Host github.com
