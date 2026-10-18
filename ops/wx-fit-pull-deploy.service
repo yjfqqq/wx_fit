@@ -1,0 +1,16 @@
+[Unit]
+Description=wx_fit server-pull deployment (one shot)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+SupplementaryGroups=docker
+Environment=HOME=/home/ubuntu
+Environment=GIT_TERMINAL_PROMPT=0
+ExecStart=/usr/local/sbin/wx-fit-pull-deploy
+TimeoutStartSec=20min
+Nice=10

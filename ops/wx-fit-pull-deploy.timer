@@ -1,0 +1,12 @@
+[Unit]
+Description=Poll CI-approved wx_fit deployment commit
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=2min
+AccuracySec=15s
+Persistent=true
+Unit=wx-fit-pull-deploy.service
+
+[Install]
+WantedBy=timers.target
