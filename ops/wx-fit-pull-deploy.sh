@@ -26,16 +26,22 @@ flock -n 9 || { log "已有任务运行，本次跳过。"; exit 0; }
 origin_url="$(git -C "$SOURCE_DIR" remote get-url origin)"
 [[ "$origin_url" == "$EXPECTED_ORIGIN" ]] || die "Git origin 不符合预期：$origin_url"
 [[ -z "$(git -C "$SOURCE_DIR" status --porcelain)" ]] || die "拉取目录有本地修改，拒绝覆盖"
-docker compose -f "$PROD_DIR/compose.yaml" -p fit-backend config --services | grep -Fxq "$SERVICE" || die "Compose 中找不到服务 $SERVICE"
+docker compose -f "$PROD_DIR/compose.yaml" config --services | grep -Fxq "$SERVICE" || die "Compose 中找不到服务 $SERVICE"
 log "拉取 CI 批准分支 deploy-approved"
-git -C "$SOURCE_DIR" fetch --no-tags origin "refs/heads/deploy-approved:refs/remotes/origin/deploy-approved"
+git -C "$SOURCE_DIR" fetch --no-tags origin "refs/heads/main:refs/remotes/origin/main" "refs/heads/deploy-approved:refs/remotes/origin/deploy-approved"
 TARGET_SHA="$(git -C "$SOURCE_DIR" rev-parse "refs/remotes/origin/deploy-approved^{commit}")"
+if ! git -C "$SOURCE_DIR" merge-base --is-ancestor "$TARGET_SHA" refs/remotes/origin/main; then
+  die "deploy-approved 指向的提交不属于 main 历史，拒绝部署"
+fi
 git -C "$SOURCE_DIR" checkout --detach "$TARGET_SHA" >/dev/null
 log "批准提交：$TARGET_SHA"
 SUCCESS_SHA=""
 FAILED_SHA=""
 [ ! -f "$SUCCESS_FILE" ] || SUCCESS_SHA="$(cat "$SUCCESS_FILE")"
 [ ! -f "$FAILED_FILE" ] || FAILED_SHA="$(cat "$FAILED_FILE")"
+if [ -n "$SUCCESS_SHA" ] && [ "$TARGET_SHA" != "$SUCCESS_SHA" ] && ! git -C "$SOURCE_DIR" merge-base --is-ancestor "$SUCCESS_SHA" "$TARGET_SHA"; then
+  die "目标版本不是上次成功版本的后代，拒绝自动降级；请人工审查后处理回滚"
+fi
 if [ "$MODE" = "--retry" ]; then rm -f "$FAILED_FILE"; FAILED_SHA=""; MODE="run"; fi
 if [ "$MODE" != "--check" ] && [ -n "$FAILED_SHA" ] && [ "$TARGET_SHA" = "$FAILED_SHA" ]; then die "该提交上次部署失败，已停止自动重试。修复原因后手动运行 --retry。"; fi
 EXCLUDES=(--exclude='.env' --exclude='compose.yaml' --exclude='compose.yml' --exclude='docker-compose.yaml' --exclude='docker-compose.yml' --exclude='uploads/' --exclude='*.db' --exclude='__pycache__/' --exclude='*.pyc' --exclude='.git/')
