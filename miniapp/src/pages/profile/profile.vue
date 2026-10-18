@@ -75,31 +75,16 @@
       </view>
     </template>
 
-    <view class="grp">目标与测算</view>
     <view class="card menu-list-card">
       <view class="menu" @click="goInfo"><view class="menu-left"><view class="menu-ico profile"><AppIcon name="user-edit" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">个人资料</text><text class="menu-sub">{{ profileSummary }}</text></view></view><text class="status-pill" v-if="!profileDone">去完善</text><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="flag" size="38" color="var(--icon-exercise)" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="goPlan"><view class="menu-left"><view class="menu-ico calorie"><AppIcon name="calculator" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">我的热量测算</text><text class="menu-sub">{{ planSub }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="report-analytics" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
-      <navigator url="/pages/trend/trend" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="chart-line" size="38" color="var(--icon-weight)" /></view><view class="menu-txt"><text class="menu-title">数据趋势</text><text class="menu-sub">体重 · 体脂 · 腰围 · 热量收支</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
-    </view>
-
-    <view class="grp">数据与设置</view>
-    <view class="card menu-list-card">
-      <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico unit"><AppIcon name="weight" size="38" color="var(--icon-ai)" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
       <view class="menu" @click="goHealth"><view class="menu-left"><view class="menu-ico health"><AppIcon name="heartbeat" size="38" color="var(--icon-danger)" /></view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ healthSummary }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="exportCsv"><view class="menu-left"><view class="menu-ico data"><AppIcon name="database-export" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">导出数据（CSV）</text><text class="menu-sub">把记录带走，随时可查</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="flag" size="38" color="var(--icon-exercise)" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
+      <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="report-analytics" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
       <view class="menu" @click="goRemind" role="button" aria-label="打卡提醒设置"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">打卡提醒</text><text class="menu-sub" :class="{ on: remindOn }">{{ remindText }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="showHelp"><view class="menu-left"><view class="menu-ico help"><AppIcon name="help-circle" size="38" /></view><view class="menu-txt"><text class="menu-title">使用帮助</text><text class="menu-sub">记录和目标设置说明</text></view></view><AppIcon name="chevron-right" size="36" /></view>
+      <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico unit"><AppIcon name="weight" size="38" color="var(--icon-ai)" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
       <view class="menu clear-data" :class="{ disabled: clearingData }" @click="confirmClearData" role="button" :aria-disabled="clearingData"><view class="menu-left"><view class="menu-ico clear"><AppIcon name="alert-circle" size="38" variant="danger" /></view><view class="menu-txt"><text class="menu-title danger">清除数据</text><text class="menu-sub">删除全部体重、饮食、运动和步数记录</text></view></view><text class="clear-status" v-if="clearingData">清除中…</text><AppIcon v-else name="chevron-right" size="36" /></view>
     </view>
 
-    <view class="disclaimer">本工具仅用于个人数据记录，食物热量为估算值，不构成医疗建议</view>
-
-    <!-- ICP 备案号：微信要求小程序内必须展示；点击整行可复制后到工信部网站核验 -->
-    <view class="icp" @click="copyIcp" role="button" aria-label="复制备案号">
-      <text class="icp-num">{{ ICP_NUMBER }}</text>
-    </view>
     <view class="safearea" />
   </view>
 </template>
@@ -108,7 +93,6 @@
 import { ref, computed, watchEffect } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { authApi, recordApi, statsApi, subscribeApi } from "@/api";
-import { BASE_URL } from "@/api/request";
 import { useUserStore } from "@/store/user";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { today } from "@/utils/date";
@@ -121,7 +105,6 @@ import {
   weightUnitLabel,
 } from "@/utils/weight-unit";
 import { pauseWerunAutoSync } from "@/utils/werun";
-import { ICP_NUMBER, ICP_QUERY_URL } from "@/config";
 import AppIcon from "@/components/AppIcon.vue";
 import T from "@/styles/tokens";
 
@@ -186,12 +169,6 @@ const profileSummary = computed(() => {
   if (f.height_cm) parts.push(f.height_cm + "cm");
   parts.push(activityLabels[f.activity_level - 1] || activityLabels[0]);
   return parts.join(" · ");
-});
-// 资料不全时 plan.bmr 为 null，直接用 Math.round 会抛错，这里统一兜底
-const planSub = computed(() => {
-  const p = plan.value;
-  if (!p || p.bmr == null || p.tdee == null) return "补全资料后自动测算每日预算";
-  return `BMR ${Math.round(p.bmr)} · TDEE ${Math.round(p.tdee)} 千卡`;
 });
 // 「我的健康档案」菜单摘要：BMI 是档案的主指标，缺资料时退化成引导文案
 const healthSummary = computed(() => {
@@ -355,9 +332,6 @@ function goGoal() {
 function goInfo() {
   uni.navigateTo({ url: "/pages/profile/info" });
 }
-function goPlan() {
-  uni.navigateTo({ url: "/pages/profile/plan" });
-}
 function changeWeightUnit(unit) {
   if (weightUnit.value === unit) return;
   setWeightUnit(unit);
@@ -369,14 +343,6 @@ function goCustom() {
 function goHealth() {
   uni.navigateTo({ url: "/pages/profile/health" });
 }
-function showHelp() {
-  uni.showModal({
-    title: "使用帮助",
-    content: "每天记录体重和饮食，系统会根据你的目标生成热量预算与趋势数据。",
-    showCancel: false,
-  });
-}
-
 function showConfirm(options) {
   return new Promise((resolve) => {
     uni.showModal({
@@ -444,27 +410,6 @@ async function confirmClearData() {
   if (toastOptions) uni.showToast(toastOptions);
 }
 
-function exportCsv() {
-  uni.showLoading({ title: "导出中" });
-  uni.downloadFile({
-    // BASE_URL 已含 /api/v1，直接拼接；下载域名需在小程序后台配 downloadFile 合法域名
-    url: `${BASE_URL}/export/records.csv?days=365`,
-    header: { Authorization: `Bearer ${uni.getStorageSync("token")}` },
-    success: (res) => {
-      if (res.statusCode === 200) {
-        uni.openDocument({
-          filePath: res.tempFilePath,
-          showMenu: true,
-          fail: () => uni.showToast({ title: "当前环境无法预览文件", icon: "none" }),
-        });
-      } else {
-        uni.showToast({ title: "导出失败", icon: "none" });
-      }
-    },
-    fail: () => uni.showToast({ title: "网络错误", icon: "none" }),
-    complete: () => uni.hideLoading(),
-  });
-}
 // 每日打卡提醒：统一走「打卡提醒」设置页（系统每日提醒 + 微信智能提醒双通道）
 function goRemind() {
   uni.navigateTo({ url: "/pages/profile/remind" });
@@ -513,26 +458,6 @@ onShow(() => {
   load();
 });
 
-/**
- * 复制备案号到剪贴板
- * 小程序 web-view 只能加载自己业务域名下的页面，无法内联跳转工信部站点，
- * 所以用「复制备案号 + 提示查询入口」的方式满足备案号可核验的要求。
- */
-function copyIcp() {
-  uni.setClipboardData({
-    data: ICP_NUMBER,
-    success: () => {
-      // setClipboardData 自带 toast，这里只补一条查询入口提示
-      uni.showModal({
-        title: "备案号已复制",
-        content: `可到工信部备案查询系统核验：${ICP_QUERY_URL}`,
-        confirmText: "知道了",
-        showCancel: false,
-      });
-    },
-    fail: () => uni.showToast({ title: "复制失败", icon: "none" }),
-  });
-}
 </script>
 
 <style scoped lang="scss">
@@ -637,16 +562,6 @@ button.hero-avatar-btn::after { display: none; }
   .hl { color: var(--brand); font-weight: 700; }
   .num { font-variant-numeric: tabular-nums; }
 }
-/* 分组标题 */
-.grp {
-  font-size: 23rpx;
-  font-weight: 700;
-  color: var(--ink-3);
-  letter-spacing: 0.6rpx;
-  /* 分组标题：上接上一张卡（--gap-card），下接下一张卡（卡片自带 margin-top） */
-  padding: var(--gap-card) var(--pad-x) 0;
-}
-
 /* 底部安全区：避免 iPhone 横条压住最后一项 */
 .safearea {
   height: 24rpx;
@@ -1137,11 +1052,8 @@ button.btn {
   &.profile { background: var(--icon-water-bg); }
   &.goal { background: var(--icon-exercise-bg); }
   &.unit { background: var(--icon-ai-bg); }
-  &.calorie { background: var(--icon-warn-bg); }
   &.week { background: var(--icon-water-bg); }
-  &.data { background: var(--icon-water-bg); }
   &.health { background: var(--surface-2); }
-  &.help { background: var(--surface-2); }
   &.clear { background: var(--red-tint); }
 }
 .menu-txt {
@@ -1222,23 +1134,4 @@ button.btn {
   padding: 16rpx 20rpx;
 }
 
-.disclaimer {
-  margin: 24rpx var(--pad-x) 0;
-  font-size: 20rpx;
-  color: var(--ink-3);
-  text-align: center;
-}
-
-/* ICP 备案号：居中一行 */
-.icp {
-  margin: 16rpx var(--pad-x) 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.icp-num {
-  font-size: 20rpx;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
 </style>

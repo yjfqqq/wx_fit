@@ -17,7 +17,7 @@ const LIST = [
   },
   {
     pagePath: "/pages/ai/assistant",
-    text: "AI 助手",
+    text: "助手",
     icon: "/static/tabbar/tab_ai_gray.png",
     iconActive: "/static/tabbar/tab_ai_brand.png",
   },

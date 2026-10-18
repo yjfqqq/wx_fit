@@ -118,6 +118,8 @@ npm run dev:mp-weixin
 
 ## 关键配置（server/.env）
 
+相册保存还需要微信侧配置：在微信公众平台的「用户隐私保护指引」中，声明保存图片到用户相册及用途（例如：用户主动保存周报图片），提交并生效。客户端在用户点击保存时通过 `wx.requirePrivacyAuthorize` 同步隐私同意，再调用 `wx.saveImageToPhotosAlbum`。隐私声明未覆盖相册保存时，仅修改代码或在手机中打开相册权限不能解决 `privacy api banned` / `api scope is not declared in the privacy agreement`。保存失败的具体原因可在开发者工具 Console 中查看 `[周报海报] 保存失败` 的 `stage` 和 `errMsg`。
+
 | 配置 | 说明 |
 |---|---|
 | `DB_ENGINE` | `mysql`（正式）或 `sqlite`（本机无 MySQL 时体验用） |

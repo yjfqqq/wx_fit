@@ -15,9 +15,9 @@ import { BASE_URL } from "../config";
 // 首页同时发好几个请求时会大面积失败。
 let loginPromise = null;
 
-function relogin() {
+export function doLogin() {
   if (!loginPromise) {
-    loginPromise = doLogin().finally(() => {
+    loginPromise = performLogin().finally(() => {
       loginPromise = null;
     });
   }
@@ -52,7 +52,10 @@ function queryOf(data) {
 // 客户端超时 20s：覆盖服务端 AI 最长耗时（视觉识别 12s）+ 网络余量
 const TIMEOUT_MS = 20000;
 
-function request(method, url, data = {}, _retry = true) {
+async function request(method, url, data = {}, _retry = true) {
+  // 首次登录和过期重登共用同一个任务，业务接口不能抢在登录完成前发出。
+  if (loginPromise) await loginPromise;
+  if (!getToken()) await doLogin();
   return new Promise((resolve, reject) => {
     const token = getToken();
     uni.request({
@@ -70,8 +73,14 @@ function request(method, url, data = {}, _retry = true) {
         if (status === 401) {
           // 二次请求仍 401 就直接失败，避免无限重登循环
           if (!_retry) return reject(new Error("未登录"));
+          const currentToken = getToken();
+          // 旧请求的 401 可能在其他请求已完成重登后才到达，直接用新凭证重试。
+          if (currentToken && currentToken !== token) {
+            request(method, url, data, false).then(resolve, reject);
+            return;
+          }
           clearToken();
-          relogin()
+          doLogin()
             .then(() => request(method, url, data, false))
             .then(resolve)
             .catch(() => reject(new Error("登录失败")));
@@ -95,7 +104,7 @@ function request(method, url, data = {}, _retry = true) {
 }
 
 /** 微信静默登录：wx.login 拿 code → 后端 code2session 换 openid 与 token */
-export function doLogin() {
+function performLogin() {
   return new Promise((resolve, reject) => {
     uni.login({
       provider: "weixin",

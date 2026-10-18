@@ -10,6 +10,7 @@
 <script setup>
 import { computed } from "vue";
 import { iconDataUri } from "@/icons";
+import { chatIconDataUri } from "@/icons/chat";
 
 const props = defineProps({
   name: { type: String, required: true },
@@ -50,7 +51,7 @@ const VARIANT_COLOR = {
   protein: "var(--color-protein)",
 };
 
-const uri = computed(() => iconDataUri(props.name));
+const uri = computed(() => iconDataUri(props.name) || chatIconDataUri(props.name));
 const finalColor = computed(
   () => props.color || VARIANT_COLOR[props.variant] || "var(--icon-neutral)"
 );

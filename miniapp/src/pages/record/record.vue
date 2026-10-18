@@ -54,9 +54,10 @@
             type="digit"
             :focus="true"
             maxlength="6"
-            v-model="weightForm.weight_kg"
+            :value="weightDraft"
             confirm-type="done"
             aria-label="输入体重"
+            @input="onWeightInput"
             @confirm="endWeightEdit"
             @blur="endWeightEdit"
           />
@@ -912,7 +913,7 @@ watch(weightUnit, (next, previous) => {
   weightForm.value.weight_kg = String(Number(converted.toFixed(2)));
 });
 
-// 后端 schemas/record.py：weight_kg gt=0, le=400。保存前兜底校验（输入框已移除，尺子值恒合法）
+// 后端 schemas/record.py：weight_kg gt=0, le=400。保存前仍需校验。
 function weightErrText(raw) {
   if (raw === "" || raw == null) return "请先选择体重";
   const w = weightToKg(raw);
@@ -936,21 +937,40 @@ const weightDisplay = computed(() => {
   return Number.isFinite(v) && v > 0 ? v.toFixed(1) : "--";
 });
 
-// 点击大数字直接键入体重；非法/清空时还原基准值
+// 编辑时只改草稿；确认后提交，非法/清空时保留原体重。
 const weightEditing = ref(false);
+const weightDraft = ref("");
 function startWeightEdit() {
-  weightFormSyncing = false; // 用户手动输入不算程序性回填，恢复吸附动画
+  stopRulerAnim();
+  rulerDragging.value = false;
+  weightDraft.value = weightDisplay.value === "--" ? "" : weightDisplay.value;
   weightEditing.value = true;
 }
+function onWeightInput(e) {
+  const raw = String(e.detail.value || "");
+  const normalized = raw.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 0xff10))
+    .replace(/[。．]/g, ".").replace(/[^0-9.]/g, "");
+  const [integer, ...decimals] = normalized.split(".");
+  let clean = integer.replace(/^0+(?=\d)/, "").slice(0, 3);
+  if (decimals.length) clean = (clean || "0") + "." + decimals.join("").slice(0, 1);
+  // 同一合法值后输入字母时也强制刷新原生 input，避免只更新 JS 而残留字母。
+  weightDraft.value = raw;
+  if (clean !== raw) nextTick(() => {
+    if (weightDraft.value === raw) weightDraft.value = clean;
+  });
+  return clean;
+}
 function endWeightEdit() {
-  if (!weightEditing.value) return;
+  if (!weightEditing.value) return true;
   weightEditing.value = false;
-  const kg = weightToKg(weightForm.value.weight_kg);
+  const kg = weightToKg(weightDraft.value);
   if (!Number.isFinite(kg) || kg <= 0 || kg > 400) {
-    resetWeightForm();
-    uni.showToast({ title: "已还原基准值", icon: "none" });
+    uni.showToast({ title: `请输入大于 0、不超过 ${isJin.value ? 800 : 400} ${weightUnitLabel.value}的体重`, icon: "none" });
+    return false;
   }
-  // 尺子由 watch(weight_kg) 自动吸附到新值
+  weightFormSyncing = false;
+  weightForm.value.weight_kg = String(Number(Number(weightDraft.value).toFixed(1)));
+  return true;
 }
 /** 还原到基准值：当天已有记录 → 最近一次记录 → 65kg */
 function resetWeightForm() {
@@ -1124,25 +1144,26 @@ function applyRulerValue() {
   weightForm.value.weight_kg = String(rulerIdxToVal(idx));
 }
 
-// 输入框打字时尺子跟着走；拖动/吸附动画自己写的值不回环。
+// 编辑草稿不驱动尺子；确认后的体重值只驱动位置，不被动画中间值反写。
 // weightFormSyncing：程序性回填（切日期/进页面）标记——尺子直接落位不播动画，
 // 否则从首页切回来会先显示旧值、接口回来又滑动到今天，看着像数据跳变
 let weightFormSyncing = false;
 watch(
   () => weightForm.value.weight_kg,
   (raw) => {
-    if (!rulerCtx || rulerDragging.value || rulerAnimating) return;
+    if (!rulerCtx || weightEditing.value || rulerDragging.value) return;
     const v = Number(raw);
     if (!Number.isFinite(v) || v <= 0) return;
+    stopRulerAnim();
     const idx = Math.max(rulerMinIdx.value, Math.round(rulerValToIdx(v)));
     if (Math.abs(idx - rulerPos) < 0.5) return;
-    if (weightFormSyncing) {
+    if (weightFormSyncing || Math.abs(idx - rulerPos) > 20) {
       weightFormSyncing = false;
       rulerPos = idx;
       drawRuler();
       return;
     }
-    animateRulerTo(idx);
+    animateRulerTo(idx, false);
   }
 );
 // 切换单位（斤/公斤）：量程整体变了，按表单当前值重新定位
@@ -1165,6 +1186,7 @@ watchEffect(() => {
 });
 
 function onRulerTouchStart(e) {
+  if (weightEditing.value) return;
   if (!rulerCtx) return;
   weightFormSyncing = false; // 用户拖动不算程序性回填，恢复吸附动画
   stopRulerAnim();
@@ -1216,31 +1238,33 @@ function stopRulerAnim() {
   rulerAnimating = false;
 }
 
-function animateRulerTo(target) {
+function animateRulerTo(target, syncForm = true) {
   if (!rulerCtx || !rulerCanvasNode) return;
   stopRulerAnim();
   const from = rulerPos;
   const dist = target - from;
   if (Math.abs(dist) < 0.01) {
     rulerPos = target;
-    applyRulerValue();
+    if (syncForm) applyRulerValue();
     drawRuler();
     return;
   }
   rulerAnimating = true;
   const token = rulerAnimToken;
   const start = Date.now();
-  const dur = 260;
+  const dur = 160;
   const stepFn = () => {
     if (token !== rulerAnimToken) return;
     const p = Math.min(1, (Date.now() - start) / dur);
     const ease = 1 - Math.pow(1 - p, 3); // easeOutCubic
     rulerPos = from + dist * ease;
-    applyRulerValue();
     drawRuler();
     if (p < 1) {
       rulerCanvasNode.requestAnimationFrame(stepFn);
     } else {
+      rulerPos = target;
+      if (syncForm) applyRulerValue();
+      drawRuler();
       rulerAnimating = false;
     }
   };
@@ -1365,6 +1389,8 @@ function syncWeightFormValue(val) {
 }
 
 async function saveWeight() {
+  if (savingWeight.value) return;
+  if (weightEditing.value && !endWeightEdit()) return;
   const err = weightErrText(weightForm.value.weight_kg);
   if (err) return uni.showToast({ title: err, icon: "none" });
   const w = weightToKg(weightForm.value.weight_kg);

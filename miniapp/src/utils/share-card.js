@@ -273,7 +273,9 @@ function drawVectorIcon(ctx, name, x, y, size, color) {
 function wrapText(ctx, text, maxW) {
   const lines = [];
   let cur = "";
-  for (const ch of String(text)) {
+  // 数字和英文单位作为整体换行，避免把 85g、0.4kg 拆到两行。
+  const tokens = String(text).match(/[A-Za-z0-9]+(?:\.[0-9]+)*(?:[A-Za-z%]+)?|[\s\S]/g) || [];
+  for (const ch of tokens) {
     if (cur && ctx.measureText(cur + ch).width > maxW) {
       lines.push(cur);
       cur = ch;
@@ -371,9 +373,9 @@ export function buildLayout(ctx, report, hasAvatar = false, goal = null) {
   const m = report.metrics || {};
   const hasWeight = m.start_weight != null || m.end_weight != null;
 
-  // 头部高度：头像 20~80 + 标题 96~126 + 日期 134~151，底部留 22px 给卡片悬浮区
-  const HEADER_H = hasAvatar ? 192 : 188;
-  const MAIN_OVERLAP = 22;
+  // 横向页眉，减少纵向留白，让海报的数字和正文以更大比例展示。
+  const HEADER_H = 124;
+  const MAIN_OVERLAP = 12;
   const mainY = HEADER_H - MAIN_OVERLAP;
 
   // ---- 卡1：体重趋势
@@ -408,7 +410,7 @@ export function buildLayout(ctx, report, hasAvatar = false, goal = null) {
   const statsY = trendBottom + 12;
   const statsTitleY = statsY + 16;
   const tilesY = statsTitleY + 30;
-  const tileH = 104;
+  const tileH = 88;
   const tileGap = 10;
   const tileW = (INNER_W - 40 - tileGap) / 2;
   const statsH = tilesY - statsY + tileH * 2 + tileGap + 16;
@@ -421,9 +423,11 @@ export function buildLayout(ctx, report, hasAvatar = false, goal = null) {
   const panelX = PAD + 16;
   const panelW = INNER_W - 32;
   const panelY = aiSubY + 18;
-  font(ctx, 12);
-  const summaryLines = wrapText(ctx, aiSummaryOf(report), panelW - 24);
-  const panelH = 24 + summaryLines.length * 19;
+  font(ctx, 13);
+  const allSummaryLines = wrapText(ctx, aiSummaryOf(report), panelW - 24);
+  const summaryLines = allSummaryLines.slice(0, 4);
+  if (allSummaryLines.length > 4) summaryLines[3] = summaryLines[3].slice(0, -1) + "…";
+  const panelH = 24 + summaryLines.length * 21;
   const tagsY = panelY + panelH + 12;
   const tagH = 26;
   const aiH = tagsY + tagH + 16 - aiY;
@@ -457,6 +461,7 @@ export function buildLayout(ctx, report, hasAvatar = false, goal = null) {
     weight: { start: formatWeight(m.start_weight), end: formatWeight(m.end_weight ?? m.start_weight), change: m.change },
     // 数据卡
     statsY,
+    statsH,
     statsTitleY,
     tilesY,
     tileW,
@@ -478,6 +483,7 @@ export function buildLayout(ctx, report, hasAvatar = false, goal = null) {
     aiTitle: aiTitleOf(m),
     tags: aiTagsOf(m),
     rangeText: report.date_range_text || "",
+    footerY,
   };
 }
 
@@ -624,28 +630,16 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
   ctx.fillRect(0, 0, CARD_W, layout.headerH);
   drawHeroDecor(ctx, layout.headerH);
 
-  if (layout.hasAvatar) {
-    const cx = CARD_W / 2;
-    drawAvatar(ctx, avatarImg, cx, 50, 30);
-
-    ctx.textAlign = "center";
-    font(ctx, 24, true);
-    ctx.fillStyle = C.ink;
-    ctx.fillText("我的减肥周报", cx, 96);
-
-    font(ctx, 13);
-    ctx.fillStyle = C.ink3;
-    ctx.fillText(layout.rangeText, cx, 134);
-    ctx.textAlign = "left";
-  } else {
-    font(ctx, 28, true);
-    ctx.fillStyle = C.ink;
-    ctx.fillText("我的减肥周报", 24, 48);
-
-    font(ctx, 13);
-    ctx.fillStyle = C.ink3;
-    ctx.fillText(layout.rangeText, 24, 86);
-  }
+  font(ctx, 11, true);
+  ctx.fillStyle = C.brand;
+  ctx.fillText("我又轻了 · 每周记录", 24, 20);
+  font(ctx, 25, true);
+  ctx.fillStyle = C.ink;
+  ctx.fillText("我的减重周报", 24, 44);
+  font(ctx, 13);
+  ctx.fillStyle = C.ink3;
+  ctx.fillText(layout.rangeText, 24, 80);
+  if (layout.hasAvatar) drawAvatar(ctx, avatarImg, CARD_W - 48, 52, 23);
 
   const contentX = PAD + 20;
   const contentW = INNER_W - 40;
@@ -720,9 +714,10 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
       font(ctx, 18, true);
       ctx.fillStyle = col.color;
       ctx.fillText(col.value, col.x + 14, layout.briefY + 30);
+      const valueWidth = ctx.measureText(col.value).width;
       font(ctx, 10);
       ctx.fillStyle = C.ink3;
-      ctx.fillText(weightUnitLabel.value, col.x + 14 + ctx.measureText(col.value).width + 4, layout.briefY + 38);
+      ctx.fillText(weightUnitLabel.value, col.x + 14 + valueWidth + 4, layout.briefY + 38);
     });
   }
 
@@ -762,25 +757,19 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
     const gy = layout.tilesY + Math.floor(i / 2) * (layout.tileH + layout.tileGap);
     fillRRect(ctx, gx, gy, layout.tileW, layout.tileH, 14, C.bg);
 
-    const cxT = gx + layout.tileW / 2;
-    drawVectorIcon(ctx, cell.icon, cxT - 10, gy + 14, 20, cell.color);
-
-    font(ctx, 11);
+    drawVectorIcon(ctx, cell.icon, gx + 12, gy + 13, 18, cell.color);
+    font(ctx, 12);
     ctx.fillStyle = C.ink2;
-    ctx.textAlign = "center";
-    ctx.fillText(cell.label, cxT, gy + 42);
+    ctx.textAlign = "left";
+    ctx.fillText(cell.label, gx + 36, gy + 16);
 
-    font(ctx, 20, true);
+    font(ctx, 22, true);
     const vw = ctx.measureText(cell.value).width;
-    font(ctx, 11);
-    const uw = ctx.measureText(cell.unit).width;
-    const total = vw + 4 + uw;
-    font(ctx, 20, true);
     ctx.fillStyle = C.ink;
-    ctx.fillText(cell.value, cxT - total / 2, gy + 62);
+    ctx.fillText(cell.value, gx + 14, gy + 45);
     font(ctx, 11);
     ctx.fillStyle = C.ink3;
-    ctx.fillText(cell.unit, cxT - total / 2 + vw + 4, gy + 70);
+    ctx.fillText(cell.unit, gx + 14 + vw + 4, gy + 55);
     ctx.textAlign = "left";
   });
 
@@ -795,10 +784,10 @@ export function drawCard(ctx, report, layout, avatarImg, icons = {}) {
   ctx.fillText("根据本周体重、饮食、运动和步数综合生成", contentX, layout.aiSubY);
 
   fillRRect(ctx, layout.panelX, layout.panelY, layout.panelW, layout.panelH, 12, C.brandPale);
-  font(ctx, 12);
+  font(ctx, 13);
   ctx.fillStyle = C.ink2;
   layout.summaryLines.forEach((line, i) => {
-    ctx.fillText(line, layout.panelX + 12, layout.panelY + 12 + i * 19);
+    ctx.fillText(line, layout.panelX + 12, layout.panelY + 12 + i * 21);
   });
 
   // 标签胶囊

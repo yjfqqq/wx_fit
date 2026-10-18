@@ -2,6 +2,10 @@
 node_modules/
 .pnpm-store/
 
+# 项目使用 npm，忽略本地额外生成的 pnpm 文件
+/miniapp/pnpm-lock.yaml
+/miniapp/pnpm-workspace.yaml
+
 # 构建产物（重新编译：cd fit-app/miniapp && npm run build:mp-weixin）
 dist/
 *.zip

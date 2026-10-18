@@ -221,7 +221,6 @@
           <AppIcon name="check" size="40" variant="green" />
           <text class="tc-t">今日记录</text>
         </view>
-        <text class="tc-sub num">{{ doneCount }}/{{ totalCount }}</text>
       </view>
 
       <view
@@ -1056,12 +1055,13 @@ const checkRows = computed(() => {
       key: "meal",
       icon: "tools-kitchen-2",
       iconVar: "meal",
-      title: "三餐饮食",
+      title: "今日饮食",
       desc:
         s && s.meal_count > 0
-          ? `已记录 ${s.meal_count} 餐`
+          ? `今日摄入 ${intake.value} kcal`
           : "还没有饮食记录 · 点按补充",
       done: !!(s && s.meal_count > 0),
+      recordedLabel: `${s?.meal_count || 0} 条记录`,
       pendingLabel: "待记录",
       tap: () => goRecord(1),
     },
@@ -1106,11 +1106,9 @@ const checkRows = computed(() => {
   return rows.map((r) => ({
     ...r,
     statusCls: r.done ? "done-status" : r.key === "water" ? "water-status" : "pending-status",
-    statusText: r.done ? "已记录" : r.pendingLabel,
+    statusText: r.done ? (r.recordedLabel || "已记录") : r.pendingLabel,
   }));
 });
-const totalCount = computed(() => checkRows.value.length);
-const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
 
 </script>
 
@@ -2258,15 +2256,6 @@ const doneCount = computed(() => checkRows.value.filter((r) => r.done).length);
   color: var(--t-ink);
   font-weight: 700;
   white-space: nowrap;
-}
-.tc-sub {
-  flex-shrink: 0;
-  padding: 6rpx 18rpx;
-  border-radius: var(--r-pill);
-  background: var(--t-s3);
-  color: var(--t-ink-3);
-  font-size: 20rpx;
-  font-weight: 800;
 }
 .row-hover {
   opacity: 0.92;

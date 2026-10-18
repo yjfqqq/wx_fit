@@ -12,6 +12,8 @@
 """
 
 import json
+import logging
+import time
 from collections.abc import AsyncIterator
 
 from fastapi import HTTPException
@@ -26,6 +28,8 @@ from app.services.ai_client import (
     stream_completion,
     strip_markdown_fence,
 )
+
+logger = logging.getLogger("uvicorn.error")
 
 # 对话比结构化抽取慢，放宽到 20s（其他 AI 能力是 10s）
 _CHAT_TIMEOUT = 20
@@ -93,6 +97,8 @@ def _build_context(db, user_id: int) -> str:
 
 
 def _clamp(data: dict) -> AiChatOut:
+    if not isinstance(data, dict):
+        raise ValueError("expected reply object")
     reply = str(data.get("reply") or "").strip()[:_MAX_REPLY_LEN]
     if not reply:
         raise ValueError("empty reply")
@@ -110,7 +116,12 @@ def build_chat_messages(db, user_id: int, message: str, history: list) -> list[d
     """组装发给模型的 messages（system 里带真实数据上下文）。流式与一次性接口共用。"""
     messages = [{"role": "system", "content": f"{SYSTEM_PROMPT}\n\n{_build_context(db, user_id)}"}]
     for turn in history[-_MAX_HISTORY:]:
-        messages.append({"role": turn.role, "content": turn.content})
+        # 页面保存的是显示正文；还原为模型的输出格式，避免多轮对话诱导模型
+        # 跟随纯文本历史作答，导致流式解析找不到 reply 而返回 502。
+        content = turn.content
+        if turn.role == "assistant":
+            content = json.dumps({"reply": content, "followups": []}, ensure_ascii=False)
+        messages.append({"role": turn.role, "content": content})
     messages.append({"role": "user", "content": message})
     return messages
 
@@ -232,10 +243,11 @@ async def stream_chat_with_user(messages: list[dict]) -> AsyncIterator[str]:
     降级规则（流一旦开始就不能再改 HTTP 状态码，所以错误都走事件）：
     - 正常结束：整段解析成功 → done（reply + followups）；
     - 正常结束但不是合法 JSON：能提取出正文就按「截断」保留已生成内容（followups 置空），
-      一个字都没有 → error；
+      一个字都没有 → 在剩余时间内重试一次 JSON 输出，仍失败才 error；
     - 中途出错：先试收尾解析（可能只是收尾阶段断流、内容已完整）；不行则
       已产出过正文就保留，否则 → error。
     """
+    started = time.monotonic()
     buf = ""
     emitted = 0
     try:
@@ -286,4 +298,30 @@ async def stream_chat_with_user(messages: list[dict]) -> AsyncIterator[str]:
             }
         )
         return
+    # 没有任何可展示正文时才重试，避免重复输出已发送的增量。
+    # 共用原有时间预算，重试不会把单次请求拉长到两倍超时。
+    logger.warning("AI 对话输出缺少 reply，尝试格式修复（输出长度=%d）", len(buf))
+    remaining = _CHAT_TIMEOUT - (time.monotonic() - started)
+    if remaining > 0:
+        try:
+            data = await chat_json(
+                messages + [{
+                    "role": "system",
+                    "content": '请回答最后一个用户问题，只输出 JSON 对象，格式为 {"reply":"回答正文","followups":[]}。',
+                }],
+                settings.AI_MODEL,
+                remaining,
+                timeout_msg="回复超时了，再问一次试试",
+                unavailable_msg="AI 助手暂时不可用，请稍后再试",
+                malformed_msg="这次没回答好，换个问法试试",
+            )
+            out = _clamp(data)
+        except HTTPException as e:
+            yield _ndjson({"type": "error", "code": e.status_code, "detail": e.detail})
+            return
+        except (ValueError, TypeError, KeyError):
+            pass
+        else:
+            yield _ndjson({"type": "done", "reply": out.reply, "followups": out.followups})
+            return
     yield _ndjson({"type": "error", "code": 502, "detail": "这次没回答好，换个问法试试"})

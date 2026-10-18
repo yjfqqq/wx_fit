@@ -1,5 +1,5 @@
 <template>
-  <page-meta background-text-style="dark" background-color="#F4F7F5" background-color-top="#F4F7F5" background-color-bottom="#F4F7F5" page-style="background-color:#F4F7F5">
+  <page-meta background-text-style="dark" background-color="#F4F7F5" background-color-top="#F4F7F5" background-color-bottom="#F4F7F5" page-style="background-color:#F4F7F5;">
     <navigation-bar title="我的周报" front-color="#000000" background-color="#F4F7F5" />
   </page-meta>
 
@@ -101,7 +101,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref } from "vue";
+import { computed, getCurrentInstance, nextTick, ref } from "vue";
 import { onLoad, onShareAppMessage } from "@dcloudio/uni-app";
 import { weeklyApi } from "@/api";
 import { useUserStore } from "@/store/user";
@@ -110,6 +110,7 @@ import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit
 import AppIcon from "@/components/AppIcon.vue";
 
 const user = useUserStore();
+const instance = getCurrentInstance();
 const report = ref(null);
 const offset = ref(0);
 const busy = ref(false);
@@ -439,6 +440,7 @@ async function load() {
 }
 
 function turn(delta) {
+  if (busy.value) return;
   const next = offset.value + delta;
   if (next < 0 || next > MAX_OFFSET) return;
   offset.value = next;
@@ -449,6 +451,7 @@ function getCanvasNode() {
   return new Promise((resolve, reject) => {
     uni
       .createSelectorQuery()
+      .in(instance.proxy)
       .select("#shareCanvas")
       .fields({ node: true, size: true })
       .exec((res) => {
@@ -480,11 +483,14 @@ function loadAvatarImage(canvas) {
         filePath,
         data: base64,
         encoding: "base64",
+        success: () => {
+          const img = canvas.createImage();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = filePath;
+        },
+        fail: () => resolve(null),
       });
-      const img = canvas.createImage();
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = filePath;
     } catch {
       resolve(null);
     }
@@ -493,9 +499,11 @@ function loadAvatarImage(canvas) {
 
 /** 把周报画到离屏 canvas，导出临时文件路径 */
 async function renderCard() {
+  await nextTick();
   const canvas = await getCanvasNode();
   const ctx = canvas.getContext("2d");
-  const dpr = uni.getSystemInfoSync().pixelRatio || 2;
+  // 海报统一 2 倍分辨率，避免高 DPR 设备生成过大图片导致导出失败。
+  const dpr = 2;
 
   if (!user.avatarDataUri) await user.loadAvatarData();
   const avatarImg = await loadAvatarImage(canvas);
@@ -510,9 +518,12 @@ async function renderCard() {
   canvas.height = Math.ceil(layout.height) * dpr;
   ctx.scale(dpr, dpr);
   drawCard(ctx, report.value, layout, avatarImg);
+  await new Promise((resolve) => canvas.requestAnimationFrame(resolve));
 
   return new Promise((resolve, reject) => {
-    uni.canvasToTempFilePath({
+    // 微信 Canvas 2D 使用原生 canvas 节点导出，避免适配层按旧 canvas-id 处理。
+    const api = typeof wx !== "undefined" && wx.canvasToTempFilePath ? wx : uni;
+    api.canvasToTempFilePath({
       canvas,
       x: 0,
       y: 0,
@@ -521,32 +532,51 @@ async function renderCard() {
       destWidth: canvas.width,
       destHeight: canvas.height,
       fileType: "png",
-      success: (r) => resolve(r.tempFilePath),
+      success: (r) => r.tempFilePath ? resolve(r.tempFilePath) : reject(new Error("未生成图片文件")),
       fail: reject,
     });
   });
 }
 
+function ensureAlbumPrivacy() {
+  return new Promise((resolve, reject) => {
+    // 使用微信官方隐私授权弹窗；已同意时直接成功，不自行缓存同意状态。
+    if (typeof wx === "undefined" || typeof wx.requirePrivacyAuthorize !== "function") {
+      resolve();
+      return;
+    }
+    wx.requirePrivacyAuthorize({ success: resolve, fail: reject });
+  });
+}
+
 function saveToAlbum(filePath) {
   return new Promise((resolve, reject) => {
-    uni.saveImageToPhotosAlbum({ filePath, success: resolve, fail: reject });
+    const api = typeof wx !== "undefined" && wx.saveImageToPhotosAlbum ? wx : uni;
+    api.saveImageToPhotosAlbum({ filePath, success: resolve, fail: reject });
   });
 }
 
 /** 调起微信原生图片菜单（发送给朋友 / 保存到相册 / 收藏…） */
 function openShareMenu(filePath) {
   return new Promise((resolve, reject) => {
-    if (typeof uni.showShareImageMenu !== "function") {
+    const api = typeof wx !== "undefined" && wx.showShareImageMenu ? wx : uni;
+    if (typeof api.showShareImageMenu !== "function") {
       reject(new Error("unsupported showShareImageMenu"));
       return;
     }
-    uni.showShareImageMenu({ path: filePath, success: resolve, fail: reject });
+    api.showShareImageMenu({ path: filePath, success: resolve, fail: reject });
   });
 }
 
 /** 同一份周报只画一次：分享和保存共用这张图 */
 async function ensureCardPath() {
-  if (cardPath.value) return cardPath.value;
+  if (cardPath.value) {
+    const valid = await new Promise((resolve) => uni.getImageInfo({
+      src: cardPath.value, success: () => resolve(true), fail: () => resolve(false),
+    }));
+    if (valid) return cardPath.value;
+    cardPath.value = "";
+  }
   uni.showLoading({ title: "生成中…", mask: true });
   try {
     cardPath.value = await renderCard();
@@ -561,34 +591,27 @@ function onAlbumDenied() {
     title: "需要相册权限",
     content: "请允许「保存到相册」，才能把周报存进手机",
     confirmText: "去设置",
-    success: (r) => r.confirm && uni.openSetting(),
+    success: (r) => r.confirm && uni.openSetting({
+      success: (setting) => {
+        if (setting.authSetting?.["scope.writePhotosAlbum"]) saveImage();
+      },
+    }),
   });
 }
 
 async function shareImage() {
   if (busy.value || !report.value) return;
   busy.value = true;
+  let stage = "generate";
   try {
     const filePath = await ensureCardPath();
+    stage = "share";
     await openShareMenu(filePath);
   } catch (e) {
     const msg = String((e && e.errMsg) || e || "");
-    if (msg.includes("unsupported") || msg.includes("is not a function")) {
-      // 基础库太老没有这个入口，退化成直接存相册
-      try {
-        await saveToAlbum(await ensureCardPath());
-        uni.showToast({ title: "已保存到相册", icon: "success" });
-      } catch (e2) {
-        const m2 = String((e2 && e2.errMsg) || e2 || "");
-        if (m2.includes("auth") || m2.includes("deny") || m2.includes("authorize")) {
-          onAlbumDenied();
-        } else if (!m2.includes("cancel")) {
-          uni.showToast({ title: "生成失败，请重试", icon: "none" });
-        }
-      }
-    } else if (!msg.includes("cancel")) {
-      uni.showToast({ title: "生成失败，请重试", icon: "none" });
-    }
+    if (/cancel/i.test(msg)) return;
+    console.error("[周报海报] 分享失败", { stage, errMsg: msg, error: e });
+    uni.showToast({ title: stage === "generate" ? "周报图片生成失败，请重试" : "图片分享暂不可用，请在微信真机重试", icon: "none" });
   } finally {
     busy.value = false;
   }
@@ -597,15 +620,30 @@ async function shareImage() {
 async function saveImage() {
   if (busy.value || !report.value) return;
   busy.value = true;
+  let stage = "privacy";
   try {
-    await saveToAlbum(await ensureCardPath());
+    await ensureAlbumPrivacy();
+    stage = "generate";
+    const filePath = await ensureCardPath();
+    stage = "album";
+    await saveToAlbum(filePath);
     uni.showToast({ title: "已保存到相册", icon: "success" });
   } catch (e) {
     const msg = String((e && e.errMsg) || e || "");
-    if (msg.includes("auth") || msg.includes("deny") || msg.includes("authorize")) {
+    console.error("[周报海报] 保存失败", { stage, errMsg: msg, error: e });
+    if (/cancel/i.test(msg)) return;
+    if (/api scope.*declared|privacy api banned|not declared.*privacy/i.test(msg)) {
+      uni.showModal({ title: "相册保存暂未开通", content: "小程序尚未完成相册保存的隐私声明，请联系开发者处理。", showCancel: false });
+    } else if (stage === "privacy") {
+      uni.showToast({ title: "需同意隐私保护指引后才能保存", icon: "none" });
+    } else if (stage === "generate") {
+      uni.showToast({ title: "周报图片生成失败，请重试", icon: "none" });
+    } else if (/privacy|privacyauthorization|api scope.*declared/i.test(msg)) {
+      uni.showModal({ title: "需要隐私授权", content: "请重新点击保存，同意微信展示的隐私保护指引后再保存。", showCancel: false });
+    } else if (/auth|deny|authorize|permission/i.test(msg)) {
       onAlbumDenied();
-    } else if (!msg.includes("cancel")) {
-      uni.showToast({ title: "保存失败，请重试", icon: "none" });
+    } else {
+      uni.showToast({ title: "保存相册失败，请重试", icon: "none" });
     }
   } finally {
     busy.value = false;

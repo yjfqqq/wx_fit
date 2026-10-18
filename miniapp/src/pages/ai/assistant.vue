@@ -1,83 +1,86 @@
 <template>
   <view class="ai-page">
-    <!-- 工具行：历史 / 新对话（原生导航条只留标题） -->
+    <!-- 工具行：历史 / 新对话 -->
     <view class="ai-tools">
-      <view class="tool-btn" hover-class="tool-press" @click="openHistory">
-        <AppIcon name="history" size="34" color="var(--ink-2)" />
-        <text>历史</text>
+      <view class="tool-btn" aria-role="button" aria-label="历史对话" hover-class="tool-press" @click="openHistory">
+        <AppIcon name="chat-history" size="44" color="var(--ink-2)" />
       </view>
-      <view class="tool-btn" hover-class="tool-press" @click="newChat">
-        <AppIcon name="plus" size="34" color="var(--ink-2)" />
-        <text>新对话</text>
+      <view class="tool-btn tool-new" aria-role="button" aria-label="新对话" hover-class="tool-press" @click="newChat">
+        <AppIcon name="chat-new" size="44" color="var(--brand-600)" />
       </view>
     </view>
 
     <scroll-view
       class="ai-scroll"
-      scroll-y
+      :scroll-y="canScroll"
+      enhanced
+      :bounces="false"
+      :show-scrollbar="false"
       :scroll-top="scrollTop"
       :scroll-with-animation="scrollAnim"
       @scroll="onChatScroll"
     >
-      <!-- 问题引导：渐变面板（仅空对话时展示） -->
-      <view class="ask-panel" v-if="messages.length === 0">
-        <view class="ask-title">你可以这样问</view>
-        <view
-          v-for="(q, i) in quickQuestions"
-          :key="i"
-          class="ask-row"
-          hover-class="ask-press"
-          @click="send(q)"
-        >{{ q }}</view>
-      </view>
+      <view class="ai-scroll-content">
+        <!-- 问题引导：渐变面板（仅空对话时展示） -->
+        <view class="ask-panel" v-if="messages.length === 0">
+          <view class="ask-title">你可以这样问</view>
+          <view
+            v-for="(q, i) in quickQuestions"
+            :key="i"
+            class="ask-row"
+            hover-class="ask-press"
+            @click="send(q)"
+          >{{ q }}</view>
+        </view>
 
-      <!-- 对话流 -->
-      <view class="chat-list" v-if="messages.length">
-        <template v-for="(m, i) in messages" :key="m.id">
-          <!-- 用户：浅绿气泡右对齐 -->
-          <view class="msg-user" v-if="m.role === 'user'">
-            <view class="u-bubble">{{ m.text }}</view>
-            <text class="msg-time">{{ m.time }}</text>
-          </view>
-          <!-- AI：白卡片，无署名 -->
-          <view class="msg-ai" v-else>
-            <view class="a-body">{{ m.text }}<text v-if="m.streaming" class="caret">▍</text></view>
-            <view class="follow" v-if="m.followups && m.followups.length">
-              <view
-                v-for="(f, j) in m.followups"
-                :key="j"
-                class="follow-pill"
-                hover-class="pill-press"
-                @click="send(f)"
-              >{{ f }}</view>
+        <!-- 对话流 -->
+        <view class="chat-list" v-if="messages.length">
+          <template v-for="(m, i) in messages" :key="m.id">
+            <!-- 用户：浅绿气泡右对齐 -->
+            <view class="msg-user" v-if="m.role === 'user'">
+              <view class="u-bubble">{{ m.text }}</view>
+              <text class="msg-time">{{ m.time }}</text>
+            </view>
+            <!-- AI：白卡片，无署名 -->
+            <view class="msg-ai" v-else>
+              <view class="a-body">{{ m.text }}<text v-if="m.streaming" class="caret">▍</text></view>
+              <view class="follow" v-if="m.followups && m.followups.length">
+                <view
+                  v-for="(f, j) in m.followups"
+                  :key="j"
+                  class="follow-pill"
+                  hover-class="pill-press"
+                  @click="send(f)"
+                >{{ f }}</view>
+              </view>
+            </view>
+          </template>
+
+          <!-- 回答中：白卡 + 三点（首段文本到达后由流式气泡接手） -->
+          <view class="msg-ai typing-card" v-if="showTyping">
+            <view class="typing">
+              <text class="dot d1"></text><text class="dot d2"></text><text class="dot d3"></text>
             </view>
           </view>
-        </template>
-
-        <!-- 回答中：白卡 + 三点（首段文本到达后由流式气泡接手） -->
-        <view class="msg-ai typing-card" v-if="showTyping">
-          <view class="typing">
-            <text class="dot d1"></text><text class="dot d2"></text><text class="dot d3"></text>
-          </view>
         </view>
+        <view class="scroll-pad"></view>
       </view>
-      <view class="scroll-pad"></view>
     </scroll-view>
 
     <!-- 底部输入 dock（custom tabBar 之上） -->
     <view class="ai-dock">
       <view class="chip-row">
-        <view class="chip c-food" hover-class="chip-press" @click="quickRecord('food')">
-          <AppIcon name="tools-kitchen-2" size="28" color="#B4622E" /><text>记饮食</text>
+        <view class="chip" hover-class="chip-press" @click="quickRecord('food')">
+          <AppIcon name="tools-kitchen-2" size="34" color="#B4622E" /><text>记饮食</text>
         </view>
-        <view class="chip c-weight" hover-class="chip-press" @click="quickRecord('weight')">
-          <AppIcon name="scale" size="28" color="#2E7A62" /><text>记体重</text>
+        <view class="chip" hover-class="chip-press" @click="quickRecord('weight')">
+          <AppIcon name="scale" size="34" color="#2E7A62" /><text>记体重</text>
         </view>
-        <view class="chip c-water" hover-class="chip-press" @click="quickRecord('water')">
-          <AppIcon name="drop" size="28" color="#2E7F8D" /><text>记饮水</text>
+        <view class="chip" hover-class="chip-press" @click="quickRecord('water')">
+          <AppIcon name="drop" size="34" color="#2E7F8D" /><text>记饮水</text>
         </view>
-        <view class="chip c-exercise" hover-class="chip-press" @click="quickRecord('exercise')">
-          <AppIcon name="barbell" size="28" color="#3D6FBF" /><text>记运动</text>
+        <view class="chip" hover-class="chip-press" @click="quickRecord('exercise')">
+          <AppIcon name="barbell" size="34" color="#3D6FBF" /><text>记运动</text>
         </view>
       </view>
       <view class="input-row">
@@ -91,14 +94,20 @@
           :disabled="sending"
           @confirm="onConfirm"
         />
-        <view class="send-btn" hover-class="send-press" @click="onConfirm">
-          <AppIcon name="arrow-up" size="40" color="#FFFFFF" />
-        </view>
+        <button
+          class="send-btn"
+          :disabled="!canSend"
+          :hover-class="canSend ? 'send-press' : 'none'"
+          :aria-label="sending ? '正在回答' : '发送消息'"
+          @click="onConfirm"
+        >
+          <AppIcon name="arrow-up" size="34" :color="canSend ? '#FFFFFF' : 'var(--ink-4)'" />
+        </button>
       </view>
     </view>
 
-    <!-- 历史对话弹层 -->
-    <view class="ai-mask" v-if="historySheet" @click="closeHistory" @touchmove.stop="noop">
+    <!-- 历史对话左侧抽屉 -->
+    <view class="ai-mask" :class="{ 'history-closing': historyClosing }" v-if="historySheet" @click="closeHistory" @touchmove.stop="noop">
       <view class="ai-sheet" @click.stop @touchmove.stop="noop">
         <view class="sheet-head">
           <text class="sheet-title">历史对话</text>
@@ -106,37 +115,42 @@
             <AppIcon name="plus" size="32" color="var(--ink-2)" custom-class="close-ico" />
           </view>
         </view>
-        <scroll-view class="sheet-body" scroll-y>
-          <view v-if="convos.length === 0" class="sheet-empty">还没有历史对话</view>
-          <view
-            v-for="c in convos"
-            :key="c.id"
-            class="convo-row"
-            hover-class="ask-press"
-            @click="loadConvo(c)"
-          >
-            <view class="convo-main">
+        <scroll-view class="sheet-body" scroll-y enhanced :bounces="false" :show-scrollbar="false">
+          <view v-if="convos.length === 0" class="sheet-empty">
+            <AppIcon name="history" size="56" color="var(--ink-4)" />
+            <text class="empty-title">还没有历史对话</text>
+            <text class="empty-hint">聊过的内容会保存在这里</text>
+          </view>
+          <view v-for="group in historyGroups" :key="group.label" class="history-group">
+            <text class="group-title">{{ group.label }}</text>
+            <view
+              v-for="c in group.items"
+              :key="c.id"
+              class="convo-row"
+              :class="{ 'convo-active': c.id === convoId }"
+              hover-class="ask-press"
+              @click="loadConvo(c)"
+              @longpress="openConvoMenu(c)"
+            >
               <text class="convo-title">{{ c.title }}</text>
-              <text class="convo-time">{{ c.timeText }}</text>
-            </view>
-            <view class="convo-del" hover-class="tool-press" @click.stop="deleteConvo(c.id)">
-              <AppIcon name="trash" size="32" color="var(--danger)" />
+              <text v-if="c.id === convoId" class="convo-current">当前</text>
             </view>
           </view>
         </scroll-view>
+        <text v-if="convos.length" class="history-hint">长按对话可删除</text>
       </view>
     </view>
   </view>
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, ref } from "vue";
-import { onReady, onShow, onUnload } from "@dcloudio/uni-app";
+import { computed, getCurrentInstance, nextTick, ref, watch } from "vue";
+import { onReady, onResize, onShow, onUnload } from "@dcloudio/uni-app";
 import AppIcon from "@/components/AppIcon.vue";
 import { aiApi } from "@/api";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { openRecord, RECORD_TAB } from "@/utils/record-intent";
-import { today } from "@/utils/date";
+import { addDays, fmt, today } from "@/utils/date";
 import { addWaterCup } from "@/utils/water-log";
 import { streamChat } from "@/services/chat-stream";
 
@@ -156,10 +170,31 @@ const messages = ref([]);
 const input = ref("");
 const sending = ref(false);
 const enabled = ref(true);
+const canSend = computed(() => !!input.value.trim() && !sending.value && enabled.value);
 const configLoaded = ref(false);
 const historySheet = ref(false);
+const historyClosing = ref(false);
+let historyCloseTimer = null;
 const convos = ref([]);
-let convoId = null;
+const convoId = ref(null);
+let suppressConvoTapUntil = 0;
+const historyGroups = computed(() => {
+  // 每次打开时重新计算日期，跨午夜也能正确分组。
+  if (!historySheet.value) return [];
+  const todayDate = today();
+  const yesterday = addDays(todayDate, -1);
+  const groups = [
+    { label: "今天", items: [] },
+    { label: "昨天", items: [] },
+    { label: "更早", items: [] },
+  ];
+  const sorted = convos.value.slice().sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+  for (const convo of sorted) {
+    const date = fmt(new Date(Number(convo.ts) || 0));
+    groups[date === todayDate ? 0 : date === yesterday ? 1 : 2].items.push(convo);
+  }
+  return groups.filter((group) => group.items.length);
+});
 let seq = 0;
 let activeStream = null; // 当前流式任务（页面卸载时中止）
 
@@ -169,6 +204,7 @@ const SCROLL_MAX = 999999;
 const scrollTop = ref(0);
 const scrollAnim = ref(true);
 const autoStick = ref(true);
+const canScroll = ref(false);
 let scrollNudge = 0;
 let viewportH = 0;
 const instance = getCurrentInstance();
@@ -177,18 +213,30 @@ const instance = getCurrentInstance();
 const showTyping = computed(() => sending.value && !messages.value.some((m) => m.streaming));
 
 function measureViewport() {
-  uni
-    .createSelectorQuery()
-    .in(instance.proxy)
-    .select(".ai-scroll")
-    .boundingClientRect((r) => {
-      if (r && r.height) viewportH = r.height;
-    })
-    .exec();
+  const query = uni.createSelectorQuery().in(instance.proxy);
+  query.select(".ai-scroll").boundingClientRect();
+  query.select(".ai-scroll-content").boundingClientRect();
+  query.exec((rects) => {
+    const [viewport, content] = rects || [];
+    if (!viewport || !content || !viewport.height) return;
+    viewportH = viewport.height;
+    canScroll.value = content.height > viewportH + 1;
+    if (!canScroll.value) {
+      scrollTop.value = 0;
+      autoStick.value = true;
+    } else {
+      nextTick(() => followBottom(false));
+    }
+  });
 }
+
+// 消息逐字增长、切换历史或窗口尺寸变化后，按实际溢出情况启用滚动。
+watch([messages, sending], () => nextTick(measureViewport), { deep: true, flush: "post" });
+onResize(() => nextTick(measureViewport));
 
 /** 滚到底：scroll-view 会把超范围的值收敛到底部，交替两个超界值保证每次都能触发 */
 function scrollToBottom(smooth = false) {
+  if (!canScroll.value) return;
   scrollAnim.value = !!smooth;
   scrollNudge = scrollNudge === SCROLL_MAX ? SCROLL_MAX - 1000 : SCROLL_MAX;
   scrollTop.value = scrollNudge;
@@ -227,6 +275,7 @@ onShow(() => {
 onReady(() => measureViewport());
 
 onUnload(() => {
+  if (historyCloseTimer) clearTimeout(historyCloseTimer);
   // 页面销毁：中止未完成的流，避免回调写入已卸载的页面
   if (activeStream) {
     activeStream.abort();
@@ -243,6 +292,7 @@ function nowTime() {
 
 // ---------------- 发送（流式 + 打字机） ----------------
 function onConfirm() {
+  if (!canSend.value) return;
   const text = (input.value || "").trim();
   if (text) send(text);
 }
@@ -410,10 +460,10 @@ function saveConversation() {
   const firstUser = msgs.find((m) => m.role === "user");
   if (!firstUser) return;
   const title = firstUser.text.length > 20 ? `${firstUser.text.slice(0, 20)}…` : firstUser.text;
-  if (!convoId) convoId = `c${Date.now()}`;
-  convos.value = convos.value.filter((c) => c.id !== convoId);
+  if (!convoId.value) convoId.value = `c${Date.now()}`;
+  convos.value = convos.value.filter((c) => c.id !== convoId.value);
   convos.value.unshift({
-    id: convoId,
+    id: convoId.value,
     ts: Date.now(),
     timeText: nowTime(),
     title,
@@ -425,64 +475,105 @@ function saveConversation() {
 function newChat() {
   if (sending.value) return;
   messages.value = [];
-  convoId = null;
+  convoId.value = null;
+  input.value = "";
   autoStick.value = true;
+  if (historySheet.value) closeHistory();
 }
 
 function openHistory() {
+  if (historyCloseTimer) clearTimeout(historyCloseTimer);
+  historyClosing.value = false;
   historySheet.value = true;
   setTabBarHidden(true);
 }
 
 function closeHistory() {
-  historySheet.value = false;
-  setTabBarHidden(false);
+  if (historyClosing.value) return;
+  historyClosing.value = true;
+  historyCloseTimer = setTimeout(() => {
+    historySheet.value = false;
+    historyClosing.value = false;
+    historyCloseTimer = null;
+    setTabBarHidden(false);
+  }, 220);
 }
 
 function loadConvo(c) {
-  if (sending.value) return;
+  if (sending.value || Date.now() < suppressConvoTapUntil) return;
   messages.value = (c.messages || []).slice();
-  convoId = c.id;
+  convoId.value = c.id;
   closeHistory();
   autoStick.value = true;
   scrollToBottom(true);
 }
 
+function openConvoMenu(c) {
+  suppressConvoTapUntil = Date.now() + 600;
+  if (sending.value && c.id === convoId.value) {
+    uni.showToast({ title: "请等回答完成后再删除", icon: "none" });
+    return;
+  }
+  uni.showActionSheet({
+    itemList: ["删除对话"],
+    itemColor: "#C45454",
+    success: ({ tapIndex }) => {
+      if (tapIndex === 0) deleteConvo(c.id);
+    },
+  });
+}
+
 function deleteConvo(id) {
   convos.value = convos.value.filter((c) => c.id !== id);
-  if (convoId === id) convoId = null;
+  if (convoId.value === id) {
+    convoId.value = null;
+    messages.value = [];
+    input.value = "";
+    autoStick.value = true;
+  }
   saveConvs();
 }
 </script>
 
 <style scoped>
 .ai-page {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
-  height: 100vh;
   background: var(--bg);
   /* custom tabBar 是覆盖层：留出它的高度 + 安全区 */
-  padding-bottom: calc(140rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(104rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(104rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 /* ---------- 工具行 ---------- */
 .ai-tools {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12rpx 32rpx 0;
+  padding: 12rpx 32rpx 8rpx;
 }
 .tool-btn {
   display: flex;
   align-items: center;
-  gap: 8rpx;
-  min-height: 88rpx;
-  padding: 0 8rpx;
-  font-size: 25rpx;
-  font-weight: 600;
-  color: var(--ink-2);
+  justify-content: center;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 24rpx;
+  background: var(--surface);
+  border: 1rpx solid var(--line);
+  box-sizing: border-box;
+}
+.tool-new {
+  background: var(--color-weight-soft);
+  border-color: transparent;
 }
 .tool-press {
   opacity: 0.6;
@@ -490,10 +581,15 @@ function deleteConvo(id) {
 
 /* ---------- 滚动区 ---------- */
 .ai-scroll {
-  flex: 1;
+  flex: 1 1 0;
+  height: 0;
   min-height: 0;
   padding: 0 32rpx;
   box-sizing: border-box;
+}
+.ai-scroll-content {
+  display: flex;
+  flex-direction: column;
 }
 .scroll-pad {
   height: 24rpx;
@@ -662,61 +758,50 @@ function deleteConvo(id) {
 .ai-dock {
   flex: 0 0 auto;
   background: var(--surface);
-  border-top: 1rpx solid var(--line);
-  box-shadow: 0 -8rpx 24rpx rgba(24, 33, 30, 0.06);
-  padding: 20rpx 28rpx 20rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 30rpx;
+  box-shadow: 0 4rpx 20rpx rgba(24, 33, 30, 0.035);
+  margin: 8rpx 24rpx 16rpx;
+  padding: 6rpx 14rpx 12rpx;
 }
 .chip-row {
   display: flex;
-  gap: 16rpx;
-  margin-bottom: 20rpx;
+  gap: 8rpx;
+  margin-bottom: 6rpx;
 }
 .chip {
   flex: 1;
   min-width: 0;
-  min-height: 68rpx;
+  min-height: 72rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  font-weight: 620;
+  border-radius: 16rpx;
+  color: var(--ink-2);
+  font-size: 26rpx;
+  font-weight: 550;
 }
 .chip text {
-  font-size: 24rpx;
+  font-size: 26rpx;
+  white-space: nowrap;
 }
 .chip-press {
   opacity: 0.65;
 }
-.chip.c-food {
-  background: var(--color-food-soft);
-  color: #b4622e;
-}
-.chip.c-weight {
-  background: var(--color-weight-soft);
-  color: #2e7a62;
-}
-.chip.c-water {
-  background: var(--color-water-soft);
-  color: #2e7f8d;
-}
-.chip.c-exercise {
-  background: var(--color-exercise-soft);
-  color: #3d6fbf;
-}
 .input-row {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 12rpx;
+  background: var(--surface-2);
+  border-radius: 22rpx;
+  padding: 8rpx;
 }
 .input-field {
   flex: 1;
   min-width: 0;
-  height: 84rpx;
-  border-radius: 999rpx;
-  background: var(--surface-2);
-  padding: 0 32rpx;
+  height: 64rpx;
+  padding: 0 16rpx;
   font-size: 27rpx;
   color: var(--ink);
 }
@@ -724,56 +809,102 @@ function deleteConvo(id) {
   color: var(--ink-4);
 }
 .send-btn {
-  width: 84rpx;
-  height: 84rpx;
-  border-radius: 50%;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
   background: var(--brand-600);
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  line-height: normal;
+  transition: background-color 160ms ease;
+}
+.send-btn[disabled] {
+  background: var(--line);
+  color: var(--ink-4);
 }
 .send-press {
   background: var(--brand-press);
 }
 
-/* ---------- 历史弹层 ---------- */
+/* ---------- 历史左侧抽屉 ---------- */
 .ai-mask {
+  --history-mask: rgba(24, 33, 30, 0.18);
   position: fixed;
   left: 0;
   right: 0;
   top: 0;
   bottom: 0;
   z-index: 300;
-  background: var(--mask);
+  background: var(--history-mask);
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
+  justify-content: flex-start;
+  animation: history-mask-in 220ms ease both;
 }
 .ai-sheet {
-  width: 100%;
-  background: var(--surface);
-  border-radius: 44rpx 44rpx 0 0;
-  padding: 32rpx 32rpx calc(32rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+  width: 78%;
+  max-width: 600rpx;
+  height: 100%;
+  background: var(--bg);
+  border-right: 1rpx solid var(--line);
+  padding: 24rpx 24rpx calc(24rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  max-height: 70vh;
+  overflow: hidden;
+  animation: history-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.history-closing {
+  animation: history-mask-out 220ms ease both;
+}
+.history-closing .ai-sheet {
+  animation: history-drawer-out 220ms ease both;
+}
+@keyframes history-mask-in {
+  from { background: transparent; }
+  to { background: var(--history-mask); }
+}
+@keyframes history-mask-out {
+  from { background: var(--history-mask); }
+  to { background: transparent; }
+}
+@keyframes history-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes history-drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-mask,
+  .ai-sheet,
+  .history-closing,
+  .history-closing .ai-sheet {
+    animation-duration: 1ms;
+  }
 }
 .sheet-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8rpx;
+  padding-left: 16rpx;
+  margin-bottom: 20rpx;
 }
 .sheet-title {
-  font-size: 32rpx;
-  font-weight: 720;
+  font-size: 30rpx;
+  font-weight: 600;
   color: var(--ink);
 }
 .sheet-close {
-  width: 88rpx;
-  height: 88rpx;
+  width: 72rpx;
+  height: 72rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -781,48 +912,70 @@ function deleteConvo(id) {
 }
 .sheet-body {
   flex: 1;
+  height: 0;
   min-height: 0;
 }
+.history-group {
+  padding-top: 32rpx;
+}
+.group-title {
+  display: block;
+  padding: 0 20rpx 16rpx;
+  color: var(--ink-3);
+  font-size: 22rpx;
+}
 .sheet-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16rpx;
   padding: 80rpx 0;
   text-align: center;
-  font-size: 26rpx;
   color: var(--ink-3);
+}
+.empty-title {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+}
+.empty-hint {
+  font-size: 22rpx;
+  color: var(--ink-4);
 }
 .convo-row {
   display: flex;
   align-items: center;
-  min-height: 108rpx;
-  border-bottom: 1rpx solid var(--line);
+  gap: 16rpx;
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  margin-bottom: 8rpx;
+  border-radius: 16rpx;
 }
-.convo-row:last-child {
-  border-bottom: 0;
-}
-.convo-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
+.convo-active {
+  background: var(--color-weight-soft);
 }
 .convo-title {
-  font-size: 28rpx;
-  font-weight: 560;
+  flex: 1;
+  min-width: 0;
+  font-size: 27rpx;
+  font-weight: 450;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.convo-time {
+.convo-active .convo-title {
+  color: var(--brand-600);
+  font-weight: 550;
+}
+.convo-current {
+  flex: 0 0 auto;
+  color: var(--brand-600);
+  font-size: 20rpx;
+}
+.history-hint {
+  flex: 0 0 auto;
+  padding: 28rpx 16rpx 8rpx;
   font-size: 22rpx;
   color: var(--ink-3);
-}
-.convo-del {
-  width: 88rpx;
-  height: 88rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
 }
 </style>
