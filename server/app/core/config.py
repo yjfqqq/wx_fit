@@ -66,8 +66,8 @@ class Settings(BaseSettings):
     # 且不受小程序后台 IP 白名单限制）；本地调试保持默认 https 即可。
     WX_API_BASE: str = "https://api.weixin.qq.com"
 
-    # 每日打卡提醒（订阅消息）：WX_TEMPLATE_ID 填入小程序后台申领的模板 ID 后启用，
-    # 每天 WX_REMIND_HOUR 点给「已开启提醒且当天没记体重」的用户推送
+    # 打卡提醒暂时下线，保留历史配置与数据；默认不启动调度、不接收订阅、不发送消息。
+    CHECKIN_REMINDERS_ENABLED: bool = False
     WX_TEMPLATE_ID: str = ""
     WX_REMIND_HOUR: int = 22
     # 可选：POST /api/v1/subscribe/remind-cron 的令牌（请求头 X-Cron-Token）。

@@ -131,10 +131,10 @@ async def lifespan(app: FastAPI):
     except Exception as e:  # 清理失败不影响启动
         logger.warning(f"失效头像地址清理失败：{e}")
 
-    # 配置了订阅消息模板 ID 才启动打卡提醒定时任务（容器内 APScheduler）；
+    # 打卡提醒默认暂停，仅显式启用且配置模板时启动定时任务。
     # 注意：微信云托管没有平台级定时任务，容器需保持最小实例 ≥1，否则调度器不运行。
     # CRON_TOKEN 仅保护手动排查入口，不再影响内置调度器，旧云函数已移除。
-    if settings.WX_TEMPLATE_ID:
+    if settings.CHECKIN_REMINDERS_ENABLED and settings.WX_TEMPLATE_ID:
         from app.services.scheduler import start_scheduler
 
         start_scheduler()
@@ -196,9 +196,9 @@ def create_app() -> FastAPI:
             "status": "ok",
             "app": settings.APP_NAME,
             "mock_login": settings.WX_MOCK_LOGIN,
-            "remind_configured": bool(settings.WX_TEMPLATE_ID),
+            "remind_configured": bool(settings.CHECKIN_REMINDERS_ENABLED and settings.WX_TEMPLATE_ID),
             "remind_mode": (
-                "disabled" if not settings.WX_TEMPLATE_ID
+                "disabled" if not (settings.CHECKIN_REMINDERS_ENABLED and settings.WX_TEMPLATE_ID)
                 else "in-process"
             ),
         }

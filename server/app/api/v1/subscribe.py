@@ -13,7 +13,16 @@ from app.models.notify import RemindSetting, SubscribeGrant
 from app.models.user import User
 from app.services.remind import send_pending_reminds
 
-router = APIRouter(prefix="/subscribe", tags=["订阅提醒"])
+def _require_reminders_enabled():
+    if not settings.CHECKIN_REMINDERS_ENABLED:
+        raise HTTPException(status.HTTP_410_GONE, "打卡提醒功能已暂停")
+
+
+# 同时阻止旧版客户端登记授权、开启提醒及外部定时/调试发送。
+router = APIRouter(
+    prefix="/subscribe", tags=["订阅提醒"],
+    dependencies=[Depends(_require_reminders_enabled)],
+)
 
 # 系统提醒时间 "HH:MM"（00–23 时、00–59 分）
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")

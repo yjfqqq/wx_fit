@@ -106,14 +106,6 @@
       }
     },
     {
-      "path": "pages/profile/remind",
-      "style": {
-        "navigationBarTitleText": "打卡提醒",
-        "navigationBarBackgroundColor": "#F7F9F8",
-        "navigationBarTextStyle": "black"
-      }
-    },
-    {
       "path": "pages/report/report",
       "style": {
         "navigationBarTitleText": "我的周报",

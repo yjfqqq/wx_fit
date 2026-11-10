@@ -24,6 +24,8 @@ def run_daily_reminds() -> dict:
 
 def start_scheduler() -> None:
     global scheduler
+    if not settings.CHECKIN_REMINDERS_ENABLED:
+        return
     if scheduler is not None:
         return
     scheduler = BackgroundScheduler(timezone="Asia/Shanghai")

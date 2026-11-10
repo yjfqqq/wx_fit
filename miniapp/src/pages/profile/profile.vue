@@ -80,7 +80,6 @@
       <view class="menu" @click="goHealth"><view class="menu-left"><view class="menu-ico health"><AppIcon name="heartbeat" size="38" color="var(--icon-danger)" /></view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ healthSummary }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="flag" size="38" color="var(--icon-exercise)" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
       <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="report-analytics" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
-      <view class="menu" @click="goRemind" role="button" aria-label="打卡提醒设置"><view class="menu-left"><view class="menu-ico bell"><AppIcon name="bell" size="38" color="var(--icon-warn)" /></view><view class="menu-txt"><text class="menu-title">打卡提醒</text><text class="menu-sub" :class="{ on: remindOn }">{{ remindText }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
       <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico unit"><AppIcon name="weight" size="38" color="var(--icon-ai)" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
       <view class="menu clear-data" :class="{ disabled: clearingData }" @click="confirmClearData" role="button" :aria-disabled="clearingData"><view class="menu-left"><view class="menu-ico clear"><AppIcon name="alert-circle" size="38" variant="danger" /></view><view class="menu-txt"><text class="menu-title danger">清除数据</text><text class="menu-sub">删除全部体重、饮食、运动和步数记录</text></view></view><text class="clear-status" v-if="clearingData">清除中…</text><AppIcon v-else name="chevron-right" size="36" /></view>
     </view>
@@ -92,7 +91,7 @@
 <script setup>
 import { ref, computed, watchEffect } from "vue";
 import { onShow } from "@dcloudio/uni-app";
-import { authApi, recordApi, statsApi, subscribeApi } from "@/api";
+import { authApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
 import { today } from "@/utils/date";
@@ -122,12 +121,6 @@ const nicknameDraft = ref("");
 const nicknameSaving = ref(false);
 // 头像就地编辑保存中的标志
 const avatarSaving = ref(false);
-const remind = ref({
-  system_reminder_enabled: false,
-  system_reminder_time: "22:00",
-  wechat_reminder_enabled: false,
-  available_subscribe_count: 0,
-});
 // 清除接口执行期间锁定入口，避免连续点击发出重复删除请求
 const clearingData = ref(false);
 // 头像加载失败时置 true，退回首字占位图，避免留一片空白
@@ -140,19 +133,6 @@ const goalSummary = computed(() =>
     : "设置你的目标体重"
 );
 const genderClass = computed(() => (form.value.gender === 2 ? "girl" : "boy"));
-// 打卡提醒入口摘要：系统每日提醒（主）+ 微信智能提醒（辅），详情在设置页
-const remindOn = computed(
-  () => remind.value.system_reminder_enabled || remind.value.wechat_reminder_enabled
-);
-const remindText = computed(() => {
-  const r = remind.value;
-  if (r.system_reminder_enabled && r.wechat_reminder_enabled) {
-    return `已开启 · 系统 ${r.system_reminder_time} + 微信智能提醒`;
-  }
-  if (r.system_reminder_enabled) return `已开启 · 系统提醒 ${r.system_reminder_time}`;
-  if (r.wechat_reminder_enabled) return "已开启 · 微信智能提醒";
-  return "未开启，点击设置";
-});
 // 「个人资料」菜单项摘要：性别 · 年龄 · 身高 · 活动量
 const profileDone = computed(() => !!(form.value.gender && form.value.height_cm));
 const profileSummary = computed(() => {
@@ -410,11 +390,6 @@ async function confirmClearData() {
   if (toastOptions) uni.showToast(toastOptions);
 }
 
-// 每日打卡提醒：统一走「打卡提醒」设置页（系统每日提醒 + 微信智能提醒双通道）
-function goRemind() {
-  uni.navigateTo({ url: "/pages/profile/remind" });
-}
-
 async function load() {
   try {
     await user.ensureLogin();
@@ -442,12 +417,6 @@ async function load() {
     plan.value = pl;
     overview.value = ov;
 
-    // 打卡提醒状态摘要（详情设置在 /pages/profile/remind 里做）
-    try {
-      remind.value = await subscribeApi.status();
-    } catch (e) {
-      console.error(e);
-    }
   } catch (e) {
     console.error(e);
   }
@@ -1048,7 +1017,6 @@ button.btn {
   margin-right: 20rpx;
   flex-shrink: 0;
   /* 底色跟图标的功能色走：蓝=账户/数据、青=目标、琥珀=热量/提醒、石墨=设置、红=健康/危险 */
-  &.bell { background: var(--icon-warn-bg); }
   &.profile { background: var(--icon-water-bg); }
   &.goal { background: var(--icon-exercise-bg); }
   &.unit { background: var(--icon-ai-bg); }

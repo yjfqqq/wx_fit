@@ -25,7 +25,7 @@ wx_fit/
 │   └── .env.example
 └── miniapp/         uni-app 前端（Vue3 + Vite）
     └── src/
-        ├── pages/           index / record / ai（AI 助手）/ trend / profile + goal、plan、info、health、remind（打卡提醒）、report、detail、food-custom
+        ├── pages/           index / record / ai（AI 助手）/ trend / profile + goal、plan、info、health、report、detail、food-custom
         ├── components/      AppIcon、FoodPhotoRecorder + calendar/（减肥日历 4 组件）
         ├── api/             request.js（自动带 token、401 自动重登）+ 接口封装
         ├── services/        reminder.js（系统每日提醒 + 微信订阅续订的统一封装，页面不直接调 wx 日历/订阅 API）
@@ -182,9 +182,7 @@ npm run dev:mp-weixin
 - [x] 食物库 150+ 条（支持拼音首字母搜索）、运动库 53 条（MET 估算消耗）
 - [x] 全项目图标统一 Tabler Icons，走 `miniapp/scripts/gen_icons.py` 按需生成，
       并支持场景色变体（energy/sport/water/meal/protein/carb/fat 等）
-- [x] 打卡提醒双通道：手机系统每日提醒（`wx.addPhoneRepeatCalendar`，主，不依赖订阅次数）
-      + 微信智能遗漏提醒（一次性订阅，辅；APScheduler 每天检查、当天未记录且有未消费授权才发，
-      `remind_logs` 按用户按天去重）
+- [ ] 打卡提醒暂时下线：入口、设置页及续订提示已移除，后台默认停止发送。
 
 ## 拍照识别食物
 
@@ -224,35 +222,13 @@ npm run build:mp-weixin
 真机验收：先选历史日期和餐次→拍照/选相册→修改克数→确认记录→核对该日汇总；
 再验证取消选图、拒绝相机权限、非食物照片、断网后重试保存。
 
-## 打卡提醒（双通道）
+## 打卡提醒（已暂停）
 
-入口：「我的 → 打卡提醒」（`miniapp/src/pages/profile/remind.vue`），两条相互独立的通道：
+打卡提醒暂时下线，小程序不再提供提醒入口、提醒设置页或记录后的续订提示，也不再请求日历或订阅消息权限。
 
-| 通道 | 实现 | 平台限制 |
-|---|---|---|
-| 每日固定提醒（推荐） | 前端 `wx.addPhoneRepeatCalendar` 写入手机系统日历（每天重复，标题「记录今日体重」） | 与订阅消息一样**只能在用户点击手势里调用**（先 await 或放弹窗回调里会报 TAP gesture 错误）；微信**没有删除/修改日历事件的 API**，关闭或改时间后需用户到手机系统日历手动删除旧日程（页面已做明确提示） |
-| 微信智能提醒 | 一次性订阅：点「续订下一次提醒」授权 → `subscribe_grants` 记一条；APScheduler 每天检查，当天没记录体重的用户消耗一条授权发送 | 一次授权对应一次发送额度；`reject/ban` 不登记；0 额度时开关保持开启、只引导续订，不自动关闭 |
+后端 `CHECKIN_REMINDERS_ENABLED` 默认 `false`：不启动提醒定时任务，`/subscribe/*` 返回 410，
+即使通过服务函数直接调用并传 `force=True` 也不会发送消息。`/health` 的 `remind_mode` 返回 `disabled`。
+历史提醒设置、授权记录和发送日志保留，不清理用户数据。
 
-后端接口：`/subscribe/status`（含 `system_reminder_enabled/time`、`wechat_reminder_enabled`、
-`available_subscribe_count`）、`/subscribe/system-reminder`（同步系统提醒设置状态）、
-`/subscribe/toggle`（微信通道开关）、`/subscribe/grant`（登记授权）。
-`remind_settings` 的 `system_reminder_enabled` / `system_reminder_time` 两列由幂等迁移补齐：
-`scripts/init_db.py` 的一次性迁移 `remind_settings_system_columns`（容器启动时自动执行、
-`schema_migrations` 打标记不重复 ALTER）+ `app/main.py` 启动兜底 `_ensure_remind_columns`，
-两条路径互相兜底、都可重复执行，**老库无需手工 SQL**。
-
-上线前置与验证：
-
-- 小程序后台「用户隐私保护指引」需声明**「日历（仅写入）」**权限，否则正式环境调用日历 API 会失败（体验版可能正常）。
-- 开发者工具不支持日历 API（会走 fail 分支给出提示），**系统提醒必须真机验证**；真机能力检测用
-  `wx.addPhoneRepeatCalendar` 函数存在性 + `canIUse`，不按环境预判。
-- 日历调用显式传入开始时间、5 分钟后的结束时间、`repeatInterval=day`、`alarm=true`，
-  不设置 `repeatEndTime`（按微信定义持续重复）。API 成功只代表写入请求成功，不能读取日程验证。
-  真机需检查明天、后天是否都有日程、重复规则是否为每天、通知是否开启。若详情是每天但未来没有日程，
-  请在系统日历重新保存重复规则或新建每日重复日程；非零时长的兼容调整仍需按机型验证。
-- 页面按账号保存本机添加时间，修改时间后退出重进仍会提示待同步，并始终提供重新添加入口。
-  清理缓存、换设备或旧版没有本机凭据时显示「待确认日历」，不据此断言已有日程不存在。
-- 旧提醒云函数及构建时复制云函数的逻辑已移除。微信提醒由服务器内置 APScheduler 每天北京时间
-  `WX_REMIND_HOUR:05` 触发（默认 22:05）；`CRON_TOKEN` 仅保护手动排查入口，不会关闭内置任务。
-  每轮扫描输出执行摘要，逐用户发送失败记录微信错误码。已部署到云开发平台的旧 `remind-caller`
-  及其定时触发器需在控制台停用/删除，删除本地文件不会自动删除平台上的函数。
+上线生效需要部署后端并重新发布小程序。此前已写入手机日历的「记录今日体重」日程由手机系统管理，
+微信没有删除日程的 API，需要用户在手机日历中手动删除。已部署的旧云函数及定时触发器也需在云开发控制台停用/删除。

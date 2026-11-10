@@ -95,13 +95,3 @@ export const weeklyApi = {
   // offset=0 为当前自然周（周一到周日），1 为再往前一周
   report: (offset) => http.get("/weekly/report", { offset }),
 };
-
-export const subscribeApi = {
-  config: () => http.get("/subscribe/config"),
-  status: () => http.get("/subscribe/status"),
-  grant: () => http.post("/subscribe/grant", {}),
-  // 微信智能提醒开关（一次性订阅授权收集仍需 grant）
-  toggle: (enabled) => http.post("/subscribe/toggle", { enabled }),
-  // 同步手机系统每日提醒状态到后端（后端只存用户设置状态，无法远程操作手机日历）
-  systemReminder: (data) => http.post("/subscribe/system-reminder", data),
-};

@@ -42,6 +42,8 @@ def send_pending_reminds(
     - 每用户每天最多发一条：先用 remind_logs 表占位（唯一约束），多实例同时触发也只发一条
     - 发送失败释放占位，下次可重试；常见失败 43101 = 用户拒收
     """
+    if not settings.CHECKIN_REMINDERS_ENABLED:
+        return {"skipped": "打卡提醒功能已暂停"}
     if not settings.WX_TEMPLATE_ID:
         return {"skipped": "WX_TEMPLATE_ID 未配置，提醒功能未启用"}
 
