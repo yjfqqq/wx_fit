@@ -72,8 +72,7 @@ class Settings(BaseSettings):
     WX_REMIND_HOUR: int = 22
     # 可选：POST /api/v1/subscribe/remind-cron 的令牌（请求头 X-Cron-Token）。
     # 微信云托管没有平台级定时任务，提醒由容器内 APScheduler 触发（需最小实例 ≥1）；
-    # 该接口留作外部手动/兜底触发入口（如云开发云函数定时触发器）。留空 = 禁用该入口。
-    # 配了它之后：容器内 APScheduler 会关闭（默认认为触发来源已外部化）。
+    # 该接口仅作手动排查/兜底入口。留空 = 禁用该入口；配置后也不会关闭内置调度器。
     CRON_TOKEN: str = ""
     # 订阅消息模板字段映射（按用户当前模板）：
     #   thing1 = 上次记录重量   thing 类型，值形如 "40.8Kg"

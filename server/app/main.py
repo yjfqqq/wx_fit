@@ -133,8 +133,8 @@ async def lifespan(app: FastAPI):
 
     # 配置了订阅消息模板 ID 才启动打卡提醒定时任务（容器内 APScheduler）；
     # 注意：微信云托管没有平台级定时任务，容器需保持最小实例 ≥1，否则调度器不运行。
-    # 配了 CRON_TOKEN 说明触发来源已外部化（如云函数定时触发器），不再起进程内调度。
-    if settings.WX_TEMPLATE_ID and not settings.CRON_TOKEN:
+    # CRON_TOKEN 仅保护手动排查入口，不再影响内置调度器，旧云函数已移除。
+    if settings.WX_TEMPLATE_ID:
         from app.services.scheduler import start_scheduler
 
         start_scheduler()
@@ -199,7 +199,6 @@ def create_app() -> FastAPI:
             "remind_configured": bool(settings.WX_TEMPLATE_ID),
             "remind_mode": (
                 "disabled" if not settings.WX_TEMPLATE_ID
-                else "cron" if settings.CRON_TOKEN
                 else "in-process"
             ),
         }

@@ -49,7 +49,7 @@ def _status(db: Session, user: User) -> dict:
         # ---- 微信智能提醒（当天没记录时才发）----
         "wechat_reminder_enabled": wechat_enabled,
         "available_subscribe_count": int(unused or 0),
-        "remind_time": f"{settings.WX_REMIND_HOUR:02d}:00",
+        "remind_time": f"{settings.WX_REMIND_HOUR:02d}:05",
         "template_configured": bool(settings.WX_TEMPLATE_ID),
         # ---- 兼容字段（旧版小程序仍在读）----
         "enabled": wechat_enabled,
@@ -63,7 +63,7 @@ def get_config():
     return {
         "template_configured": bool(settings.WX_TEMPLATE_ID),
         "template_id": settings.WX_TEMPLATE_ID,
-        "remind_time": f"{settings.WX_REMIND_HOUR:02d}:00",
+        "remind_time": f"{settings.WX_REMIND_HOUR:02d}:05",
     }
 
 

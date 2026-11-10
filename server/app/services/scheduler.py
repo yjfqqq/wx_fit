@@ -14,13 +14,21 @@ logger = logging.getLogger("uvicorn.error")
 scheduler: BackgroundScheduler | None = None
 
 
+def run_daily_reminds() -> dict:
+    """记录每次扫描结果，区分任务未执行、跳过与微信发送失败。"""
+    result = send_pending_reminds()
+    # 逐用户错误已有 remind 服务日志；摘要不包含 openid 等用户信息。
+    logger.info("打卡提醒扫描完成：%s", {k: v for k, v in result.items() if k != "failures"})
+    return result
+
+
 def start_scheduler() -> None:
     global scheduler
     if scheduler is not None:
         return
     scheduler = BackgroundScheduler(timezone="Asia/Shanghai")
     scheduler.add_job(
-        send_pending_reminds,
+        run_daily_reminds,
         trigger="cron",
         hour=settings.WX_REMIND_HOUR,
         minute=5,

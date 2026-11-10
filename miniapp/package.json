@@ -5,12 +5,11 @@
   "scripts": {
     "test:food-photo": "node --test scripts/test-food-photo.mjs",
     "dev:mp-weixin": "uni build -p mp-weixin --watch",
-    "build:mp-weixin": "uni build -p mp-weixin && node scripts/copy-cloudfunctions.mjs",
+    "build:mp-weixin": "uni build -p mp-weixin",
     "test:portion-unit": "node --test scripts/test-portion-unit.mjs",
     "test:weight-unit": "node --test scripts/test-weight-unit.mjs",
-    "test:reminder": "node --test scripts/test-reminder.mjs",
     "test:chat-stream": "node --test scripts/test-chat-stream.mjs",
-    "test": "node --test scripts/test-food-photo.mjs scripts/test-portion-unit.mjs scripts/test-weight-unit.mjs scripts/test-reminder.mjs scripts/test-chat-stream.mjs"
+    "test": "node --test scripts/test-food-photo.mjs scripts/test-portion-unit.mjs scripts/test-weight-unit.mjs scripts/test-chat-stream.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-alpha-5020520260829001",

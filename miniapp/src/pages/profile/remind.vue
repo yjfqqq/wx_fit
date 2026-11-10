@@ -7,7 +7,7 @@
           <text class="card-title">每日固定提醒</text>
           <text class="badge">推荐</text>
         </view>
-        <text class="state" :class="{ on: systemEnabled }">{{ systemEnabled ? "已开启" : "未开启" }}</text>
+        <text class="state" :class="{ on: systemEnabled && !needsCalendarSync }">{{ systemStateText }}</text>
       </view>
       <text class="desc">每天固定时间提醒记录体重，不需要每天重复授权</text>
 
@@ -33,16 +33,18 @@
         <view class="sw" :class="{ on: systemEnabled, disabled: !systemSupported }"><view class="knob" /></view>
       </view>
 
-      <!-- 改过时间但还没写进手机日历：日历 API 只能在点击手势里调用，所以给一个明确的同步按钮 -->
-      <view v-if="needsCalendarSync" class="sync-bar">
-        <text class="sync-text">提醒时间已修改，还没同步到手机日历</text>
+      <!-- 只保存设置不代表本机有日程；改时后保留提示，并提供恢复入口。 -->
+      <view v-if="systemEnabled" class="sync-bar">
+        <text class="sync-text">{{ needsCalendarSync
+          ? calendarTime ? "提醒时间已修改，请添加新日程并删除旧日程" : "已保存开启设置，请先在手机日历确认日程；缺失时再添加"
+          : "没收到提醒？请先在手机日历搜索「记录今日体重」，缺失时可重新添加" }}</text>
         <view class="sync-btn hit" hover-class="sync-btn-hover" role="button" @click="onSyncCalendar">
-          <text>{{ busy === "sync" ? "同步中…" : "同步" }}</text>
+          <text>{{ busy === "sync" ? "添加中…" : needsCalendarSync ? "添加到日历" : "重新添加" }}</text>
         </view>
       </view>
 
       <text class="aux">{{ systemSupported
-        ? "提醒由手机系统提供，即使没有可用的微信订阅次数，也能按时提醒。"
+        ? "提醒由手机日历提供，请允许日历通知并开启日程提醒。小程序无法检测日程是否被删除或通知是否被拦截。"
         : "当前设备暂不支持系统每日提醒，你仍可以使用微信智能提醒。" }}</text>
     </view>
 
@@ -54,7 +56,7 @@
         </view>
         <view class="sw" :class="{ on: wechatEnabled }"><view class="knob" /></view>
       </view>
-      <text class="desc">当天未记录体重时，通过微信服务通知提醒</text>
+      <text class="desc">每天 {{ wechatTime }} 检查，当天未记录体重时通过微信服务通知提醒</text>
 
       <view class="count-row">
         <text class="count-label">当前状态</text>
@@ -69,7 +71,7 @@
     </view>
 
     <view class="foot">
-      <text>系统提醒更稳定；微信智能提醒会根据当天是否已经记录决定是否发送。</text>
+      <text>日历提醒需要手机日历通知权限；微信提醒仅在当天尚未记录体重且有可用订阅次数时发送。</text>
       <text>两个提醒时间相同时，可能先后收到两条，可将系统提醒时间调早几分钟错开。</text>
     </view>
     <view class="safearea" />
@@ -88,6 +90,7 @@ import {
   disableDailySystemReminder,
   enableDailySystemReminder,
   isSystemReminderSupported,
+  needsSystemCalendarSync,
   renewWechatReminder,
   updateDailySystemReminder,
 } from "@/services/reminder";
@@ -102,24 +105,36 @@ const wechatEnabled = ref(false);
 const availableCount = ref(0);
 const templateId = ref("");
 const templateConfigured = ref(true);
+const wechatTime = ref("22:05");
 // 同一时间只处理一个动作，防连点（"" / "system" / "wechat" / "renew" / "sync"）
 const busy = ref("");
-// 时间改过但还没同步到手机日历（日历 API 只能在点击手势里调，交给「同步」按钮）
-const needsCalendarSync = ref(false);
+// 仅在本机日历 API 成功后保存添加时间；后端开关不能证明本机存在日程。
+const calendarTime = ref("");
+const needsCalendarSync = computed(() =>
+  needsSystemCalendarSync(systemEnabled.value, systemTime.value, calendarTime.value)
+);
+const systemStateText = computed(() => !systemEnabled.value ? "未开启"
+  : needsCalendarSync.value ? calendarTime.value ? "待同步日历" : "待确认日历" : "已添加日历");
 
 // 本地缓存：弱网/冷启动先按上次设置渲染，后端返回后覆盖
 const CACHE_KEY = "fit_system_reminder";
+const cacheKey = () => user.profile?.id ? `${CACHE_KEY}_${user.profile.id}` : "";
 
 const countText = computed(() =>
   availableCount.value > 0 ? `可用提醒 ${availableCount.value} 次` : "暂无可用提醒次数"
 );
 
 function readCache() {
+  systemEnabled.value = false;
+  systemTime.value = DEFAULT_REMIND_TIME;
+  calendarTime.value = "";
   try {
-    const c = uni.getStorageSync(CACHE_KEY);
+    const key = cacheKey();
+    const c = key && uni.getStorageSync(key);
     if (c && typeof c === "object") {
       systemEnabled.value = !!c.enabled;
       if (c.time) systemTime.value = c.time;
+      calendarTime.value = c.calendarTime || "";
     }
   } catch (e) {
     /* 缓存读失败按默认值展示 */
@@ -128,7 +143,10 @@ function readCache() {
 
 function writeCache() {
   try {
-    uni.setStorageSync(CACHE_KEY, { enabled: systemEnabled.value, time: systemTime.value });
+    const key = cacheKey();
+    if (key) uni.setStorageSync(key, {
+      enabled: systemEnabled.value, time: systemTime.value, calendarTime: calendarTime.value,
+    });
   } catch (e) {
     /* 缓存写失败不影响使用 */
   }
@@ -147,6 +165,7 @@ function applyStatus(st) {
 async function load() {
   try {
     await user.ensureLogin();
+    if (!busy.value) readCache();
   } catch (e) {
     /* 登录失败时下面的请求会各自报错，页面先按缓存渲染 */
   }
@@ -155,12 +174,14 @@ async function load() {
     applyStatus(st);
     templateId.value = (cfg && cfg.template_id) || "";
     templateConfigured.value = !cfg || cfg.template_configured !== false;
+    wechatTime.value = cfg?.remind_time || "22:05";
   } catch (e) {
     console.error("加载提醒设置失败", e);
   }
 }
 
 onShow(() => {
+  if (busy.value) return;
   systemSupported.value = isSystemReminderSupported();
   readCache();
   load();
@@ -212,11 +233,11 @@ function onSystemReminder() {
   enableDailySystemReminder(systemTime.value).then(async (res) => {
     if (res.ok) {
       systemEnabled.value = true;
-      needsCalendarSync.value = false;
+      calendarTime.value = systemTime.value;
       writeCache();
-      await saveSystem({ enabled: true });
+      const saved = await saveSystem({ enabled: true, time: systemTime.value });
       busy.value = "";
-      uni.showToast({ title: "已开启每日提醒", icon: "success" });
+      showCalendarConfirmation(saved);
       return;
     }
     busy.value = "";
@@ -236,42 +257,50 @@ function offSystemReminder() {
       busy.value = "system";
       await disableDailySystemReminder();
       systemEnabled.value = false;
-      needsCalendarSync.value = false;
+      calendarTime.value = "";
       writeCache();
-      await saveSystem({ enabled: false });
+      const saved = await saveSystem({ enabled: false });
       busy.value = "";
-      uni.showToast({ title: "已关闭每日提醒", icon: "none" });
+      if (saved) uni.showToast({ title: "已关闭每日提醒", icon: "none" });
     },
   });
 }
 
-/** 修改时间：先存本地 + 后端；已开启时提示用「同步」按钮写进手机日历（点击手势限制） */
+/** 修改时间只保存设置；按本机添加凭据持续展示待同步状态，退出重进也不会丢失。 */
 function onTimeChange(e) {
+  if (busy.value) return;
   const val = (e && e.detail && e.detail.value) || "";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(val) || val === systemTime.value) return;
   systemTime.value = val;
   writeCache();
-  saveSystem({ time: val });
-  if (systemEnabled.value) needsCalendarSync.value = true;
+  busy.value = "system";
+  saveSystem({ time: val }).finally(() => { busy.value = ""; });
 }
 
 function onSyncCalendar() {
   if (busy.value) return;
   busy.value = "sync";
   // 无法更新/删除旧日程，只能按新时间新增一条；成功后明确提示旧日程需手动删除
-  updateDailySystemReminder(systemTime.value).then((res) => {
-    busy.value = "";
+  updateDailySystemReminder(systemTime.value).then(async (res) => {
     if (res.ok) {
-      needsCalendarSync.value = false;
-      uni.showModal({
-        title: "已添加到手机日历",
-        content: `已按 ${systemTime.value} 添加每日提醒。微信不支持修改旧日程——如收到两条提醒，请到手机日历中删除旧的「记录今日体重」。`,
-        showCancel: false,
-        confirmText: "知道了",
-      });
+      calendarTime.value = systemTime.value;
+      writeCache();
+      const saved = await saveSystem({ enabled: true, time: systemTime.value });
+      busy.value = "";
+      showCalendarConfirmation(saved);
       return;
     }
+    busy.value = "";
     handleCalendarFailure(res, "同步");
+  });
+}
+
+function showCalendarConfirmation(saved) {
+  uni.showModal({
+    title: "请确认每日重复提醒",
+    content: `已按 ${systemTime.value} 请求添加每天重复日程。请到手机日历检查明天、后天是否都有「记录今日体重」，并确认日程提醒及日历通知已开启。若只有今天，请在日历中编辑重复规则为每天、结束重复为永不；若仍不生效，可在日历中新建每日重复日程。已有旧日程时请先删除，避免重复。${saved ? "" : "小程序设置同步失败，请稍后重试。"}`,
+    showCancel: false,
+    confirmText: "知道了",
   });
 }
 
@@ -280,8 +309,11 @@ async function saveSystem(patch) {
   try {
     const st = await subscribeApi.systemReminder(patch);
     applyStatus(st);
+    return true;
   } catch (e) {
     console.error("同步提醒设置失败", e);
+    uni.showToast({ title: "设置同步失败，请稍后重试", icon: "none" });
+    return false;
   }
 }
 

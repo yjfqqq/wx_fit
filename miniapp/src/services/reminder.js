@@ -20,6 +20,12 @@ export const SYSTEM_REMINDER_TITLE = "记录今日体重";
 export const SYSTEM_REMINDER_NOTE = "打开「我又轻了」，花几秒记录一下今天的体重。";
 export const DEFAULT_REMIND_TIME = "22:00";
 
+// 后端开启仅代表用户意愿，必须在本机按当前时间成功添加过日历。
+// 本机凭据也无法证明日程后来没有被手动删除，页面始终保留重新添加入口。
+export function needsSystemCalendarSync(enabled, time, calendarTime) {
+  return !!enabled && (!calendarTime || calendarTime !== time);
+}
+
 /**
  * 运行时能力检测：以函数存在性为准 + canIUse 双重确认。
  * 不做「开发者工具 = 不支持」之类的环境预判——工具里检测失败不代表真机不支持，
@@ -79,10 +85,15 @@ function addRepeatCalendar(time) {
       resolve({ ok: false, reason: "unsupported" });
       return;
     }
+    const startTime = nextOccurrenceSeconds(time || DEFAULT_REMIND_TIME);
     wx.addPhoneRepeatCalendar({
       title: SYSTEM_REMINDER_TITLE,
       description: SYSTEM_REMINDER_NOTE,
-      startTime: nextOccurrenceSeconds(time || DEFAULT_REMIND_TIME),
+      startTime,
+      // 显式提供非零时长，不依赖客户端默认的 endTime=startTime。
+      // 重复结束时间仍不传，按官方定义持续每天重复。
+      endTime: String(startTime + 5 * 60),
+      allDay: false,
       alarm: true,
       alarmOffset: 0,
       repeatInterval: "day",
