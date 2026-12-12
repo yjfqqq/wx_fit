@@ -1,9 +1,11 @@
 <template>
   <view class="card diet-score">
-    <!-- 卡头：🔥 饮食评分 ✦AI · 右侧日期（与「记录饮食」卡头同源） -->
+    <!-- 卡头：饮食评分 + AI 标签 · 右侧日期（与「记录饮食」卡头同源） -->
     <view class="card-head">
       <view class="head-l">
-        <AppIcon name="score-badge" size="38" color="var(--icon-ai)" />
+        <view class="icon-badge ai-bg">
+          <AppIcon name="score-badge" size="32" color="var(--icon-ai)" />
+        </view>
         <text class="card-title">饮食评分</text>
         <view class="ai-chip">
           <text class="ai-chip-star">✦</text>
@@ -112,11 +114,11 @@ const ringPercent = computed(() =>
    这里自带一份与饮食面板卡片完全一致的骨架（36rpx 上边距 / 56rpx 圆角 / 31rpx 内边距 / 同描边投影） */
 .diet-score {
   background: var(--surface);
-  border: 1rpx solid var(--color-text-alpha-0-055);
-  border-radius: 56rpx;
-  padding: 31rpx;
-  margin: 36rpx var(--pad-x, 32rpx) 0;
-  box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  border-radius: 32rpx;
+  padding: 30rpx 28rpx;
+  margin: 24rpx 28rpx 0;
+  box-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
 }
 /* 页面作用域的公共类同样进不来，这里补齐卡头/数字所需 */
 .diet-score .num {
@@ -130,41 +132,56 @@ const ringPercent = computed(() =>
 .diet-score .card-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: var(--ink); /* 与「记录饮食」卡头同色 */
+  color: var(--ink);
+  letter-spacing: -0.2rpx;
+}
+.icon-badge {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.85);
+}
+.icon-badge.ai-bg {
+  background: linear-gradient(145deg, #eeeaff 0%, #f8f6ff 100%);
+  border: 1rpx solid rgba(139, 124, 246, 0.18);
 }
 
 /* 卡头 */
 .head-l {
   display: flex;
   align-items: center;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 .ai-chip {
   display: inline-flex;
   align-items: center;
   gap: 4rpx;
-  margin-left: 4rpx;
   padding: 4rpx 14rpx;
   border-radius: 999rpx;
   background: var(--color-ai-soft);
   color: var(--color-ai);
-  font-size: 20rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 600;
 }
 .ai-chip-star {
   font-size: 20rpx;
 }
 .date-note {
-  font-size: 22rpx;
+  font-size: 23rpx;
   color: var(--ink-3);
 }
 
 /* 空态 */
 .ds-empty {
-  margin-top: 16rpx;
-  min-height: 160rpx;
-  background: var(--bg);
-  border-radius: 20rpx;
+  margin-top: 20rpx;
+  min-height: 168rpx;
+  background: #f6f9f8;
+  border-radius: 22rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -177,36 +194,36 @@ const ringPercent = computed(() =>
   color: var(--ink-2);
 }
 .ds-empty-s {
-  font-size: 22rpx;
+  font-size: 23rpx;
   color: var(--ink-3);
 }
 
 /* 总评分 */
 .ds-overview {
-  margin-top: 20rpx;
+  margin-top: 22rpx;
   padding: 24rpx;
-  background: var(--bg);
-  border-radius: 24rpx;
+  background: #f6f9f8;
+  border-radius: 22rpx;
   display: flex;
   align-items: center;
   gap: 24rpx;
 }
 .ds-ring {
   flex-shrink: 0;
-  width: 156rpx;
-  height: 156rpx;
+  width: 144rpx;
+  height: 144rpx;
   border-radius: 50%;
-  background: conic-gradient(var(--color-ai) calc(var(--p) * 1%), var(--line) 0);
+  background: conic-gradient(var(--color-ai) calc(var(--p) * 1%), #e8eceb 0);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .ds-ring-hole {
   position: relative;
-  width: 120rpx;
-  height: 120rpx;
+  width: 118rpx;
+  height: 118rpx;
   border-radius: 50%;
-  background: var(--bg);
+  background: #f6f9f8;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -242,9 +259,9 @@ const ringPercent = computed(() =>
   gap: 10rpx;
 }
 .ds-tag {
-  padding: 6rpx 18rpx;
+  padding: 6rpx 16rpx;
   border-radius: 999rpx;
-  font-size: 21rpx;
+  font-size: 22rpx;
   font-weight: 600;
 }
 .ds-tag.tone-good {
@@ -261,8 +278,8 @@ const ringPercent = computed(() =>
 }
 .ds-sparse {
   display: block;
-  margin-top: 12rpx;
-  font-size: 20rpx;
+  margin-top: 14rpx;
+  font-size: 22rpx;
   color: var(--ink-3);
 }
 
@@ -279,7 +296,7 @@ const ringPercent = computed(() =>
   color: var(--ink);
 }
 .ds-nrow {
-  margin-top: 36rpx;
+  margin-top: 26rpx;
 }
 .ds-nrow-top {
   display: flex;
@@ -296,12 +313,12 @@ const ringPercent = computed(() =>
 .ds-nval {
   flex: 1;
   min-width: 0;
-  font-size: 22rpx;
+  font-size: 23rpx;
   color: var(--ink-3);
 }
 .ds-npct {
   flex-shrink: 0;
-  font-size: 22rpx;
+  font-size: 23rpx;
   font-weight: 700;
   color: var(--ink-2);
 }
@@ -309,7 +326,7 @@ const ringPercent = computed(() =>
   flex-shrink: 0;
   width: 108rpx;
   text-align: right;
-  font-size: 22rpx;
+  font-size: 23rpx;
   font-weight: 600;
 }
 .ds-nstatus.tone-good {
@@ -325,10 +342,10 @@ const ringPercent = computed(() =>
   color: var(--ink-3);
 }
 .ds-bar {
-  margin-top: 14rpx;
-  height: 12rpx;
+  margin-top: 12rpx;
+  height: 10rpx;
   border-radius: 999rpx;
-  background: var(--line);
+  background: #edf2ef;
   overflow: hidden;
 }
 .ds-bar-fill {
@@ -348,17 +365,17 @@ const ringPercent = computed(() =>
 .ds-foot {
   margin-top: 24rpx;
   padding-top: 20rpx;
-  border-top: 1rpx solid var(--surface-2);
+  border-top: 1rpx solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .ds-foot-note {
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: var(--ink-3);
 }
 .ds-refresh {
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--brand-600);
   padding: 6rpx 10rpx;

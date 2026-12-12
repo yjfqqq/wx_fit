@@ -1,5 +1,5 @@
 <template>
-<page-meta :page-style="pageStyle" background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8"><navigation-bar title="记录" front-color="#000000" background-color="#F7F9F8" /></page-meta>
+<page-meta :page-style="pageStyle" background-text-style="dark" background-color="#F5F7F6" background-color-top="#E8F6F0" background-color-bottom="#F5F7F6"><navigation-bar title="记录" front-color="#000000" background-color="#E8F6F0" /></page-meta>
   <view class="page">
     <!-- ============ 分段切换（运动选择弹层打开时隐藏，与饮食 AI 识别弹层行为一致） ============ -->
     <view class="tabs" :style="[exSheet !== 'none' ? 'visibility: hidden' : '', { '--record-tab-color': current === 1 ? 'var(--color-food)' : current === 2 ? 'var(--color-exercise)' : 'var(--color-primary)', '--record-tab-soft': current === 1 ? 'var(--color-food-soft)' : current === 2 ? 'var(--color-exercise-soft)' : 'var(--color-primary-pale)' }]" role="tablist" aria-label="记录类型">
@@ -24,17 +24,19 @@
       <view class="wc-card">
         <view class="wc-head">
           <view class="wc-title-wrap">
-            <AppIcon name="scale" size="38" color="var(--icon-weight)" />
+            <view class="icon-badge weight-bg">
+              <AppIcon name="scale" size="32" color="var(--icon-weight)" />
+            </view>
             <text class="wc-title">记录体重</text>
           </view>
-          <!-- 日期胶囊（侧边）：实心三角切日，点日期弹日历 -->
+          <!-- 日期胶囊（侧边）：箭头切日，点日期弹日历 -->
           <view class="date-pill sm">
             <view class="d-arrow hit" aria-label="前一天" @click="shiftDay(-1)">
-              <view class="tri tri-left" />
+              <AppIcon name="chevron-left" size="24" color="var(--ink-2)" />
             </view>
             <text class="date-pill-txt num" @click="openCal">{{ dateMainText }}</text>
             <view class="d-arrow hit" :class="{ dim: isToday }" aria-label="后一天" @click="shiftDay(1)">
-              <view class="tri tri-right" />
+              <AppIcon name="chevron-right" size="24" color="var(--ink-2)" />
             </view>
           </view>
         </view>
@@ -101,7 +103,9 @@
       <view class="trend-card-v8">
         <view class="trend-head">
           <view class="trend-title-row">
-            <AppIcon name="chart-line" size="19px" variant="green" />
+            <view class="icon-badge weight-bg">
+              <AppIcon name="chart-line" size="32" color="var(--icon-weight)" />
+            </view>
             <text class="trend-title">体重趋势</text>
           </view>
           <text class="delta-chip" :class="trendDelta.tone">{{ trendDelta.text }}</text>
@@ -125,32 +129,36 @@
         </view>
       </view>
 
-      <!-- 最近记录 -->
-      <template v-if="weightList.length">
-        <view class="sec-title">
+      <!-- 最近记录：卡内标题 + 缩进分割线列表，对齐首页「今日打卡」 -->
+      <view v-if="weightList.length" class="hist-card">
+        <view class="hist-head">
           <view class="st-title-row">
-            <AppIcon name="history" size="19px" variant="green" />
+            <view class="icon-badge weight-bg">
+              <AppIcon name="history" size="32" color="var(--icon-weight)" />
+            </view>
             <text class="st-b">最近记录</text>
           </view>
+          <text class="hist-count num">近 {{ Math.min(weightList.length, 5) }} 条</text>
         </view>
         <view class="hist-list">
           <view v-for="w in weightList.slice(0, 5)" :key="w.id" class="hist-row">
             <view class="hi-icon">
-              <AppIcon name="calendar" size="34" variant="green" />
+              <AppIcon name="calendar" size="36" color="var(--icon-weight)" />
             </view>
             <view class="hi-copy">
               <text class="hi-date">{{ histDate(w.record_date) }}{{ w.record_date === todayStr ? " · 今天" : "" }}</text>
               <text class="hi-time">{{ histTime(w) }}</text>
             </view>
             <view class="hi-right">
-              <text class="hi-val num">{{ formatWeight(w.weight_kg) }} {{ weightUnitLabel }}</text>
+              <text class="hi-val num">{{ formatWeight(w.weight_kg) }}</text>
+              <text class="hi-unit">{{ weightUnitLabel }}</text>
             </view>
             <view class="hi-del hit" aria-label="删除这条记录" @click="confirmDelWeight(w)">
-              <AppIcon name="trash" size="30" variant="danger" />
+              <AppIcon name="trash" size="28" variant="danger" />
             </view>
           </view>
         </view>
-      </template>
+      </view>
     </view>
 
     <!-- ============ 饮食 ============ -->
@@ -160,35 +168,38 @@
       <view class="card diet-hero">
         <view class="hero-top">
           <view class="head-l">
-            <AppIcon name="tools-kitchen-2" size="38" color="var(--icon-food)" />
+            <view class="icon-badge food-bg">
+              <AppIcon name="tools-kitchen-2" size="32" color="var(--icon-food)" />
+            </view>
             <text class="card-title">饮食摄入</text>
           </view>
           <!-- 日期胶囊（侧边）：与体重卡同款 -->
           <view class="date-pill sm">
             <view class="d-arrow hit" aria-label="前一天" @click="shiftDay(-1)">
-              <view class="tri tri-left" />
+              <AppIcon name="chevron-left" size="24" color="var(--ink-2)" />
             </view>
             <text class="date-pill-txt num" @click="openCal">{{ dateMainText }}</text>
             <view class="d-arrow hit" :class="{ dim: isToday }" aria-label="后一天" @click="shiftDay(1)">
-              <view class="tri tri-right" />
+              <AppIcon name="chevron-right" size="24" color="var(--ink-2)" />
             </view>
           </view>
         </view>
         <!-- 半圆弧仪表：card 正中，两侧 = 摄入 / 消耗 -->
         <view class="arc-row">
           <view class="arc-side">
+            <text class="as-label">饮食摄入</text>
             <text class="as-num num">{{ dispIntake }}</text>
-            <text class="as-label">摄入 · 千卡</text>
           </view>
           <view class="arc-gauge" :class="{ over: dietOver }" :style="{ '--p': dispArcPct + '%' }">
             <view class="arc-hole">
-              <text class="arc-rest-label">剩余</text>
+              <text class="arc-rest-label">还可摄入</text>
               <text class="arc-rest num">{{ dispRemain ?? "--" }}</text>
-              <text class="arc-sub">推荐摄入 {{ dietBudget ?? "--" }}</text>
+              <text class="arc-sub num">预算 {{ dietBudget ?? "--" }}</text>
             </view>
-          </view>          <view class="arc-side">
+          </view>
+          <view class="arc-side">
+            <text class="as-label">运动消耗</text>
             <text class="as-num num">{{ dispBurn }}</text>
-            <text class="as-label">消耗 · 千卡</text>
           </view>
         </view>
 
@@ -213,7 +224,9 @@
       <view class="card meal-card">
         <!-- 卡头：记录饮食 -->
         <view class="meal-card-head">
-          <AppIcon name="flame" size="38" color="var(--icon-food)" />
+          <view class="icon-badge food-bg">
+            <AppIcon name="flame" size="32" color="var(--icon-food)" />
+          </view>
           <text class="meal-card-title">记录饮食</text>
         </view>
 
@@ -229,7 +242,7 @@
             @click="switchMeal(m.value)"
           >
             <view class="mt-line">
-              <AppIcon :name="m.icon" size="36" :variant="m.variant" />
+              <AppIcon :name="m.icon" size="30" :variant="m.variant" />
               <text class="mt-name">{{ m.label }}</text>
             </view>
           </view>
@@ -242,7 +255,7 @@
             <text class="mf-g num">{{ f.amount_g ? `${f.amount_g}g` : "--" }}</text>
             <text class="mf-kcal num">{{ f.calories != null ? `${Math.round(f.calories)} 千卡` : "未计热量" }}</text>
             <view class="mf-del hit" aria-label="删除这条食物" @click="confirmDelMeal(f)">
-              <AppIcon name="trash" size="30" variant="danger" />
+              <AppIcon name="trash" size="28" variant="danger" />
             </view>
           </view>
         </view>
@@ -256,20 +269,23 @@
         </view>
 
         <!-- 唯一主操作：进入食物选择二级页（常吃/日常/自定义，多选） -->
-        <view class="meal-add" @click="openFoodSelect('daily')">
-          <text class="ma-plus">＋</text>
+        <view class="meal-add" hover-class="meal-add-hover" @click="openFoodSelect('daily')">
+          <AppIcon name="plus" size="26" color="var(--brand-600)" />
           <text>添加{{ mealLabel(mealForm.meal_type) }}</text>
         </view>
 
-        <!-- 快速入口：拍照识别 | 快速记录（点击从底部弹出弹层） -->
+        <!-- 快速入口：拍照识别 | 快速记录（双胶囊柔色快捷卡） -->
         <view class="meal-entries">
-          <view class="entry" @click="openSheet('photo')">
-            <AppIcon name="sparkles" size="40" color="var(--icon-ai)" />
+          <view class="entry entry-ai" hover-class="entry-hover" @click="openSheet('photo')">
+            <view class="entry-ico ai-ico">
+              <AppIcon name="sparkles" size="30" color="var(--icon-ai)" />
+            </view>
             <text class="entry-t">拍照识别</text>
           </view>
-          <view class="entry-sep" />
-          <view class="entry" @click="openSheet('quick')">
-            <AppIcon name="edit" size="40" variant="brand" />
+          <view class="entry entry-quick" hover-class="entry-hover" @click="openSheet('quick')">
+            <view class="entry-ico quick-ico">
+              <AppIcon name="edit" size="30" color="var(--brand-600)" />
+            </view>
             <text class="entry-t">快速记录</text>
           </view>
         </view>
@@ -360,17 +376,19 @@
       <view class="card ex-hero">
         <view class="card-head">
           <view class="head-l ex-hero-head">
-            <AppIcon name="run" size="38" color="var(--icon-exercise)" />
+            <view class="icon-badge exercise-bg">
+              <AppIcon name="run" size="32" color="var(--icon-exercise)" />
+            </view>
             <text class="card-title">运动消耗</text>
           </view>
           <!-- 日期胶囊（侧边）：与体重/饮食卡同款 -->
           <view class="date-pill sm">
             <view class="d-arrow hit" aria-label="前一天" @click="shiftDay(-1)">
-              <view class="tri tri-left" />
+              <AppIcon name="chevron-left" size="24" color="var(--ink-2)" />
             </view>
             <text class="date-pill-txt num" @click="openCal">{{ dateMainText }}</text>
             <view class="d-arrow hit" :class="{ dim: isToday }" aria-label="后一天" @click="shiftDay(1)">
-              <view class="tri tri-right" />
+              <AppIcon name="chevron-right" size="24" color="var(--ink-2)" />
             </view>
           </view>
         </view>
@@ -405,7 +423,7 @@
           <!-- 微信步数：自动计入，不可删除 -->
           <view class="ex-row" v-if="exSteps">
             <view class="ex-ico">
-              <AppIcon name="shoe" size="40" variant="cyan" />
+              <AppIcon name="shoe" size="38" color="var(--icon-exercise)" />
             </view>
             <view class="ex-copy">
               <text class="ex-name">微信步数</text>
@@ -415,7 +433,7 @@
           </view>
           <view class="ex-row" v-for="e in exList" :key="e.id">
             <view class="ex-ico">
-              <AppIcon :name="exIconOf(e.name)" size="40" variant="cyan" />
+              <AppIcon :name="exIconOf(e.name)" size="38" color="var(--icon-exercise)" />
             </view>
             <view class="ex-copy">
               <text class="ex-name">{{ e.name }}</text>
@@ -423,7 +441,7 @@
             </view>
             <text class="ex-kcal num" v-if="e.calories != null">{{ e.calories }} 千卡</text>
             <view class="ex-del hit" aria-label="删除这条运动" @click="delExercise(e.id)">
-              <AppIcon name="trash" size="30" variant="danger" />
+              <AppIcon name="trash" size="28" variant="danger" />
             </view>
           </view>
         </view>
@@ -433,12 +451,14 @@
       <view class="card ex-form-card">
         <view class="card-head">
           <view class="head-l ex-hero-head">
-            <AppIcon name="barbell" size="38" variant="cyan" />
+            <view class="icon-badge exercise-bg">
+              <AppIcon name="barbell" size="32" color="var(--icon-exercise)" />
+            </view>
             <text class="card-title">记录运动</text>
           </view>
         </view>
 
-        <!-- 运动选择：我的运动横滑大瓦（选中=白底湖青描边+对勾角标），「全部」竖钮固定右缘 -->
+        <!-- 运动选择：我的运动横滑大瓦（选中=浅蓝底细描边），「全部」竖钮固定右缘 -->
         <view class="tile-strip">
           <view class="tile-wrap">
             <scroll-view
@@ -459,14 +479,14 @@
                   :aria-label="`选择${it.name}`"
                   @click="pickExercise(it)"
                 >
-                  <AppIcon :name="exIconOf(it.name)" size="48" :variant="exForm.item_id === it.id ? 'cyan' : 'default'" />
+                  <AppIcon :name="exIconOf(it.name)" size="42" :color="exForm.item_id === it.id ? 'var(--icon-exercise)' : 'var(--ink-2)'" />
                   <text class="t">{{ it.name }}</text>
                 </view>
               </view>
             </scroll-view>
           </view>
           <view class="more-btn hit" aria-label="全部运动" @click="openExPicker">
-            <AppIcon name="search" size="32" variant="cyan" />
+            <AppIcon name="search" size="28" color="var(--icon-exercise)" />
             <text class="t">全部</text>
           </view>
         </view>
@@ -477,7 +497,7 @@
             <text class="cap">运动时长</text>
             <view class="row">
               <view class="step-btn hit" aria-label="减少 5 分钟" @click="stepDur(-1)">
-                <AppIcon name="minus" size="26" variant="default" />
+                <AppIcon name="minus" size="24" variant="default" />
               </view>
               <input
                 class="n num"
@@ -487,7 +507,7 @@
                 @input="onDurInput"
               />
               <view class="step-btn hit" aria-label="增加 5 分钟" @click="stepDur(1)">
-                <AppIcon name="plus" size="26" variant="default" />
+                <AppIcon name="plus" size="24" variant="default" />
               </view>
             </view>
             <text class="unit-b">分钟</text>
@@ -518,7 +538,9 @@
       <view class="card ex-week-card">
         <view class="card-head">
           <view class="head-l ex-hero-head">
-            <AppIcon name="calendar-stats" size="38" color="var(--icon-exercise)" />
+            <view class="icon-badge exercise-bg">
+              <AppIcon name="calendar-stats" size="32" color="var(--icon-exercise)" />
+            </view>
             <text class="card-title">每日消耗</text>
           </view>
         </view>
@@ -699,50 +721,108 @@
       </template>
     </view>
 
-    <!-- 日历弹层（页面级）：体重/饮食/运动 tab 的日期选择共用 -->
+    <!-- 日历弹层（页面级）：体重/饮食/运动三态差异化打卡日历 -->
     <view v-if="calOpen" class="cal-mask" @click="calOpen = false" @touchmove.stop.prevent="calNoop">
-      <view class="cal-panel" @click.stop>
+      <view class="cal-panel" :class="'mode-' + current" @click.stop>
         <view class="cal-head">
           <view class="cal-nav hit" aria-label="上个月" @click="shiftCalMonth(-1)">
-            <AppIcon name="chevron-left" size="34" />
+            <AppIcon name="chevron-left" size="30" color="var(--ink-2)" />
           </view>
-          <text class="cal-month">{{ calYear }}年{{ calMonth }}月</text>
+          <view class="cal-month-wrap">
+            <text class="cal-month num">{{ calYear }}年{{ calMonth }}月</text>
+            <text v-if="!isToday" class="cal-today-btn hit" @click="jumpCalToday">回今天</text>
+          </view>
           <view class="cal-nav hit" aria-label="下个月" @click="shiftCalMonth(1)">
-            <AppIcon name="chevron-right" size="34" />
+            <AppIcon name="chevron-right" size="30" color="var(--ink-2)" />
           </view>
         </view>
+
         <view class="cal-week-row">
           <text v-for="w in ['一', '二', '三', '四', '五', '六', '日']" :key="w" class="cal-w">{{ w }}</text>
         </view>
+
         <view class="cal-grid">
           <view
             v-for="(d, i) in calCells"
             :key="i"
             class="cal-cell"
-            :class="{ sel: d === curDate, today: d === todayStr, off: !d || d > todayStr }"
+            :class="[
+              {
+                sel: !!d && d === curDate,
+                today: !!d && d === todayStr,
+                off: !d || d > todayStr,
+                empty: !d,
+              },
+              current === 0 && d && calWeightMap[d] ? 'has-w w-' + calWeightMap[d].trend : '',
+              current === 1 && d && calDietMap[d] ? (calDietMap[d].over ? 'has-diet diet-over' : 'has-diet') : '',
+              current === 2 && d && calExMap[d] ? 'has-ex' : '',
+            ]"
             @click="pickCalDate(d)"
           >
-            <template v-if="current === 1 && d && calDietMap[d]">
-              <!-- 饮食 tab：有记录的日子画能量环（摄入/当日预算），环心是日期 -->
-              <view
-                class="cal-ring"
-                :class="{ over: calDietMap[d].over, sel: d === curDate }"
-                :style="{ background: `conic-gradient(${calDietMap[d].over ? 'var(--icon-warn)' : 'var(--brand-600)'} ${calDietMap[d].pct}%, var(--color-line) 0)` }"
-              >
-                <view class="cal-ring-hole">
-                  <text class="cal-ring-num num">{{ Number(d.slice(8, 10)) }}</text>
+            <template v-if="d">
+              <!-- ① 体重日历：圆角色块 + 日期 + 当日真实体重值（按升降方向着色） -->
+              <template v-if="current === 0">
+                <text class="cal-day-num num">{{ Number(d.slice(8, 10)) }}</text>
+                <text v-if="calWeightMap[d]" class="cal-sub-val num">{{ calWeightMap[d].text }}</text>
+                <text v-else-if="d === todayStr" class="cal-sub-today">今天</text>
+              </template>
+
+              <!-- ② 饮食日历：热量预算双色进度环 + 当日摄入千卡数 -->
+              <template v-else-if="current === 1">
+                <view
+                  v-if="calDietMap[d]"
+                  class="cal-ring"
+                  :style="{
+                    background: d === curDate
+                      ? `conic-gradient(#FFFFFF ${calDietMap[d].pct}%, rgba(255, 255, 255, 0.28) 0)`
+                      : `conic-gradient(${calDietMap[d].over ? '#E56A63' : '#31A47C'} ${calDietMap[d].pct}%, #E7ECEA 0)`,
+                  }"
+                >
+                  <view class="cal-ring-hole" :class="{ sel: d === curDate, over: calDietMap[d].over }">
+                    <text class="cal-ring-num num">{{ Number(d.slice(8, 10)) }}</text>
+                  </view>
                 </view>
-              </view>
+                <text v-else class="cal-day-num num">{{ Number(d.slice(8, 10)) }}</text>
+                <text v-if="calDietMap[d]" class="cal-sub-val num" :class="{ over: calDietMap[d].over }">
+                  {{ calDietMap[d].intake }}
+                </text>
+                <text v-else-if="d === todayStr" class="cal-sub-today">今天</text>
+              </template>
+
+              <!-- ③ 运动日历：天蓝圆角打卡格 + 具体运动项目图标 -->
+              <template v-else>
+                <text class="cal-day-num num">{{ Number(d.slice(8, 10)) }}</text>
+                <view v-if="calExMap[d]" class="cal-ex-mark">
+                  <AppIcon
+                    :name="calExMap[d].icon"
+                    size="24"
+                    :color="d === curDate ? 'var(--on-brand)' : 'var(--icon-exercise)'"
+                  />
+                  <text v-if="calExMap[d].count > 1" class="cal-ex-plus">+</text>
+                </view>
+                <text v-else-if="d === todayStr" class="cal-sub-today">今天</text>
+              </template>
             </template>
-            <text v-else class="cal-d">{{ d ? Number(d.slice(8, 10)) : "" }}</text>
-            <!-- 「今」字标记只有饮食 tab 显示 -->
-            <text v-if="current === 1 && d === todayStr" class="cal-today-mark">今</text>
-            <!-- 运动 tab：有运动记录（微信步数不算）的日子显示运动图标 -->
-            <view v-if="current === 2 && d && calExMap[d]" class="cal-ex-mark">
-              <AppIcon :name="calExMap[d]" size="22" variant="cyan" />
-            </view>
-            <!-- 体重 tab：已记录体重的日期打点 -->
-            <view v-if="current === 0 && d && weightRecordDays.has(d)" class="cal-dot" />
+          </view>
+        </view>
+
+        <!-- 底部统计 + 图例 -->
+        <view class="cal-foot">
+          <text class="cal-stat num">
+            {{ current === 2 ? "本月运动" : "本月已记" }} <text class="cal-stat-num">{{ calMonthCount }}</text> 天
+          </text>
+
+          <view v-if="current === 0" class="cal-legend">
+            <view class="cl-item"><view class="cl-dot w-down" /><text>下降</text></view>
+            <view class="cl-item"><view class="cl-dot w-flat" /><text>已记</text></view>
+            <view class="cl-item"><view class="cl-dot w-up" /><text>上升</text></view>
+          </view>
+          <view v-else-if="current === 1" class="cal-legend">
+            <view class="cl-item"><view class="cl-ring ok" /><text>预算内</text></view>
+            <view class="cl-item"><view class="cl-ring over" /><text>超预算</text></view>
+          </view>
+          <view v-else class="cal-legend">
+            <view class="cl-item"><view class="cl-box ex" /><text>已运动打卡</text></view>
           </view>
         </view>
       </view>
@@ -806,7 +886,7 @@ function shiftCalMonth(delta) {
   if (current.value === 1) loadCalDiet();
   if (current.value === 2) loadCalEx();
 }
-// 饮食日历能量环数据：date -> { pct, over }（摄入/当日预算，封顶 100%）
+// 饮食日历能量环数据：date -> { pct, over, intake }（摄入/当日预算，封顶 100%）
 const calDietMap = ref({});
 async function loadCalDiet() {
   try {
@@ -819,6 +899,7 @@ async function loadCalDiet() {
       map[d.date] = {
         pct: target ? Math.min((intake / target) * 100, 100) : 0,
         over: !!target && intake > target,
+        intake: Math.round(intake),
       };
     });
     calDietMap.value = map;
@@ -837,8 +918,13 @@ function pickCalDate(d) {
   curDate.value = d;
   loadDay();
 }
-// 运动日历状态：date -> 当天运动对应的图标名。用的是运动记录表（日历接口的
-// exercise / exercise_names 字段），微信步数存在 step_records 里、不进来——步数不算「运动了」
+function jumpCalToday() {
+  calOpen.value = false;
+  if (curDate.value === todayStr) return;
+  curDate.value = todayStr;
+  loadDay();
+}
+// 运动日历状态：date -> { icon, count }。用的是运动记录表，微信步数不计入
 const calExMap = ref({});
 async function loadCalEx() {
   try {
@@ -847,8 +933,10 @@ async function loadCalEx() {
     (res?.days || []).forEach((d) => {
       if (!d.exercise) return;
       const names = d.exercise_names || [];
-      // 按当天第一条运动的名称取图标；没填名字的记录退回哑铃图标
-      map[d.date] = names.length ? exIconOf(names[0]) : "barbell";
+      map[d.date] = {
+        icon: names.length ? exIconOf(names[0]) : "barbell",
+        count: names.length || 1,
+      };
     });
     calExMap.value = map;
   } catch (e) {
@@ -876,14 +964,38 @@ const allWeights = ref([]);   // 全部历史（升序），供趋势折线与�
 const savingWeight = ref(false);
 const existingWeightKg = ref(null); // 当前查看日期已有的记录（kg），null = 无
 let goalPrefilled = false; // 本次会话只拉一次目标：新用户第一次的默认体重用「设定目标时的当前体重」
-// 已记录体重的日期集合：日历弹层里给这些日子打点
-const weightRecordDays = computed(() => {
-  const set = new Set();
+// 体重日历数据：date -> { text, trend }（展示换算后的真实体重 + 相对前一条的升降色标）
+const calWeightMap = computed(() => {
+  const map = {};
+  let prevKg = null;
   (allWeights.value || []).forEach((w) => {
     const d = (w.record_date || "").slice(0, 10);
-    if (d) set.add(d);
+    if (!d || w.weight_kg == null) return;
+    const kg = Number(w.weight_kg);
+    let trend = "flat";
+    if (prevKg != null) {
+      const diff = kg - prevKg;
+      if (diff < -0.04) trend = "down";
+      else if (diff > 0.04) trend = "up";
+    }
+    map[d] = {
+      text: formatWeight(kg),
+      trend,
+    };
+    prevKg = kg;
   });
-  return set;
+  return map;
+});
+// 当前日历所在月的已记录天数统计
+const calMonthCount = computed(() => {
+  const prefix = `${calYear.value}-${String(calMonth.value).padStart(2, "0")}-`;
+  const src =
+    current.value === 0
+      ? calWeightMap.value
+      : current.value === 1
+        ? calDietMap.value
+        : calExMap.value;
+  return Object.keys(src || {}).filter((k) => k.startsWith(prefix)).length;
 });
 
 // 记录页是 tabBar 页面，会被保活。用户带着未提交数字去「我的」切换单位后，
@@ -2456,27 +2568,58 @@ onShow(() => {
   margin-top: 4rpx;
 }
 .page {
+  --rec-r: 32rpx;
+  --rec-r-inner: 22rpx;
+  --rec-gap: 24rpx;
+  --rec-pad-x: 28rpx;
+  --rec-pad: 28rpx;
+  --rec-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
+
   min-height: 100vh;
-  padding: 24rpx 0 calc(140rpx + env(safe-area-inset-bottom));
-  background: var(--bg);
+  padding: 14rpx 0 calc(156rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #e8f6f0 0%, #f1f8f5 200rpx, #f5f7f6 420rpx);
   box-sizing: border-box;
 }
 
-/* ============ 体重 tab（v8 设计稿：记录卡 + 趋势卡 + 历史列表 · 稿内绿色系配色） ============ */
-/* 记录体重卡：白色底（稿内绿色渐变改为白，绿色只留在按钮/徽标等点缀上） */
+/* 卡片标题统一双色微渐变图标徽章（与首页 100% 同源） */
+.icon-badge {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.85);
+  &.weight-bg {
+    background: linear-gradient(145deg, #dff6ec 0%, #f1fbf7 100%);
+    border: 1rpx solid rgba(49, 164, 124, 0.14);
+  }
+  &.food-bg {
+    background: linear-gradient(145deg, #ffe8d6 0%, #fff6ef 100%);
+    border: 1rpx solid rgba(245, 155, 97, 0.18);
+  }
+  &.exercise-bg {
+    background: linear-gradient(145deg, #e0edfe 0%, #f2f7ff 100%);
+    border: 1rpx solid rgba(98, 157, 242, 0.18);
+  }
+}
+
+/* ============ 体重 tab（对齐首页 32rpx 精致白卡 + 6 级字阶） ============ */
 .wc-card {
-  margin: var(--gap-card) var(--pad-x) 0;
-  padding: var(--pad-card);
-  border-radius: var(--r-card);
+  margin: var(--rec-gap) var(--rec-pad-x) 0;
+  padding: 30rpx var(--rec-pad);
+  border-radius: var(--rec-r);
   background: var(--surface);
-  border: 1rpx solid var(--color-text-alpha-0-055);
-  box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  box-shadow: var(--rec-shadow);
 }
 .wc-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 18rpx;
+  gap: 16rpx;
 }
 .wc-title-wrap {
   display: flex;
@@ -2486,23 +2629,23 @@ onShow(() => {
 }
 .wc-title {
   font-size: 30rpx;
-  font-weight: 800;
-  letter-spacing: -1rpx;
+  font-weight: 700;
+  letter-spacing: -0.2rpx;
   color: var(--ink);
 }
 
-/* 大数字体重（weight-display） */
+/* 大数字体重（收束到 74rpx，精致克制不臃肿） */
 .w-display {
-  margin-top: 56rpx;
+  margin-top: 38rpx;
   display: flex;
   justify-content: center;
-  align-items: flex-end;
-  gap: 11rpx;
+  align-items: baseline;
+  gap: 10rpx;
 }
 .w-num {
-  font-size: 106rpx;
-  line-height: 0.9;
-  letter-spacing: -5rpx;
+  font-size: 74rpx;
+  line-height: 1;
+  letter-spacing: -2rpx;
   font-weight: 800;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -2513,32 +2656,31 @@ onShow(() => {
 }
 /* 点击数字后的键入态：同字号输入框，底部绿色下划线提示可编辑 */
 .w-num-edit {
-  width: 340rpx;
-  height: 100rpx;
+  width: 300rpx;
+  height: 86rpx;
   text-align: center;
-  font-size: 88rpx;
+  font-size: 70rpx;
   font-weight: 800;
-  letter-spacing: -4rpx;
+  letter-spacing: -2rpx;
   color: var(--ink);
-  /* 手动输入态：数字下保留一根品牌绿横线作为输入区提示 */
   border-bottom: 3rpx solid var(--color-primary-alpha-0-3);
   background: transparent;
   font-variant-numeric: tabular-nums;
 }
 .w-unit {
-  font-size: 30rpx;
-  font-weight: 800;
-  color: var(--ink-2);
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
-/* 刻度尺（v8：胶囊槽；卡片改白底后用浅灰绿凹槽） */
+/* 刻度尺 */
 .ruler-wrap {
   position: relative;
-  margin-top: 56rpx;
-  height: 140rpx;
-  border-radius: 38rpx;
-  background: var(--surface-2);
-  border: 1rpx solid var(--color-primary-alpha-0-08);
+  margin-top: 36rpx;
+  height: 136rpx;
+  border-radius: var(--rec-r-inner);
+  background: #f4f7f6;
+  border: 1rpx solid rgba(49, 164, 124, 0.1);
   overflow: hidden;
 }
 .ruler-canvas {
@@ -2548,87 +2690,87 @@ onShow(() => {
 }
 .ruler-help {
   display: block;
-  margin-top: 18rpx;
+  margin-top: 14rpx;
   text-align: center;
-  font-size: 20rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 400;
   color: var(--ink-3);
   transition: color var(--d-fast) var(--e-out);
 }
 
-/* 保存 / 取消 行（卡内，按稿） */
+/* 保存 / 取消 行 */
 .wc-actions {
   display: flex;
   gap: 16rpx;
-  margin-top: 27rpx;
+  margin-top: 28rpx;
 }
 .wc-cancel {
-  width: 176rpx;
+  width: 172rpx;
   height: 86rpx;
-  border-radius: 29rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--color-primary-alpha-0-18);
+  border-radius: 24rpx;
+  background: #f4f7f6;
+  border: 1rpx solid rgba(24, 33, 30, 0.06);
   color: var(--ink-2);
-  font-size: 24rpx;
-  font-weight: 800;
+  font-size: 26rpx;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
 .wc-cancel-hover {
-  background: var(--surface-2);
+  background: var(--line);
 }
 .wc-save {
   flex: 1;
   min-width: 0;
   height: 86rpx;
-  border-radius: 29rpx;
-  background: var(--color-primary);
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
   color: var(--on-brand);
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 20rpx 40rpx var(--color-primary-alpha-0-15);
+  box-shadow: 0 12rpx 26rpx rgba(49, 164, 124, 0.24);
 }
 .wc-save-hover {
-  opacity: 0.92;
-  transform: scale(0.99);
+  opacity: 0.9;
+  transform: scale(0.985);
 }
 
-/* 区块标题（section-title） */
+/* 区块标题 */
 .sec-title {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  margin: var(--gap-card) var(--pad-x) 20rpx;
+  margin: var(--rec-gap) var(--rec-pad-x) 18rpx;
 }
 .st-title-row {
   display: flex;
   align-items: center;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 .st-b {
   font-size: 30rpx;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .st-s {
-  font-size: 18rpx;
-  font-weight: 700;
-  color: var(--ink-2);
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
-/* 趋势卡（trend-card）：白底，标题+图标进卡内 */
+/* 趋势卡（trend-card） */
 .trend-card-v8 {
-  margin: var(--gap-card) var(--pad-x) 0;
-  padding: var(--pad-card);
-  border-radius: var(--r-card);
+  margin: var(--rec-gap) var(--rec-pad-x) 0;
+  padding: var(--rec-pad);
+  border-radius: var(--rec-r);
   background: var(--surface);
-  border: 1rpx solid var(--color-text-alpha-0-055);
-  box-shadow: 0 22rpx 62rpx var(--color-text-alpha-0-045);
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  box-shadow: var(--rec-shadow);
 }
 .trend-head {
   display: flex;
@@ -2638,48 +2780,46 @@ onShow(() => {
 .trend-title-row {
   display: flex;
   align-items: center;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 .trend-title {
   font-size: 30rpx;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
-/* 变化胶囊：文案化表达（轻了/重了/持平），浅色底 + 同系深色字 */
+/* 变化胶囊 */
 .delta-chip {
   flex-shrink: 0;
-  padding: 8rpx 24rpx;
+  padding: 6rpx 18rpx;
   border-radius: 999rpx;
-  font-size: 24rpx;
-  font-weight: 800;
-  letter-spacing: -0.5rpx;
-  background: var(--color-text-alpha-0-06);
+  font-size: 22rpx;
+  font-weight: 600;
+  background: var(--color-surface-soft);
   color: var(--ink-2);
 }
 .delta-chip.down {
-  background: var(--color-primary-alpha-0-14);
-  color: var(--brand-600);
+  background: var(--color-primary-soft);
+  color: var(--brand-700);
 }
-/* v3：体重上升用中性，不用红色 */
 .delta-chip.up {
-  background: var(--color-text-alpha-0-06);
+  background: var(--color-surface-soft);
   color: var(--ink-3);
 }
-/* 双迷你图：体重（柱+均线）/ BMI（平滑面积线），各自独立量程 */
 .mini-block {
   margin-top: 22rpx;
 }
 .bmi-block {
-  margin-top: 52rpx;
+  margin-top: 34rpx;
+  padding-top: 26rpx;
+  border-top: 1rpx solid var(--line);
 }
 .mini-label {
   display: block;
-  margin-bottom: 6rpx;
-  font-size: 25rpx;
-  font-weight: 800;
+  margin-bottom: 10rpx;
+  font-size: 24rpx;
+  font-weight: 600;
   color: var(--ink-2);
 }
-/* BMI 标题颜色跟随分级 */
 .mini-label.good {
   color: var(--brand-600);
 }
@@ -2691,22 +2831,23 @@ onShow(() => {
 }
 .mini-chart {
   position: relative;
-  height: 280rpx;
+  height: 256rpx;
 }
-/* BMI 刻度条（健康档案同款短版）：偏瘦/正常/超重/肥胖 四段渐变轨道 */
 .bmi-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 12rpx;
 }
 .bmi-hint {
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--ink-3);
 }
 .bmi-bar {
   position: relative;
-  height: 14rpx;
+  margin-top: 12rpx;
+  height: 12rpx;
   border-radius: 999rpx;
   background: linear-gradient(
     90deg,
@@ -2720,7 +2861,7 @@ onShow(() => {
   position: absolute;
   top: -7rpx;
   width: 8rpx;
-  height: 28rpx;
+  height: 26rpx;
   margin-left: -4rpx;
   border-radius: 999rpx;
   background: var(--ink);
@@ -2729,10 +2870,10 @@ onShow(() => {
 .bmi-marks {
   display: flex;
   justify-content: space-between;
-  margin-top: 16rpx;
+  margin-top: 14rpx;
   font-size: 22rpx;
-  font-weight: 700;
-  color: var(--ink-2);
+  font-weight: 500;
+  color: var(--ink-3);
 }
 .tc-empty {
   position: absolute;
@@ -2746,7 +2887,7 @@ onShow(() => {
   justify-content: center;
   padding: 0 40rpx;
   text-align: center;
-  font-size: 20rpx;
+  font-size: 24rpx;
   color: var(--ink-3);
 }
 .trend-canvas {
@@ -2755,67 +2896,105 @@ onShow(() => {
   display: block;
 }
 
-/* 最近记录列表（history-list） */
-.hist-list {
-  margin: 0 var(--pad-x);
-  overflow: hidden;
-  border-radius: var(--r-card);
+/* 最近记录卡（对齐首页「今日打卡」白卡结构） */
+.hist-card {
+  margin: var(--rec-gap) var(--rec-pad-x) 0;
+  padding: var(--rec-pad) var(--rec-pad) 12rpx;
+  border-radius: var(--rec-r);
   background: var(--surface);
-  border: 1rpx solid var(--color-text-alpha-0-055);
-  box-shadow: 0 22rpx 62rpx var(--color-text-alpha-0-045);
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  box-shadow: var(--rec-shadow);
+}
+.hist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14rpx;
+}
+.hist-count {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+  background: var(--color-surface-soft);
+  padding: 6rpx 16rpx;
+  border-radius: var(--r-pill);
+}
+.hist-list {
+  display: flex;
+  flex-direction: column;
 }
 .hist-row {
-  min-height: 107rpx;
-  /* 列表卡不给内边距，由行提供卡内边距，保证行分隔线两端顶到卡边 */
-  padding: 18rpx var(--pad-card);
+  padding: 18rpx 0;
   display: grid;
-  grid-template-columns: 70rpx minmax(0, 1fr) auto 60rpx;
+  grid-template-columns: 72rpx minmax(0, 1fr) auto 56rpx;
   gap: 18rpx;
   align-items: center;
-  border-bottom: 1rpx solid var(--color-text-alpha-0-06);
-  &:last-child {
-    border-bottom: 0;
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 90rpx;
+    right: 0;
+    bottom: 0;
+    height: 1rpx;
+    background: var(--line);
+  }
+  &:last-child::after {
+    display: none;
   }
 }
 .hi-icon {
-  width: 70rpx;
-  height: 70rpx;
-  border-radius: 24rpx;
-  background: var(--surface-2);
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(145deg, #dff6ec 0%, #f1fbf7 100%);
+  border: 1rpx solid rgba(49, 164, 124, 0.14);
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .hi-date {
   display: block;
-  font-size: 26rpx;
-  font-weight: 700;
+  font-size: 28rpx;
+  font-weight: 600;
   color: var(--ink);
+  line-height: 1.35;
 }
 .hi-time {
   display: block;
-  margin-top: 6rpx;
-  font-size: 21rpx;
-  font-weight: 600;
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  font-weight: 400;
   color: var(--ink-3);
 }
 .hi-right {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
   text-align: right;
 }
 .hi-val {
-  display: block;
-  font-size: 30rpx;
-  font-weight: 800;
+  font-size: 32rpx;
+  font-weight: 700;
   color: var(--ink);
+}
+.hi-unit {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 .hi-del {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 60rpx;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: #fdf4f4;
 }
 
-/* 日历弹层（点击日期文字弹出，月历快速选日） */
+/* ============ 日历弹层（体重/饮食/运动 三态专属打卡视图） ============ */
 .cal-mask {
   position: fixed;
   top: 0;
@@ -2827,154 +3006,338 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: sheet-fade var(--d-fast) var(--e-out);
 }
 .cal-panel {
-  width: 650rpx;
+  width: 670rpx;
   background: var(--surface);
-  border-radius: var(--r-card);
-  padding: var(--pad-card) var(--pad-card) 24rpx;
-  box-shadow: 0 30rpx 80rpx var(--color-text-alpha-0-22);
+  border-radius: var(--rec-r);
+  padding: 28rpx 24rpx 24rpx;
+  box-sizing: border-box;
+  box-shadow: 0 24rpx 64rpx rgba(24, 33, 30, 0.22);
 }
 .cal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 0 4rpx;
 }
 .cal-nav {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 20rpx;
-  background: var(--surface-2);
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background: #f4f7f6;
   display: flex;
   align-items: center;
   justify-content: center;
+  &:active {
+    background: var(--line);
+  }
+}
+.cal-month-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 .cal-month {
   font-size: 30rpx;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
+}
+.cal-today-btn {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--brand-700);
+  background: var(--color-primary-pale);
+  padding: 4rpx 14rpx;
+  border-radius: var(--r-pill);
 }
 .cal-week-row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  margin-top: 26rpx;
+  margin-top: 24rpx;
 }
 .cal-w {
   text-align: center;
-  font-size: 24rpx;
-  font-weight: 800;
-  color: var(--ink-2);
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--ink-3);
 }
 .cal-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  row-gap: 12rpx;
-  margin-top: 12rpx;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8rpx;
+  margin-top: 14rpx;
 }
 .cal-cell {
-  height: 96rpx;
+  height: 98rpx;
+  border-radius: 20rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2rpx;
-  &:active {
-    background: var(--surface-2);
+  gap: 4rpx;
+  box-sizing: border-box;
+  border: 2rpx solid transparent;
+  transition: background var(--d-fast) var(--e-out), transform var(--d-fast) var(--e-out);
+  &:active:not(.empty):not(.off) {
+    transform: scale(0.95);
   }
 }
-/* 今天标记：日期下方一个「今」字 */
-.cal-today-mark {
+.cal-cell.off {
+  opacity: 0.3;
+}
+.cal-day-num {
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink-2);
+}
+.cal-sub-val {
+  font-size: 19rpx;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.cal-sub-today {
   font-size: 18rpx;
   line-height: 1;
+  font-weight: 600;
+  color: var(--brand-600);
+}
+
+/* ---- ① 体重日历：按升降方向柔和着色 ---- */
+.cal-cell.has-w.w-down {
+  background: #e6f7f0;
+}
+.cal-cell.has-w.w-down .cal-day-num,
+.cal-cell.has-w.w-down .cal-sub-val {
+  color: #218361;
+}
+.cal-cell.has-w.w-flat {
+  background: #f1f5f3;
+}
+.cal-cell.has-w.w-flat .cal-day-num {
+  color: var(--ink);
+}
+.cal-cell.has-w.w-flat .cal-sub-val {
+  color: var(--ink-2);
+}
+.cal-cell.has-w.w-up {
+  background: #fdf1ef;
+}
+.cal-cell.has-w.w-up .cal-day-num {
+  color: var(--ink);
+}
+.cal-cell.has-w.w-up .cal-sub-val {
+  color: #d6635c;
+}
+
+/* ---- ② 饮食日历：热量进度环 + 摄入千卡 ---- */
+.cal-cell.has-diet {
+  background: #f8fbfa;
+}
+.cal-cell.has-diet.diet-over {
+  background: #fef7f6;
+}
+.cal-ring {
+  width: 54rpx;
+  height: 54rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cal-ring-hole {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &.sel {
+    background: #f29254;
+  }
+  &.sel.over {
+    background: #e56a63;
+  }
+}
+.cal-ring-num {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+.cal-ring-hole.sel .cal-ring-num {
+  color: var(--on-brand);
   font-weight: 800;
-  color: var(--brand-700);
 }
-/* 已记录体重的小圆点：品牌绿，与选中/今天描边区分 */
-.cal-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 999rpx;
-  background: var(--brand-600);
+.cal-sub-val.over {
+  color: var(--icon-danger);
 }
-/* 运动 tab：有运动记录的日子在日期下方显示运动小图标（与「今」字同位） */
+
+/* ---- ③ 运动日历：天蓝打卡格 + 运动图标 ---- */
+.cal-cell.has-ex {
+  background: linear-gradient(145deg, #e7f1fe 0%, #f4f9ff 100%);
+  border-color: rgba(98, 157, 242, 0.22);
+}
+.cal-cell.has-ex .cal-day-num {
+  color: #2f6fd4;
+}
 .cal-ex-mark {
   display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
 }
-/* 饮食 tab 能量环：弧 = 摄入/当日预算，环心是日期；选中变实心绿 */
-.cal-ring {
-  width: 62rpx;
-  height: 62rpx;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.cal-ring-hole {
-  width: 48rpx;
-  height: 48rpx;
-  border-radius: 50%;
-  background: var(--card);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  &.sel {
-    background: var(--brand-700);
-  }
-}
-.cal-ring-num {
-  font-size: 22rpx;
-  font-weight: 700;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-.cal-ring-hole.sel .cal-ring-num {
-  color: var(--on-brand);
+.cal-ex-plus {
+  font-size: 18rpx;
   font-weight: 800;
-}
-/* 选中圈画在数字上（60rpx 小圆），而不是整个格子 */
-.cal-d {
-  width: 60rpx;
-  height: 60rpx;
-  line-height: 60rpx;
-  border-radius: 50%;
-  text-align: center;
-  font-size: 27rpx;
-  font-weight: 700;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-.cal-cell.off {
-  opacity: 0.3;
-}
-/* 今天：绿色描边圆圈 + 加粗绿字（与选中态的实心圆区分） */
-.cal-cell.today .cal-d {
-  color: var(--brand-700);
-  font-weight: 800;
-  border: 3rpx solid var(--brand-700);
-  box-sizing: border-box;
-}
-.cal-cell.sel .cal-d {
-  background: var(--brand-700);
-  color: var(--on-brand);
-  font-weight: 800;
-  border: 3rpx solid var(--brand-700);
-  box-sizing: border-box;
+  color: var(--icon-exercise);
+  margin-left: 1rpx;
 }
 
-/* ============ 分段切换（sticky 吸顶，为表单省高度） ============ */
+/* ---- 今日描边态（未选中） ---- */
+.cal-cell.today:not(.sel) {
+  border-color: var(--brand-600);
+}
+.cal-panel.mode-1 .cal-cell.today:not(.sel) {
+  border-color: var(--icon-food);
+}
+.cal-panel.mode-1 .cal-sub-today {
+  color: var(--icon-food);
+}
+.cal-panel.mode-2 .cal-cell.today:not(.sel) {
+  border-color: var(--icon-exercise);
+}
+.cal-panel.mode-2 .cal-sub-today {
+  color: var(--icon-exercise);
+}
+
+/* ---- 选中态（三态统一：单层实色圆角格 + 纯白前景，杜绝多层套框） ---- */
+.cal-panel.mode-0 .cal-cell.sel {
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  border-color: transparent;
+  box-shadow: 0 8rpx 20rpx rgba(49, 164, 124, 0.32);
+}
+.cal-panel.mode-0 .cal-cell.sel .cal-day-num,
+.cal-panel.mode-0 .cal-cell.sel .cal-sub-val,
+.cal-panel.mode-0 .cal-cell.sel .cal-sub-today {
+  color: var(--on-brand);
+}
+.cal-panel.mode-1 .cal-cell.sel {
+  background: #f29254;
+  border-color: transparent;
+  box-shadow: 0 8rpx 20rpx rgba(245, 155, 97, 0.36);
+}
+.cal-panel.mode-1 .cal-cell.sel.diet-over {
+  background: #e56a63;
+  box-shadow: 0 8rpx 20rpx rgba(229, 106, 99, 0.34);
+}
+.cal-panel.mode-1 .cal-cell.sel .cal-day-num,
+.cal-panel.mode-1 .cal-cell.sel .cal-sub-val,
+.cal-panel.mode-1 .cal-cell.sel .cal-sub-val.over,
+.cal-panel.mode-1 .cal-cell.sel .cal-sub-today {
+  color: var(--on-brand);
+}
+.cal-panel.mode-2 .cal-cell.sel {
+  background: linear-gradient(135deg, #629df2 0%, #447fe0 100%);
+  border-color: transparent;
+  box-shadow: 0 8rpx 20rpx rgba(98, 157, 242, 0.34);
+}
+.cal-panel.mode-2 .cal-cell.sel .cal-day-num,
+.cal-panel.mode-2 .cal-cell.sel .cal-sub-today,
+.cal-panel.mode-2 .cal-cell.sel .cal-ex-plus {
+  color: var(--on-brand);
+}
+
+/* ---- 日历底部统计 + 图例 ---- */
+.cal-foot {
+  margin-top: 20rpx;
+  padding: 18rpx 6rpx 0;
+  border-top: 1rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+.cal-stat {
+  font-size: 23rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.cal-stat-num {
+  font-weight: 700;
+  color: var(--brand-700);
+}
+.cal-panel.mode-1 .cal-stat-num {
+  color: var(--icon-food);
+}
+.cal-panel.mode-2 .cal-stat-num {
+  color: var(--icon-exercise);
+}
+.cal-legend {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.cl-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 21rpx;
+  color: var(--ink-3);
+}
+.cl-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  &.w-down {
+    background: #31a47c;
+  }
+  &.w-flat {
+    background: #b9c5c0;
+  }
+  &.w-up {
+    background: #e56a63;
+  }
+}
+.cl-ring {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 4rpx solid #31a47c;
+  &.over {
+    border-color: #e56a63;
+  }
+}
+.cl-box {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 6rpx;
+  &.ex {
+    background: #dbeafe;
+    border: 2rpx solid #629df2;
+    box-sizing: border-box;
+  }
+}
+
+/* ============ 分段切换（磨砂浮起吸顶胶囊） ============ */
 .tabs {
   display: flex;
-  margin: 0 var(--pad-x);
-  background: var(--card);
-  border: 1rpx solid var(--line);
+  margin: 0 var(--rec-pad-x);
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
   border-radius: var(--r-pill);
   padding: 8rpx;
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 8rpx 24rpx rgba(24, 33, 30, 0.05);
   position: sticky;
-  top: 0;
+  top: 8rpx;
   z-index: 10;
 }
 .tab {
@@ -2982,8 +3345,8 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 76rpx;
-  font-size: 30rpx;
+  min-height: 72rpx;
+  font-size: 28rpx;
   font-weight: 500;
   color: var(--ink-3);
   border-radius: var(--r-pill);
@@ -2991,83 +3354,70 @@ onShow(() => {
   &.on {
     background: var(--record-tab-soft);
     color: var(--record-tab-color);
-    font-weight: 600;
-    box-shadow: 0 16rpx 36rpx var(--color-text-alpha-0-08);
+    font-weight: 700;
+    box-shadow: 0 4rpx 14rpx rgba(24, 33, 30, 0.05);
   }
 }
 
-/* ============ 日期胶囊（三 tab 共用；各自收进卡头，.sm 为卡头小号） ============ */
+/* ============ 日期胶囊（轻量柔底，三 tab 共用） ============ */
 .date-pill {
   display: flex;
   align-items: center;
-  gap: 24rpx;
-  background: var(--card);
-  border: 1rpx solid var(--line);
+  gap: 16rpx;
+  background: #f4f7f6;
+  border: 1rpx solid rgba(24, 33, 30, 0.04);
   border-radius: var(--r-pill);
-  padding: 10rpx 20rpx;
-  box-shadow: var(--shadow-card);
+  padding: 6rpx 12rpx;
 }
 .date-pill-txt {
-  min-width: 220rpx;
+  min-width: 180rpx;
   text-align: center;
-  font-size: 30rpx;
-  font-weight: 650;
+  font-size: 26rpx;
+  font-weight: 600;
   color: var(--ink);
 }
-/* 实心三角箭头（纯 CSS，免切图） */
-.tri {
-  width: 0;
-  height: 0;
-  border-top: 11rpx solid transparent;
-  border-bottom: 11rpx solid transparent;
-}
-.tri-left {
-  border-right: 14rpx solid var(--ink-2);
-}
-.tri-right {
-  border-left: 14rpx solid var(--ink-2);
-}
 .d-arrow {
-  width: 64rpx;
-  height: 64rpx;
+  width: 52rpx;
+  height: 52rpx;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   &:active {
-    background: var(--surface-2);
+    background: var(--line);
   }
   &.dim {
-    opacity: 0.35;
+    opacity: 0.3;
   }
 }
 
 /* ============ 卡片 ============ */
 .card {
   background: var(--card);
-  border: 1rpx solid var(--line);
-  border-radius: var(--r-card);
-  padding: var(--pad-card);
-  margin: var(--gap-card) var(--pad-x) 0;
-  box-shadow: var(--shadow-card);
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  border-radius: var(--rec-r);
+  padding: var(--rec-pad);
+  margin: var(--rec-gap) var(--rec-pad-x) 0;
+  box-shadow: var(--rec-shadow);
   overflow: hidden;
 }
 .card-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24rpx;
+  margin-bottom: 22rpx;
 }
 .head-l {
   display: flex;
   align-items: center;
+  gap: 12rpx;
   min-width: 0;
 }
 .card-title {
-  font-size: 32rpx;
-  font-weight: 600;
+  font-size: 30rpx;
+  font-weight: 700;
   color: var(--ink);
-  letter-spacing: -0.4rpx;
+  letter-spacing: -0.2rpx;
 }
 .tip-inline {
   font-size: 22rpx;
@@ -3120,29 +3470,25 @@ onShow(() => {
 /* ============ 饮食面板：青绿主题（对齐首页/体重页主视觉） ============ */
 /* 局部重映射品牌令牌，面板内所有 var(--brand*) 自动转青绿，撤出只改这一处 */
 .panel-diet {
-  /* v3：本地令牌改为指向全局令牌的别名，不再重复定义色值 */
   --brand: var(--brand-600);
   --brand-fill: var(--brand-600);
   --brand-deep: var(--brand-700);
-  /* --brand-tint / --grad-brand 直接继承全局，不在本地重复定义（避免自引用） */
   --grad-brand: var(--brand-600);
   --shadow-btn: 0 10rpx 24rpx var(--color-primary-alpha-0-24);
 
-  /* 卡片骨架与体重卡 wc-card 对齐：同上边距 / 圆角 / 内边距 / 描边 / 投影 */
   .card {
-    margin-top: var(--gap-card);
-    border-radius: var(--r-card);
-    padding: var(--pad-card);
-    border-color: var(--color-text-alpha-0-055);
-    box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
+    margin-top: var(--rec-gap);
+    border-radius: var(--rec-r);
+    padding: 30rpx var(--rec-pad);
+    border: 1rpx solid rgba(24, 33, 30, 0.035);
+    box-shadow: var(--rec-shadow);
   }
 }
 
 /* —— ① 饮食摄入 Hero —— */
 .diet-hero {
-  padding-bottom: 24rpx;
+  padding-bottom: 28rpx;
 }
-/* 标题行：与体重卡 wc-head 同规格（30rpx / 800）；右侧放日期胶囊 */
 .diet-hero .hero-top {
   display: flex;
   align-items: center;
@@ -3152,112 +3498,109 @@ onShow(() => {
 .diet-hero .head-l {
   display: flex;
   align-items: center;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 .diet-hero .card-title {
   font-size: 30rpx;
-  font-weight: 800;
-  letter-spacing: -1rpx;
+  font-weight: 700;
+  letter-spacing: -0.2rpx;
 }
-/* 卡片头侧边的小号日期胶囊（体重/饮食卡共用） */
+/* 卡片头侧边的小号日期胶囊 */
 .date-pill.sm {
-  gap: 10rpx;
-  padding: 6rpx 12rpx;
+  gap: 6rpx;
+  padding: 6rpx 10rpx;
 }
 .date-pill.sm .date-pill-txt {
-  min-width: 140rpx;
-  font-size: 25rpx;
-  font-weight: 700;
+  min-width: 128rpx;
+  font-size: 24rpx;
+  font-weight: 600;
 }
 .date-pill.sm .d-arrow {
-  width: 40rpx;
-  height: 40rpx;
+  width: 44rpx;
+  height: 44rpx;
 }
-.date-pill.sm .tri {
-  border-top-width: 11rpx;
-  border-bottom-width: 11rpx;
-}
-.date-pill.sm .tri-left {
-  border-right-width: 14rpx;
-}
-.date-pill.sm .tri-right {
-  border-left-width: 14rpx;
-}
-/* 半圆弧仪表：两侧摄入/消耗，中间弧形进度 */
+
+/* 开口圆弧仪表：与首页热量卡字阶对齐 */
 .arc-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  margin-top: 20rpx;
+  margin-top: 32rpx;
+  padding: 0 6rpx;
 }
 .arc-side {
-  min-width: 150rpx;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  gap: 8rpx;
 }
 .as-num {
-  font-size: 44rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 700;
   color: var(--ink);
-  letter-spacing: -1rpx;
+  letter-spacing: -0.4rpx;
+  line-height: 1.08;
 }
 .as-label {
-  font-size: 20rpx;
+  font-size: 24rpx;
   color: var(--ink-3);
-  font-weight: 600;
+  font-weight: 500;
 }
-/* 开口圆弧仪表：240° 弧 + 底部 120° 开口（不封口），--p 为进度对应的锥形占比 */
+/* 开口圆弧仪表：收细描边至 16rpx，更通透现代 */
 .arc-gauge {
   --arc-color: var(--color-food);
-  width: 280rpx;
-  height: 280rpx;
+  width: 240rpx;
+  height: 240rpx;
   border-radius: 50%;
   background: conic-gradient(
     from 240deg,
     var(--arc-color) var(--p),
-    var(--surface-2) var(--p, 0%) 66.67%,
+    #eef2f0 var(--p, 0%) 66.67%,
     transparent 66.67%
   );
   position: relative;
   flex-shrink: 0;
   &.over {
-    --arc-color: var(--icon-warn);
+    --arc-color: var(--icon-danger);
   }
 }
 .arc-hole {
   position: absolute;
-  inset: 26rpx;
+  inset: 16rpx;
   background: var(--card);
   border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2rpx;
+  gap: 4rpx;
 }
 .arc-rest-label {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-3);
-  font-weight: 600;
+  font-weight: 500;
 }
 .arc-rest {
-  font-size: 50rpx;
+  font-size: 48rpx;
   font-weight: 800;
   color: var(--ink);
-  line-height: 1.15;
+  letter-spacing: -1.2rpx;
+  line-height: 1.1;
 }
 .arc-sub {
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: var(--ink-3);
-  font-weight: 600;
-  margin-top: 6rpx;
+  font-weight: 500;
+  margin-top: 4rpx;
 }
-/* 三大营养素（碳水/蛋白质/脂肪）：竖排居中第一版 */
+/* 三大营养素：轻分割线隔开，圆环更精巧 */
 .macro-row {
-  margin-top: 22rpx;
+  margin-top: 24rpx;
+  padding-top: 26rpx;
+  border-top: 1rpx solid var(--line);
   display: flex;
 }
 .macro-item {
@@ -3268,16 +3611,16 @@ onShow(() => {
   gap: 8rpx;
 }
 .macro-ring {
-  width: 108rpx;
-  height: 108rpx;
+  width: 96rpx;
+  height: 96rpx;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .macro-hole {
-  width: 82rpx;
-  height: 82rpx;
+  width: 76rpx;
+  height: 76rpx;
   border-radius: 50%;
   background: var(--card);
   display: flex;
@@ -3285,66 +3628,63 @@ onShow(() => {
   justify-content: center;
 }
 .mr-pct {
-  font-size: 24rpx;
-  font-weight: 800;
+  font-size: 23rpx;
+  font-weight: 700;
   color: var(--ink);
   line-height: 1;
 }
 .macro-name {
-  font-size: 23rpx;
-  font-weight: 700;
+  font-size: 24rpx;
+  font-weight: 600;
   color: var(--ink-2);
 }
 .macro-val {
-  font-size: 21rpx;
-  color: var(--ink);
-  font-weight: 600;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  font-weight: 500;
 }
 
-/* ============ 餐次卡：Tab + 当前餐次详情，一张完整白卡（无连接桥） ============ */
-/* 卡头「记录饮食」 */
+/* ============ 餐次卡 ============ */
 .meal-card-head {
   display: flex;
   align-items: center;
-  gap: 10rpx;
+  gap: 12rpx;
   margin-bottom: 22rpx;
 }
 .meal-card-title {
   font-size: 30rpx;
   font-weight: 700;
   color: var(--ink);
-  letter-spacing: -0.4rpx;
+  letter-spacing: -0.2rpx;
 }
 .meal-card {
   overflow: hidden;
 }
-/* Tab 区：浅灰底 + 白色选中项，类似系统 Segmented Control */
 .meal-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6rpx;
   padding: 6rpx;
-  background: var(--bg);
-  border-radius: 30rpx;
+  background: #f4f7f6;
+  border-radius: 24rpx;
 }
 .meal-tab {
   position: relative;
   min-width: 0;
-  min-height: 96rpx;
+  min-height: 82rpx;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 24rpx;
+  border-radius: 18rpx;
   background: transparent;
   transition: background var(--d-fast) var(--e-out), box-shadow var(--d-fast) var(--e-out);
   &.on {
-    /* 选中：白卡 + 品牌色描边（不用橙底），与四个餐次各自的图标色不打架 */
     background: var(--surface);
     box-shadow:
-      inset 0 0 0 2rpx var(--color-primary-alpha-0-2),
-      0 4rpx 12rpx var(--color-text-alpha-0-06);
+      inset 0 0 0 1.5rpx var(--color-primary-alpha-0-2),
+      0 4rpx 12rpx rgba(24, 33, 30, 0.06);
   }
 }
 .mt-line {
@@ -3355,8 +3695,8 @@ onShow(() => {
   min-width: 0;
 }
 .mt-name {
-  font-size: 30rpx; /* 与顶部「体重/饮食/运动」tab 同字号 */
-  font-weight: 600;
+  font-size: 26rpx;
+  font-weight: 500;
   color: var(--ink-3);
   line-height: 1.2;
   white-space: nowrap;
@@ -3365,64 +3705,67 @@ onShow(() => {
   color: var(--ink);
   font-weight: 700;
 }
-/* 食物列表：一个大浅灰圆角容器 + 行间细分割线（不单卡） */
+/* 食物列表 */
 .mf-list {
-  margin-top: 24rpx;
-  background: var(--surface-2);
-  border-radius: 20rpx;
+  margin-top: 22rpx;
+  background: #f6f9f8;
+  border-radius: var(--rec-r-inner);
   padding: 6rpx 24rpx;
 }
 .mf-row {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: 14rpx;
   padding: 20rpx 0;
   & + .mf-row {
-    border-top: 1rpx solid var(--surface-2);
+    border-top: 1rpx solid var(--line);
   }
 }
 .mf-name {
   flex: 1;
   min-width: 0;
-  font-size: 26rpx;
+  font-size: 27rpx;
   font-weight: 600;
   color: var(--ink);
 }
 .mf-g {
   flex: none;
-  min-width: 90rpx;
+  min-width: 84rpx;
   text-align: right;
-  font-size: 22rpx;
-  font-weight: 500;
+  font-size: 23rpx;
+  font-weight: 400;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .mf-kcal {
   flex: none;
-  min-width: 130rpx;
+  min-width: 124rpx;
   text-align: right;
-  font-size: 24rpx;
+  font-size: 25rpx;
   font-weight: 600;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
-/* 行尾删除按钮 */
 .mf-del {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56rpx;
-  height: 56rpx;
-  margin-right: -8rpx;
+  width: 54rpx;
+  height: 54rpx;
+  border-radius: 50%;
+  background: #fdf4f4;
+  margin-right: -4rpx;
 }
 
-/* 空态：轻量，不高、不放插画 */
+/* 空态 */
 .meal-empty {
   margin-top: 20rpx;
-  min-height: 190rpx;
-  background: var(--surface-2);
-  border-radius: 20rpx;
+  min-height: 184rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  background: #f6f9f8;
+  border-radius: var(--rec-r-inner);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3432,19 +3775,18 @@ onShow(() => {
 .me-t {
   font-size: 26rpx;
   font-weight: 600;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .me-s {
-  font-size: 22rpx;
+  font-size: 23rpx;
   color: var(--ink-3);
 }
-/* 空餐次的捷径：一键复制上一次同餐次 */
 .meal-copy {
-  margin-top: 20rpx;
-  padding: 14rpx 34rpx;
+  margin-top: 14rpx;
+  padding: 12rpx 30rpx;
   border-radius: var(--r-pill);
   background: var(--surface);
-  border: 1rpx solid var(--brand-tint);
+  border: 1rpx solid rgba(49, 164, 124, 0.2);
   color: var(--brand-600);
   font-size: 24rpx;
   font-weight: 600;
@@ -3454,57 +3796,73 @@ onShow(() => {
   }
 }
 
-/* 唯一主操作：浅绿轻量按钮，进入食物选择二级页 */
+/* 主操作按钮：添加餐次 */
 .meal-add {
-  margin-top: 20rpx;
-  height: 86rpx;
-  border-radius: var(--r-pill);
-  background: var(--brand-tint);
-  color: var(--brand-600);
-  font-size: 32rpx;
-  font-weight: 700;
+  margin-top: 22rpx;
+  height: 84rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #e2f7ee 0%, #effaf5 100%);
+  border: 1rpx solid rgba(49, 164, 124, 0.16);
+  color: var(--brand-700);
+  font-size: 28rpx;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
   transition: opacity var(--d-fast) var(--e-out);
-  &:active {
-    opacity: 0.85;
-  }
 }
-.ma-plus {
-  font-size: 40rpx;
-  font-weight: 800;
-  line-height: 1;
+.meal-add-hover {
+  opacity: 0.84;
+  transform: scale(0.985);
 }
 
-/* 智能入口：AI识别 | 一句话记录，低视觉权重 */
+/* 智能入口：双柔色快捷卡片（拍照识别 / 快速记录） */
 .meal-entries {
-  display: flex;
-  align-items: stretch;
-  margin-top: 32rpx; /* 与上方列表/空态拉开距离 */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+  margin-top: 20rpx;
 }
 .entry {
-  flex: 1;
   min-width: 0;
+  height: 84rpx;
+  border-radius: 22rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  padding: 16rpx 0;
+  box-sizing: border-box;
   transition: opacity var(--d-fast) var(--e-out);
-  &:active {
-    opacity: 0.65;
+  &.entry-ai {
+    background: linear-gradient(145deg, #f3f0ff 0%, #f9f8ff 100%);
+    border: 1rpx solid rgba(139, 124, 246, 0.16);
+  }
+  &.entry-quick {
+    background: #f5f8f7;
+    border: 1rpx solid rgba(24, 33, 30, 0.05);
   }
 }
-.entry-sep {
-  flex: none;
-  width: 1rpx;
-  background: var(--surface-2);
-  margin: 12rpx 0;
+.entry-hover {
+  opacity: 0.78;
+  transform: scale(0.98);
+}
+.entry-ico {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &.ai-ico {
+    background: rgba(139, 124, 246, 0.12);
+  }
+  &.quick-ico {
+    background: rgba(49, 164, 124, 0.12);
+  }
 }
 .entry-t {
-  font-size: 30rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
@@ -3865,8 +4223,6 @@ onShow(() => {
            交互选中态只在湖青语境（cy400/cy600）
    ============================================================ */
 .panel-exercise {
-  /* V20 语义令牌局部化（本面板内生效），中性色一并切到 V20 冷绿灰 */
-  /* v3：--surface-2 直接继承全局，不再本地覆盖 */
   --cy50: var(--color-exercise-soft);
   --cy150: var(--color-exercise-secondary);
   --cy400: var(--color-exercise);
@@ -3876,48 +4232,34 @@ onShow(() => {
   --am500: var(--icon-warn);
   --am700: var(--icon-warn);
 
-  /* 卡片骨架与体重/饮食卡对齐：同上边距 / 圆角 / 内边距 / 描边 / 投影 */
   .card {
-    margin-top: var(--gap-card);
-    border-radius: var(--r-card);
-    padding: var(--pad-card);
-    border-color: var(--color-text-alpha-0-055);
-    box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
+    margin-top: var(--rec-gap);
+    border-radius: var(--rec-r);
+    padding: 30rpx var(--rec-pad);
+    border: 1rpx solid rgba(24, 33, 30, 0.035);
+    box-shadow: var(--rec-shadow);
   }
   .card-title {
     font-size: 30rpx;
-    font-weight: 800;
-    letter-spacing: -1rpx;
+    font-weight: 700;
+    letter-spacing: -0.2rpx;
   }
 }
 
-/* 卡头小色瓦：三张卡统一的视觉锚点 */
-.panel-exercise .head-tile {
-  flex: none;
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 20rpx;
-  background: var(--cy50);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 12rpx;
-}
 .panel-exercise .head-l {
-  gap: 0;
+  gap: 12rpx;
 }
-/* 运动消耗卡头：与「记录饮食」同款裸图标布局（无色瓦），间距对齐 10rpx */
 .panel-exercise .ex-hero-head {
-  gap: 10rpx;
+  gap: 12rpx;
 }
 .panel-exercise .list-tag {
   margin-left: auto;
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-2);
   background: var(--surface-2);
   border-radius: 999rpx;
-  padding: 4rpx 18rpx;
+  padding: 4rpx 16rpx;
 }
 
 /* —— ① 今日消耗 —— */
@@ -3925,66 +4267,66 @@ onShow(() => {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  margin-top: 28rpx;
+  margin-top: 24rpx;
 }
 .burn-num {
   display: flex;
   flex-direction: column;
-  gap: 10rpx;
+  gap: 8rpx;
 }
 .bn-row {
   display: flex;
   align-items: baseline;
-  gap: 10rpx;
+  gap: 8rpx;
 }
 .bn-num {
-  font-size: 96rpx;
+  font-size: 68rpx;
   font-weight: 800;
-  letter-spacing: -4rpx;
-  line-height: 1;
+  letter-spacing: -1.5rpx;
+  line-height: 1.02;
   color: var(--ink);
 }
 .bn-unit {
-  font-size: 24rpx;
-  font-weight: 700;
+  font-size: 26rpx;
+  font-weight: 500;
   color: var(--ink-3);
 }
 .tiles-stat {
   display: flex;
-  gap: 16rpx;
+  gap: 14rpx;
 }
 .tile-stat {
-  width: 132rpx;
-  padding: 18rpx 0 16rpx;
-  border-radius: 24rpx;
-  background: var(--surface-2);
+  width: 128rpx;
+  padding: 16rpx 0 14rpx;
+  border-radius: 20rpx;
+  background: #f5f8fa;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4rpx;
 }
 .tile-stat .tv {
-  font-size: 34rpx;
-  font-weight: 800;
-  letter-spacing: -1rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
 }
 .tile-stat .tv .u {
-  font-size: 20rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 500;
   color: var(--ink-3);
 }
 .tile-stat .tl {
-  font-size: 18rpx;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
-/* 近 7 天柱条：Y 轴刻度 + 网格线 + 渐变柱，今天整列湖青浅底胶囊 */
+/* 近 7 天柱条 */
 .week-panel {
   position: relative;
-  margin-top: 24rpx;
-  background: var(--surface-2);
-  border-radius: 24rpx;
+  margin-top: 20rpx;
+  background: #f6f9fb;
+  border-radius: var(--rec-r-inner);
   padding: 48rpx 20rpx 18rpx;
 }
 .chart-row {
@@ -3996,14 +4338,14 @@ onShow(() => {
   position: relative;
   flex: none;
   width: 64rpx;
-  height: 200rpx; /* 与柱条绘图区严格等高，刻度才不会整体错位 */
+  height: 200rpx;
 }
 .y-unit {
   position: absolute;
-  top: -32rpx; /* 单位「千卡」放在轴顶上方（面板预留了顶部内边距） */
+  top: -32rpx;
   right: 0;
-  font-size: 18rpx;
-  font-weight: 600;
+  font-size: 20rpx;
+  font-weight: 500;
   color: var(--ink-3);
   line-height: 1;
 }
@@ -4018,8 +4360,8 @@ onShow(() => {
   align-items: flex-end;
 }
 .y-tick {
-  font-size: 18rpx;
-  font-weight: 600;
+  font-size: 20rpx;
+  font-weight: 500;
   color: var(--ink-3);
   line-height: 1;
 }
@@ -4035,8 +4377,8 @@ onShow(() => {
   position: absolute;
   left: 0;
   right: 0;
-  height: 2rpx;
-  background: var(--color-text-alpha-0-055);
+  height: 1rpx;
+  background: var(--color-text-alpha-0-06);
 }
 .week {
   position: absolute;
@@ -4053,29 +4395,29 @@ onShow(() => {
   gap: 8rpx;
   width: 80rpx;
   height: 100%;
-  border-radius: 20rpx;
+  border-radius: 16rpx;
 }
 .wb .kv {
-  font-size: 20rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 600;
   color: var(--ink-2);
   line-height: 1;
 }
 .wb .kv.zero {
   color: var(--color-text-disabled);
-  font-weight: 600;
+  font-weight: 500;
 }
 .wb .bar {
-  width: 44rpx;
-  border-radius: 12rpx 12rpx 8rpx 8rpx;
+  width: 40rpx;
+  border-radius: 10rpx 10rpx 6rpx 6rpx;
   background: linear-gradient(180deg, var(--cy400), var(--cy150));
 }
 .wb.today .bar {
-  background: linear-gradient(180deg, var(--cy600), var(--cy400));
+  background: linear-gradient(180deg, #4b8ff2, #7fb1f8);
 }
 .wb.today .kv {
   color: var(--cy600);
-  font-weight: 800;
+  font-weight: 700;
 }
 .wb.empty .bar {
   background: var(--line);
@@ -4089,21 +4431,21 @@ onShow(() => {
 .wb-days .dl {
   width: 80rpx;
   text-align: center;
-  font-size: 20rpx;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 .wb-days .dl.today {
   color: var(--cy600);
-  font-weight: 800;
+  font-weight: 700;
 }
 
-/* —— ① 汇总提示行 + 今天的运动（并入运动消耗卡） —— */
+/* —— ① 汇总提示行 + 今天的运动 —— */
 .ex-note {
-  margin-top: 24rpx;
-  padding: 18rpx 22rpx;
-  border-radius: 20rpx;
-  background: var(--surface-2);
+  margin-top: 22rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 18rpx;
+  background: #f5f8fa;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4112,32 +4454,29 @@ onShow(() => {
 .ex-note-t {
   flex: 1;
   min-width: 0;
-  font-size: 22rpx;
+  font-size: 23rpx;
   color: var(--ink-2);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 .ex-note-n {
   flex: none;
-  font-size: 22rpx;
-  font-weight: 800;
+  font-size: 23rpx;
+  font-weight: 700;
   color: var(--cy600);
 }
 .ex-today {
-  margin-top: 24rpx;
+  margin-top: 16rpx;
 }
 .ex-today .ex-row {
-  margin-top: 18rpx;
-}
-.ex-today .ex-row:first-child {
   margin-top: 0;
 }
 
-/* —— ② 记录运动：横滑大瓦（布局二：常用横滑 + 选中拼接 + 全部竖钮固定右缘） —— */
+/* —— ② 记录运动：横滑大瓦 —— */
 .tile-strip {
   display: flex;
   align-items: stretch;
-  gap: 16rpx;
-  margin-top: 24rpx;
+  gap: 14rpx;
+  margin-top: 18rpx;
 }
 .tile-wrap {
   flex: 1;
@@ -4150,65 +4489,71 @@ onShow(() => {
 }
 .tile-scroll-inner {
   display: inline-flex;
-  gap: 16rpx;
-  padding: 12rpx 2px 6rpx;
+  gap: 14rpx;
+  padding: 6rpx 2px;
 }
 .tile {
   position: relative;
-  width: 156rpx;
-  height: 164rpx;
-  border-radius: 32rpx;
-  background: var(--surface-2);
+  width: 148rpx;
+  height: 152rpx;
+  border-radius: 24rpx;
+  background: #f5f8fa;
+  border: 2rpx solid transparent;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10rpx;
+  transition: all var(--d-fast) var(--e-out);
 }
 .tile-hover {
   opacity: 0.85;
 }
 .tile .t {
-  font-size: 23rpx;
-  font-weight: 700;
+  font-size: 24rpx;
+  font-weight: 600;
   color: var(--ink-2);
   max-width: 88%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 选中：无背景色，粗湖青内描边（不挤占布局） */
 .tile.on {
-  background: transparent;
-  box-shadow: inset 0 0 0 6rpx var(--cy400);
+  background: linear-gradient(145deg, #e8f2fe 0%, #f5f9ff 100%);
+  border-color: var(--cy400);
+  box-shadow: 0 6rpx 16rpx rgba(98, 157, 242, 0.14);
 }
 .tile.on .t {
   color: var(--cy600);
+  font-weight: 700;
 }
-/* 「全部」竖钮：固定右缘不随滑动，窄胶囊 + 竖排文字 */
 .more-btn {
   flex: none;
-  width: 64rpx;
-  border-radius: 36rpx;
-  border: 3rpx solid var(--color-text-alpha-0-12);
-  background: transparent;
+  width: 68rpx;
+  border-radius: 24rpx;
+  border: 2rpx solid rgba(98, 157, 242, 0.25);
+  background: #f5f9ff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
+  gap: 10rpx;
 }
 .more-btn .t {
-  font-size: 24rpx;
-  font-weight: 700;
-  color: var(--ink-3);
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--cy600);
   writing-mode: vertical-rl;
   letter-spacing: 6rpx;
 }
 
-/* 时长 × 消耗：双大数字并排，同权重主数字 */
+/* 时长 × 消耗：双栏并排 */
 .duo {
-  margin-top: 36rpx;
+  margin-top: 30rpx;
+  padding: 22rpx 0;
+  border-radius: var(--rec-r-inner);
+  background: #f6f9f8;
   display: flex;
   align-items: stretch;
 }
@@ -4218,12 +4563,12 @@ onShow(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12rpx;
+  gap: 10rpx;
   padding: 0 8rpx;
 }
 .duo .cap {
-  font-size: 23rpx;
-  font-weight: 700;
+  font-size: 24rpx;
+  font-weight: 500;
   color: var(--ink-3);
 }
 .duo .big {
@@ -4234,34 +4579,33 @@ onShow(() => {
 }
 .duo .big .n,
 .duo .row .n {
-  width: 130rpx;
-  height: 76rpx;
+  width: 124rpx;
+  height: 70rpx;
   box-sizing: border-box;
   text-align: center;
-  font-size: 64rpx;
+  font-size: 54rpx;
   font-weight: 800;
-  letter-spacing: -2rpx;
+  letter-spacing: -1.5rpx;
   line-height: 1;
   color: var(--ink);
 }
-/* 单位小字：放在数字正下方居中 */
 .duo .unit-b {
   display: block;
   text-align: center;
-  font-size: 20rpx;
-  font-weight: 600;
+  font-size: 22rpx;
+  font-weight: 500;
   line-height: 1;
   color: var(--ink-3);
-  margin-top: 6rpx;
+  margin-top: 2rpx;
 }
 .duo .kcal .big .n {
   color: var(--ink);
-  width: 130rpx; /* 与时长数字同宽，两栏对称 */
+  width: 124rpx;
 }
 .duo .big .u {
   flex: none;
-  font-size: 20rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 500;
   color: var(--ink-3);
 }
 .duo .kcal-ph {
@@ -4270,77 +4614,86 @@ onShow(() => {
 .duo .steps {
   display: flex;
   align-items: center;
-  gap: 18rpx;
+  gap: 16rpx;
 }
-/* 时长步进行：− 数字 + 按内容收紧、整组在半格内居中。
-   不能把 ± 绝对定位钉到半格两端——那样 + 会几乎贴住中间竖线，
-   而右侧「预计消耗」只是窄数字，竖线看起来就偏了 */
 .duo .row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14rpx;
-  height: 76rpx;
+  gap: 12rpx;
+  height: 70rpx;
 }
 .duo .step-btn {
   flex: none;
-  width: 52rpx;
-  height: 52rpx;
+  width: 54rpx;
+  height: 54rpx;
   border-radius: 50%;
-  background: var(--surface-2);
+  background: var(--surface);
+  border: 1rpx solid rgba(24, 33, 30, 0.08);
+  box-shadow: 0 2rpx 6rpx rgba(24, 33, 30, 0.04);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .duo .hint {
-  font-size: 20rpx;
-  font-weight: 600;
+  font-size: 22rpx;
+  font-weight: 500;
   color: var(--color-text-tertiary);
   line-height: 1;
   margin-top: 2rpx;
 }
 .duo .hint.manual {
   color: var(--ink-2);
-  font-weight: 800;
+  font-weight: 700;
 }
 
-/* 主按钮：深湖青实底，规格同体重卡保存按钮 */
+/* 主按钮：品牌绿渐变 */
 .cta {
-  margin-top: 36rpx;
-  height: 88rpx;
-  border-radius: 30rpx;
-  background: var(--color-primary);
+  margin-top: 28rpx;
+  height: 86rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
   color: var(--on-brand);
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 20rpx 40rpx var(--color-primary-alpha-0-18);
+  box-shadow: 0 12rpx 26rpx rgba(49, 164, 124, 0.24);
 }
 .cta-hover {
   opacity: 0.9;
+  transform: scale(0.985);
 }
 
-/* —— 运动行样式（用于运动消耗卡内「今天的运动」列表） —— */
+/* —— 运动行样式 —— */
 .ex-list {
   margin-top: 4rpx;
 }
 .ex-row {
   display: flex;
   align-items: center;
-  gap: 22rpx;
-  padding: 22rpx 0;
+  gap: 18rpx;
+  padding: 20rpx 0;
+  position: relative;
 }
-.ex-row + .ex-row {
-  border-top: 1rpx solid var(--color-text-alpha-0-08);
+.ex-row + .ex-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 94rpx;
+  right: 0;
+  height: 1rpx;
+  background: var(--line);
 }
 .ex-ico {
   flex: none;
-  width: 80rpx;
-  height: 80rpx;
+  width: 76rpx;
+  height: 76rpx;
   border-radius: 24rpx;
-  background: var(--cy50);
+  background: linear-gradient(145deg, #e0edfe 0%, #f2f7ff 100%);
+  border: 1rpx solid rgba(98, 157, 242, 0.18);
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4352,56 +4705,55 @@ onShow(() => {
 .ex-copy .ex-name {
   display: block;
   font-size: 28rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
+  line-height: 1.35;
 }
 .ex-copy .ex-dur {
   display: block;
-  font-size: 20rpx;
-  font-weight: 600;
+  font-size: 23rpx;
+  font-weight: 400;
   color: var(--ink-3);
   margin-top: 4rpx;
 }
 .ex-kcal {
   flex: none;
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .ex-del {
   flex: none;
-  width: 52rpx;
-  height: 52rpx;
+  width: 54rpx;
+  height: 54rpx;
+  border-radius: 50%;
+  background: #fdf4f4;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 /* —— ④ 弹层：选择运动类别 / 管理我的运动 —— */
-/* 骨架复用页面通用 .sheet-mask/.sheet（与饮食弹层同款），这里只加运动相关的皮 */
 .sheet-ex {
   max-height: 88vh;
 }
-/* 运动弹层比饮食弹层高（88vh 对 84vh），滚动区限高要同步算：
-   scroll-view 拿到确定高度才会在内部滚，否则手势穿透去滚主页面 */
 .sheet-ex-body {
   flex: 1;
   min-height: 0;
   max-height: calc(88vh - 240rpx);
 }
-/* 弹层内搜索条 */
 .ex-search {
   display: flex;
   align-items: center;
   gap: 14rpx;
-  background: var(--s3);
-  border-radius: 24rpx;
-  padding: 18rpx 24rpx;
+  background: var(--surface-2);
+  border-radius: 22rpx;
+  padding: 16rpx 22rpx;
 }
 .ex-search-input {
   flex: 1;
   min-width: 0;
-  height: 52rpx;
+  height: 50rpx;
   font-size: 26rpx;
   color: var(--ink);
 }
@@ -4412,14 +4764,14 @@ onShow(() => {
   padding: 48rpx 0;
   text-align: center;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-3);
 }
 .fav-group-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 28rpx 4rpx 16rpx;
+  margin: 26rpx 4rpx 14rpx;
 }
 .fg-title {
   font-size: 26rpx;
@@ -4427,8 +4779,8 @@ onShow(() => {
   color: var(--ink-2);
 }
 .fg-hint {
-  font-size: 20rpx;
-  font-weight: 600;
+  font-size: 22rpx;
+  font-weight: 400;
   color: var(--ink-3);
 }
 .fav-manage {
@@ -4436,7 +4788,7 @@ onShow(() => {
   align-items: center;
   gap: 6rpx;
   font-size: 24rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--cy600);
   background: var(--cy50);
   border-radius: 999rpx;
@@ -4445,7 +4797,7 @@ onShow(() => {
 .picker-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 16rpx;
+  gap: 14rpx;
 }
 .picker-tile {
   position: relative;
@@ -4453,16 +4805,16 @@ onShow(() => {
   flex-direction: column;
   align-items: center;
   gap: 8rpx;
-  padding: 26rpx 0 20rpx;
-  border-radius: 24rpx;
-  background: var(--surface-2);
-  border: 3rpx solid transparent;
+  padding: 22rpx 0 18rpx;
+  border-radius: 22rpx;
+  background: #f5f8fa;
+  border: 2rpx solid transparent;
 }
 .picker-hover {
   opacity: 0.85;
 }
 .picker-tile .nm {
-  font-size: 22rpx;
+  font-size: 23rpx;
   font-weight: 600;
   color: var(--ink-2);
   max-width: 100%;

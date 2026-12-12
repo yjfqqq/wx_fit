@@ -1,34 +1,67 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="我的" front-color="#000000" background-color="#F7F9F8" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F5F7F6" background-color-top="#E8F6F0" background-color-bottom="#F5F7F6" page-style="background-color:#F5F7F6"><navigation-bar title="我的" front-color="#000000" background-color="#E8F6F0" /></page-meta>
   <view class="page">
-    <!-- ============ 顶部个人主页（横向排布，170px 级 → 190rpx 级） ============ -->
-    <view class="profile-hero">
-      <!-- 微信官方 chooseAvatar 按钮：点击后弹出系统级头像选择器(含微信头像缩略图 / 相册 / 拍照) -->
-      <button
-        class="hero-avatar-btn hit"
-        open-type="chooseAvatar"
-        @chooseavatar="onChooseWechatAvatar"
-      >
-        <image
-          v-if="user.avatarSrc && !avatarBroken"
-          class="hero-avatar-img"
-          :src="user.avatarSrc"
-          mode="aspectFill"
-          aria-label="用户头像"
-          @error="onAvatarError"
-        />
-        <view v-else class="hero-avatar hero-avatar-ph" :class="genderClass">
-          <text class="hero-avatar-char">{{ user.displayName.slice(0, 1) }}</text>
-        </view>
-      </button>
-      <view class="hero-body">
-        <view class="hero-name-row">
+    <!-- ============ 顶部个人主页卡（头像昵称 + 成就概览三栏） ============ -->
+    <view class="card-panel profile-hero">
+      <view class="hero-glow" />
+      <view class="hero-top">
+        <!-- 微信官方 chooseAvatar 按钮：点击弹出系统头像选择器 -->
+        <button
+          class="hero-avatar-btn hit"
+          open-type="chooseAvatar"
+          @chooseavatar="onChooseWechatAvatar"
+        >
+          <image
+            v-if="user.avatarSrc && !avatarBroken"
+            class="hero-avatar-img"
+            :src="user.avatarSrc"
+            mode="aspectFill"
+            aria-label="用户头像"
+            @error="onAvatarError"
+          />
+          <view v-else class="hero-avatar hero-avatar-ph" :class="genderClass">
+            <text class="hero-avatar-char">{{ user.displayName.slice(0, 1) }}</text>
+          </view>
+          <view class="avatar-cam-dot">
+            <AppIcon name="camera" size="20" color="#FFFFFF" />
+          </view>
+        </button>
+
+        <view class="hero-body" @click="openHeroSheet">
           <text class="hero-name">{{ user.displayName }}</text>
+          <text class="hero-sub">{{ profileDone ? profileSummary : "点击设置头像、昵称与个人资料" }}</text>
         </view>
-        <text class="hero-stat">累计记录 <text class="num hl">{{ overview ? overview.recorded_days : 0 }}</text> 天<text v-if="overview && overview.streak_days"> · 连续 <text class="num">{{ overview.streak_days }}</text> 天</text></text>
+
+        <view class="hero-edit-pill hit" hover-class="pill-hover" @click.stop="openHeroSheet" aria-label="编辑头像或昵称" role="button">
+          <AppIcon name="edit" size="24" color="var(--brand-700)" />
+          <text>编辑</text>
+        </view>
       </view>
-      <view class="hero-edit hit" @click.stop="openHeroSheet" aria-label="编辑头像或昵称" role="button">
-        <AppIcon name="chevron-right" size="38" />
+
+      <!-- 个人成就三栏数据条 -->
+      <view class="hero-metrics">
+        <view class="hm-item">
+          <view class="hm-val-row">
+            <text class="hm-val num hl">{{ overview ? overview.recorded_days : 0 }}</text>
+            <text class="hm-unit">天</text>
+          </view>
+          <text class="hm-label">累计记录</text>
+        </view>
+        <view class="hm-sep" />
+        <view class="hm-item">
+          <view class="hm-val-row">
+            <text class="hm-val num">{{ overview && overview.streak_days ? overview.streak_days : 0 }}</text>
+            <text class="hm-unit">天</text>
+          </view>
+          <text class="hm-label">连续打卡</text>
+        </view>
+        <view class="hm-sep" />
+        <view class="hm-item" @click="goHealth">
+          <view class="hm-val-row">
+            <text class="hm-val num">{{ plan && plan.bmi != null ? plan.bmi : "--" }}</text>
+          </view>
+          <text class="hm-label">{{ plan && plan.bmi_level ? "BMI · " + plan.bmi_level : "BMI 指数" }}</text>
+        </view>
       </view>
     </view>
 
@@ -36,17 +69,25 @@
     <template v-if="heroSheetOpen">
       <view class="sheet-mask" @click="closeHeroSheet" @touchmove.stop="noop" />
       <view class="sheet" @click.stop>
+        <view class="sheet-grab" />
         <view class="sheet-title">编辑资料</view>
-        <!-- 微信官方 chooseAvatar：与点头像完全相同的系统面板（微信头像 / 相册 / 拍照） -->
-        <button class="sheet-opt hit" open-type="chooseAvatar" @chooseavatar="onChooseWechatAvatar">
-          <AppIcon name="camera" size="44" color="var(--brand-600)" />
+        <button class="sheet-opt hit" hover-class="opt-hover" open-type="chooseAvatar" @chooseavatar="onChooseWechatAvatar">
+          <view class="sheet-opt-ico mint">
+            <AppIcon name="camera" size="32" color="var(--brand)" />
+          </view>
           <text class="sheet-opt-txt">修改头像</text>
+          <AppIcon name="chevron-right" size="26" color="var(--ink-4)" />
         </button>
-        <view class="sheet-opt hit" @click="openNickDialog" aria-label="修改昵称" role="button">
-          <AppIcon name="edit" size="44" color="var(--icon-water)" />
+        <view class="sheet-opt hit" hover-class="opt-hover" @click="openNickDialog" aria-label="修改昵称" role="button">
+          <view class="sheet-opt-ico cyan">
+            <AppIcon name="edit" size="32" color="var(--icon-water)" />
+          </view>
           <text class="sheet-opt-txt">修改昵称</text>
+          <AppIcon name="chevron-right" size="26" color="var(--ink-4)" />
         </view>
-        <view class="sheet-cancel hit" @click="closeHeroSheet" aria-label="取消" role="button"><text>取消</text></view>
+        <view class="sheet-cancel hit" hover-class="opt-hover" @click="closeHeroSheet" aria-label="取消" role="button">
+          <text>取消</text>
+        </view>
       </view>
     </template>
 
@@ -67,24 +108,124 @@
           @confirm="commitNickname"
         />
         <view class="dlg-actions">
-          <view class="dlg-btn hit" @click="closeNickDialog" aria-label="取消" role="button"><text>取消</text></view>
-          <view class="dlg-btn primary hit" @click="commitNickname" aria-label="保存昵称" role="button">
+          <view class="dlg-btn hit" hover-class="opt-hover" @click="closeNickDialog" aria-label="取消" role="button">
+            <text>取消</text>
+          </view>
+          <view class="dlg-btn primary hit" hover-class="pill-hover" @click="commitNickname" aria-label="保存昵称" role="button">
             <text>{{ nicknameSaving ? "保存中…" : "保存" }}</text>
           </view>
         </view>
       </view>
     </template>
 
-    <view class="card menu-list-card">
-      <view class="menu" @click="goInfo"><view class="menu-left"><view class="menu-ico profile"><AppIcon name="user-edit" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">个人资料</text><text class="menu-sub">{{ profileSummary }}</text></view></view><text class="status-pill" v-if="!profileDone">去完善</text><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="goHealth"><view class="menu-left"><view class="menu-ico health"><AppIcon name="heartbeat" size="38" color="var(--icon-danger)" /></view><view class="menu-txt"><text class="menu-title">我的健康档案</text><text class="menu-sub">{{ healthSummary }}</text></view></view><AppIcon name="chevron-right" size="36" /></view>
-      <view class="menu" @click="goGoal"><view class="menu-left"><view class="menu-ico goal"><AppIcon name="flag" size="38" color="var(--icon-exercise)" /></view><view class="menu-txt"><text class="menu-title">减重目标</text><text class="menu-sub">{{ goalSummary }}</text></view></view><text class="status-pill">{{ hasGoal ? "进行中" : "去设置" }}</text><AppIcon name="chevron-right" size="36" /></view>
-      <navigator url="/pages/report/report" class="menu"><view class="menu-left"><view class="menu-ico week"><AppIcon name="report-analytics" size="38" color="var(--icon-water)" /></view><view class="menu-txt"><text class="menu-title">我的周报</text><text class="menu-sub">每周回顾 · 可保存分享图</text></view></view><AppIcon name="chevron-right" size="36" /></navigator>
-      <view class="menu" role="group" aria-label="体重单位切换"><view class="menu-left"><view class="menu-ico unit"><AppIcon name="weight" size="38" color="var(--icon-ai)" /></view><view class="menu-txt"><text class="menu-title">体重单位</text><text class="menu-sub">体重输入和展示统一使用{{ weightUnitLabel }}</text></view></view><view class="unit-switch"><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_JIN }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_JIN" @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)">斤</view><view class="unit-option" :class="{ on: weightUnit === WEIGHT_UNIT_KG }" role="radio" :aria-checked="weightUnit === WEIGHT_UNIT_KG" @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)">公斤</view></view></view>
-      <view class="menu clear-data" :class="{ disabled: clearingData }" @click="confirmClearData" role="button" :aria-disabled="clearingData"><view class="menu-left"><view class="menu-ico clear"><AppIcon name="alert-circle" size="38" variant="danger" /></view><view class="menu-txt"><text class="menu-title danger">清除数据</text><text class="menu-sub">删除全部体重、饮食、运动和步数记录</text></view></view><text class="clear-status" v-if="clearingData">清除中…</text><AppIcon v-else name="chevron-right" size="36" /></view>
+    <!-- ============ 分组一：健康与目标 ============ -->
+    <view class="card-panel menu-group-card">
+      <view class="menu" hover-class="row-hover" @click="goInfo">
+        <view class="menu-left">
+          <view class="menu-ico profile">
+            <AppIcon name="user-edit" size="36" color="var(--icon-water)" />
+          </view>
+          <view class="menu-txt">
+            <text class="menu-title">个人资料</text>
+            <text class="menu-sub">{{ profileSummary }}</text>
+          </view>
+        </view>
+        <text class="status-pill warn" v-if="!profileDone">去完善</text>
+        <AppIcon name="chevron-right" size="26" color="var(--ink-4)" />
+      </view>
+
+      <view class="menu" hover-class="row-hover" @click="goHealth">
+        <view class="menu-left">
+          <view class="menu-ico health">
+            <AppIcon name="heartbeat" size="36" color="var(--icon-danger)" />
+          </view>
+          <view class="menu-txt">
+            <text class="menu-title">我的健康档案</text>
+            <text class="menu-sub">{{ healthSummary }}</text>
+          </view>
+        </view>
+        <AppIcon name="chevron-right" size="26" color="var(--ink-4)" />
+      </view>
+
+      <view class="menu" hover-class="row-hover" @click="goGoal">
+        <view class="menu-left">
+          <view class="menu-ico goal">
+            <AppIcon name="flag" size="36" color="var(--icon-exercise)" />
+          </view>
+          <view class="menu-txt">
+            <text class="menu-title">减重目标</text>
+            <text class="menu-sub">{{ goalSummary }}</text>
+          </view>
+        </view>
+        <text class="status-pill" :class="{ muted: !hasGoal }">{{ hasGoal ? "进行中" : "去设置" }}</text>
+        <AppIcon name="chevron-right" size="26" color="var(--ink-4)" />
+      </view>
+
+      <navigator url="/pages/report/report" class="menu" hover-class="row-hover">
+        <view class="menu-left">
+          <view class="menu-ico week">
+            <AppIcon name="report-analytics" size="36" color="var(--brand)" />
+          </view>
+          <view class="menu-txt">
+            <text class="menu-title">我的周报</text>
+            <text class="menu-sub">每周回顾 · 可保存分享图</text>
+          </view>
+        </view>
+        <AppIcon name="chevron-right" size="26" color="var(--ink-4)" />
+      </navigator>
     </view>
 
-    <view class="safearea" />
+    <!-- ============ 分组二：偏好与数据 ============ -->
+    <view class="card-panel menu-group-card">
+      <view class="menu" role="group" aria-label="体重单位切换">
+        <view class="menu-left">
+          <view class="menu-ico unit">
+            <AppIcon name="weight" size="36" color="var(--icon-ai)" />
+          </view>
+          <view class="menu-txt">
+            <text class="menu-title">体重单位</text>
+            <text class="menu-sub">统一使用{{ weightUnitLabel }}输入与展示</text>
+          </view>
+        </view>
+        <view class="unit-switch">
+          <view
+            class="unit-option"
+            :class="{ on: weightUnit === WEIGHT_UNIT_JIN }"
+            role="radio"
+            :aria-checked="weightUnit === WEIGHT_UNIT_JIN"
+            @click.stop="changeWeightUnit(WEIGHT_UNIT_JIN)"
+          >斤</view>
+          <view
+            class="unit-option"
+            :class="{ on: weightUnit === WEIGHT_UNIT_KG }"
+            role="radio"
+            :aria-checked="weightUnit === WEIGHT_UNIT_KG"
+            @click.stop="changeWeightUnit(WEIGHT_UNIT_KG)"
+          >公斤</view>
+        </view>
+      </view>
+
+      <view
+        class="menu clear-data"
+        :class="{ disabled: clearingData }"
+        hover-class="row-hover"
+        @click="confirmClearData"
+        role="button"
+        :aria-disabled="clearingData"
+      >
+        <view class="menu-left">
+          <view class="menu-ico clear">
+            <AppIcon name="alert-circle" size="36" color="var(--icon-danger)" />
+          </view>
+          <view class="menu-txt">
+            <text class="menu-title danger">清除数据</text>
+            <text class="menu-sub">删除全部体重、饮食、运动和步数记录</text>
+          </view>
+        </view>
+        <text class="clear-status" v-if="clearingData">清除中…</text>
+        <AppIcon v-else name="chevron-right" size="26" color="var(--ink-4)" />
+      </view>
+    </view>
   </view>
 </template>
 
@@ -431,109 +572,360 @@ onShow(() => {
 
 <style scoped lang="scss">
 .page {
+  --pf-r: 32rpx;
+  --pf-r-inner: 22rpx;
+  --pf-gap: 24rpx;
+  --pf-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
+
   min-height: 100vh;
-  padding: 24rpx 0 calc(140rpx + env(safe-area-inset-bottom));
-  background: var(--bg);
+  padding: 16rpx 28rpx calc(156rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #e8f6f0 0%, #f1f8f5 240rpx, #f5f7f6 460rpx);
   box-sizing: border-box;
 }
+.num {
+  font-variant-numeric: tabular-nums;
+}
 
-/* ============ 顶部个人主页（横向，压缩头部高度） ============ */
+/* 通用精致白卡（与首页/记录页 100% 统一） */
+.card-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--pf-r);
+  background: var(--surface);
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  box-shadow: var(--pf-shadow);
+  box-sizing: border-box;
+}
+.card-panel + .card-panel {
+  margin-top: var(--pf-gap);
+}
+.pill-hover {
+  opacity: 0.78;
+  transform: scale(0.97);
+}
+.opt-hover {
+  opacity: 0.76;
+}
+.row-hover {
+  background: #f8faf9;
+}
+
+/* ============ 顶部个人主页卡 ============ */
 .profile-hero {
+  padding: 30rpx 28rpx 26rpx;
+}
+.hero-glow {
+  position: absolute;
+  top: -70rpx;
+  right: -50rpx;
+  width: 260rpx;
+  height: 260rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(49, 164, 124, 0.11) 0%, rgba(49, 164, 124, 0) 72%);
+  pointer-events: none;
+  z-index: 1;
+}
+.hero-top {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 24rpx;
-  padding: var(--pad-card);
-  margin: var(--gap-card) var(--pad-x) 0;
-  background: var(--card);
-  border: 1rpx solid var(--line);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-card);
+  gap: 22rpx;
 }
-.hero-avatar {
-  width: 128rpx;
-  height: 128rpx;
-  /* 方形圆角，与微信「我的」页头像一致（约 18% 圆角） */
-  border-radius: 24rpx;
-  background: var(--card);
-  border: 6rpx solid var(--card);
-  box-shadow: 0 8rpx 24rpx var(--color-primary-alpha-0-20);
-  flex-shrink: 0;
-}
-/* MP-WEIXIN 下：把头像包在 chooseAvatar 按钮里（按钮透明，保留系统面板能力） */
 .hero-avatar-btn {
+  position: relative;
   margin: 0;
   padding: 0;
-  border-radius: 24rpx;
+  border-radius: 30rpx;
   line-height: 1;
   background: transparent;
   border: none;
   overflow: visible;
   flex-shrink: 0;
 }
-button.hero-avatar-btn::after { display: none; }
+button.hero-avatar-btn::after {
+  display: none;
+}
+.hero-avatar,
 .hero-avatar-img {
-  width: 128rpx;
-  height: 128rpx;
-  border-radius: 24rpx;
-  background: var(--card);
-  border: 6rpx solid var(--card);
-  box-shadow: 0 8rpx 24rpx var(--color-primary-alpha-0-20);
+  width: 116rpx;
+  height: 116rpx;
+  border-radius: 30rpx;
+  background: var(--surface);
+  border: 4rpx solid var(--surface);
+  box-shadow: 0 8rpx 22rpx rgba(49, 164, 124, 0.18);
+  box-sizing: border-box;
   display: block;
 }
 .hero-avatar-ph {
   display: flex;
   align-items: center;
   justify-content: center;
-  &.boy {
-    background: var(--color-weight-soft);
-  }
-  &.girl {
-    background: var(--color-weight-soft);
-  }
+  background: linear-gradient(145deg, #dcf6eb 0%, #effaf5 100%);
   .hero-avatar-char {
-    font-size: 56rpx;
+    font-size: 48rpx;
     font-weight: 700;
-    color: var(--color-primary);
+    color: var(--brand);
   }
+}
+.avatar-cam-dot {
+  position: absolute;
+  right: -4rpx;
+  bottom: -4rpx;
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  border: 3rpx solid var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4rpx 10rpx rgba(49, 164, 124, 0.3);
 }
 .hero-body {
   flex: 1;
   min-width: 0;
-}
-.hero-name-row {
   display: flex;
-  align-items: center;
-  gap: 12rpx;
+  flex-direction: column;
+  gap: 8rpx;
 }
 .hero-name {
-  font-size: 46rpx;
+  font-size: 36rpx;
   font-weight: 700;
   color: var(--ink);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.2;
-  letter-spacing: -0.4rpx;
+  line-height: 1.25;
+  letter-spacing: -0.3rpx;
 }
-/* hero 名字旁的小编辑笔 + 右侧箭头入口 */
-.hero-edit {
+.hero-sub {
+  font-size: 23rpx;
+  font-weight: 400;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-edit-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 56rpx;
+  padding: 0 20rpx;
+  border-radius: var(--r-pill);
+  background: var(--color-primary-pale);
+  border: 1rpx solid rgba(49, 164, 124, 0.16);
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--brand-700);
+}
+
+/* 个人成就三栏数据条 */
+.hero-metrics {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
+  margin-top: 26rpx;
+  padding: 20rpx 12rpx;
+  border-radius: var(--pf-r-inner);
+  background: #f6f9f8;
+}
+.hm-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+}
+.hm-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+}
+.hm-val {
+  font-size: 36rpx;
+  line-height: 1.08;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.5rpx;
+  &.hl {
+    color: var(--brand-700);
+  }
+}
+.hm-unit {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.hm-label {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.hm-sep {
+  width: 2rpx;
+  height: 44rpx;
+  background: #e4eae7;
   flex-shrink: 0;
 }
-.hero-stat {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 23rpx;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-  .hl { color: var(--brand); font-weight: 700; }
-  .num { font-variant-numeric: tabular-nums; }
+
+/* ============ 分组菜单卡 ============ */
+.menu-group-card {
+  padding: 6rpx 0;
 }
-/* 底部安全区：避免 iPhone 横条压住最后一项 */
-.safearea {
-  height: 24rpx;
+.menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 28rpx;
+  box-sizing: border-box;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 120rpx;
+    right: 28rpx;
+    bottom: 0;
+    height: 1rpx;
+    background: var(--line);
+  }
+  &:last-child::after {
+    display: none;
+  }
+}
+.menu-left {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.menu-ico {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.85);
+  &.profile {
+    background: linear-gradient(145deg, #ddf4f8 0%, #f0fafc 100%);
+    border: 1rpx solid rgba(72, 183, 200, 0.18);
+  }
+  &.health {
+    background: linear-gradient(145deg, #fde9e8 0%, #fff6f5 100%);
+    border: 1rpx solid rgba(229, 106, 99, 0.18);
+  }
+  &.goal {
+    background: linear-gradient(145deg, #e0edfe 0%, #f2f7ff 100%);
+    border: 1rpx solid rgba(98, 157, 242, 0.18);
+  }
+  &.week {
+    background: linear-gradient(145deg, #dff6ec 0%, #f1fbf7 100%);
+    border: 1rpx solid rgba(49, 164, 124, 0.16);
+  }
+  &.unit {
+    background: linear-gradient(145deg, #eeeaff 0%, #f8f6ff 100%);
+    border: 1rpx solid rgba(139, 124, 246, 0.18);
+  }
+  &.clear {
+    background: linear-gradient(145deg, #fde9e8 0%, #fff6f5 100%);
+    border: 1rpx solid rgba(229, 106, 99, 0.18);
+  }
+}
+.menu-txt {
+  flex: 1;
+  min-width: 0;
+  padding-right: 12rpx;
+}
+.menu-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.menu-sub {
+  display: block;
+  font-size: 23rpx;
+  font-weight: 400;
+  color: var(--ink-3);
+  margin-top: 4rpx;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-title.danger {
+  color: var(--danger);
+}
+.clear-data.disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.clear-status {
+  flex-shrink: 0;
+  color: var(--danger);
+  font-size: 23rpx;
+  font-weight: 500;
+}
+.status-pill {
+  flex-shrink: 0;
+  margin-right: 10rpx;
+  color: var(--brand-700);
+  background: var(--color-primary-soft);
+  font-size: 22rpx;
+  font-weight: 600;
+  padding: 6rpx 16rpx;
+  border-radius: var(--r-pill);
+  &.warn {
+    color: var(--icon-food);
+    background: var(--color-food-soft);
+  }
+  &.muted {
+    color: var(--ink-2);
+    background: var(--color-surface-soft);
+  }
+}
+
+/* 体重单位切换分段胶囊 */
+.unit-switch {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 6rpx;
+  margin-left: 12rpx;
+  border-radius: var(--r-pill);
+  background: #f2f5f4;
+  border: 1rpx solid rgba(24, 33, 30, 0.04);
+}
+.unit-option {
+  min-width: 72rpx;
+  height: 48rpx;
+  padding: 0 12rpx;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-size: 24rpx;
+  font-weight: 500;
+  transition: color 0.2s, background 0.2s;
+  &.on {
+    color: var(--on-brand);
+    background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+    font-weight: 600;
+    box-shadow: 0 4rpx 12rpx rgba(49, 164, 124, 0.24);
+  }
 }
 
 /* ============ 编辑资料：底部弹层 + 居中昵称对话框 ============ */
@@ -541,7 +933,7 @@ button.hero-avatar-btn::after { display: none; }
   position: fixed;
   inset: 0;
   z-index: 98;
-  background: var(--color-text-alpha-0-4);
+  background: var(--color-text-alpha-0-45);
   animation: sheet-fade var(--d-fast) var(--e-out);
 }
 .sheet {
@@ -551,11 +943,17 @@ button.hero-avatar-btn::after { display: none; }
   bottom: 0;
   z-index: 99;
   background: var(--surface);
-  border-radius: 40rpx 40rpx 0 0;
-  /* 用户要求弹层高一点：加大内边距与行高 */
-  padding: 40rpx 32rpx calc(44rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -18rpx 55rpx var(--color-text-alpha-0-17);
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 16rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -16rpx 48rpx var(--color-text-alpha-0-14);
   animation: sheet-up var(--d-base) var(--e-out);
+}
+.sheet-grab {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  margin: 6rpx auto 22rpx;
 }
 .sheet-title {
   display: block;
@@ -563,42 +961,64 @@ button.hero-avatar-btn::after { display: none; }
   font-size: 32rpx;
   font-weight: 700;
   color: var(--ink);
-  margin-bottom: 28rpx;
+  margin-bottom: 24rpx;
 }
 .sheet-opt {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 18rpx;
   width: 100%;
   box-sizing: border-box;
-  margin: 0 0 8rpx;
-  padding: 36rpx 28rpx;
-  border: none;
+  margin: 0 0 14rpx;
+  padding: 24rpx 24rpx;
+  border: 1rpx solid rgba(24, 33, 30, 0.04);
   border-radius: 24rpx;
-  background: var(--surface-2);
-  font-size: 31rpx;
+  background: #f6f9f8;
+  font-size: 28rpx;
   font-weight: 600;
   color: var(--ink);
-  line-height: 1;
+  line-height: 1.2;
   text-align: left;
 }
-.sheet-opt::after { display: none; }
-.sheet-opt-txt { flex: 1; }
+.sheet-opt::after {
+  display: none;
+}
+.sheet-opt-ico {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  &.mint {
+    background: linear-gradient(145deg, #dff6ec 0%, #f1fbf7 100%);
+  }
+  &.cyan {
+    background: linear-gradient(145deg, #ddf4f8 0%, #f0fafc 100%);
+  }
+}
+.sheet-opt-txt {
+  flex: 1;
+}
 .sheet-cancel {
-  margin-top: 20rpx;
-  padding: 30rpx 0;
-  text-align: center;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
+  margin-top: 18rpx;
+  height: 86rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24rpx;
+  background: #f3f6f5;
   font-size: 28rpx;
   font-weight: 600;
   color: var(--ink-2);
 }
+
 .dlg-mask {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: var(--color-text-alpha-0-4);
+  background: var(--color-text-alpha-0-45);
   animation: sheet-fade var(--d-fast) var(--e-out);
 }
 .dlg {
@@ -611,8 +1031,8 @@ button.hero-avatar-btn::after { display: none; }
   box-sizing: border-box;
   background: var(--surface);
   border-radius: 32rpx;
-  padding: 36rpx 32rpx 28rpx;
-  box-shadow: 0 24rpx 64rpx var(--color-text-alpha-0-17);
+  padding: 36rpx 30rpx 28rpx;
+  box-shadow: 0 24rpx 64rpx rgba(24, 33, 30, 0.18);
   animation: sheet-fade var(--d-base) var(--e-out);
 }
 .dlg-title {
@@ -626,480 +1046,58 @@ button.hero-avatar-btn::after { display: none; }
 .dlg-input {
   width: 100%;
   box-sizing: border-box;
-  height: 88rpx;
+  height: 86rpx;
   padding: 0 24rpx;
-  box-sizing: border-box;
   border: 1rpx solid var(--line);
   border-radius: 20rpx;
-  background: var(--surface-2);
-  font-size: 30rpx;
+  background: #f5f8f7;
+  font-size: 28rpx;
   color: var(--ink);
   text-align: center;
 }
-.dlg-ph { color: var(--ink-3); }
+.dlg-ph {
+  color: var(--ink-3);
+}
 .dlg-actions {
   display: flex;
-  gap: 20rpx;
+  gap: 18rpx;
   margin-top: 28rpx;
 }
 .dlg-btn {
   flex: 1;
-  height: 80rpx;
+  height: 82rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
+  border-radius: 22rpx;
+  background: #f3f6f5;
   font-size: 28rpx;
   font-weight: 600;
   color: var(--ink-2);
 }
 .dlg-btn.primary {
-  background: var(--brand-600);
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
   color: var(--on-brand);
-  font-weight: 700;
+  box-shadow: 0 8rpx 20rpx rgba(49, 164, 124, 0.24);
 }
 .dlg-btn[disabled],
 .dlg-btn.primary[disabled] {
   opacity: 0.6;
 }
 @keyframes sheet-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes sheet-up {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-}
-
-/* 个人资料入口卡片(只包一个菜单项,保持清爽) */
-.menu-card {
-  padding: 12rpx 32rpx;
-}
-.menu-list-card {
-  /* 列表卡自身不给内边距：由 .menu 行撑出卡内边距，分隔线才能顶到卡边 */
-  padding: 0;
-  overflow: hidden;
-}
-/* ============ 卡片 ============ */
-.card {
-  background: var(--card);
-  border-radius: var(--r-card);
-  padding: var(--pad-card);
-  margin: var(--gap-card) var(--pad-x) 0;
-  box-shadow: var(--shadow-card);
-}
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 32rpx;
-}
-.head-l {
-  display: flex;
-  align-items: center;
-}
-.head-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  margin-right: 12rpx;
-  &.c-green {
-    background: var(--brand);
+  from {
+    transform: translateY(100%);
   }
-  &.c-amber {
-    background: var(--amber);
-  }
-  &.c-blue {
-    background: var(--blue);
+  to {
+    transform: translateY(0);
   }
 }
-.card-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-/* ============ 表单 ============ */
-.field {
-  margin-bottom: 24rpx;
-}
-.field-row {
-  display: flex;
-  gap: 24rpx;
-}
-.flex1 {
-  flex: 1;
-  min-width: 0;
-}
-.label {
-  display: block;
-  font-size: 24rpx;
-  font-weight: 500;
-  color: var(--ink-2);
-  margin-bottom: 12rpx;
-}
-.seg {
-  display: flex;
-  background: var(--surface-2);
-  border-radius: var(--r-pill);
-  padding: 8rpx;
-}
-.seg-item {
-  flex: 1;
-  text-align: center;
-  padding: 20rpx 0;
-  border-radius: var(--r-pill);
-  font-size: 28rpx;
-  color: var(--ink-3);
-  transition: all 0.2s;
-  &.on {
-    background: var(--card);
-    color: var(--brand-deep);
-    font-weight: 600;
-    box-shadow: var(--shadow-card);
-  }
-}
-.picker {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 88rpx;
-  background: var(--surface-2);
-  border: 1rpx solid var(--line);
-  border-radius: var(--r-md);
-  padding: 0 24rpx;
-  font-size: 30rpx;
-  color: var(--ink);
-  box-sizing: border-box;
-  &.empty {
-    color: var(--ink-3);
-  }
-}
-.chev-r {
-  color: var(--ink-3);
-  font-size: 32rpx;
-}
-.input-wrap {
-  position: relative;
-}
-.input {
-  height: 88rpx;
-  width: 100%;
-  background: var(--surface-2);
-  border: 1rpx solid var(--line);
-  border-radius: var(--r-md);
-  padding: 0 24rpx;
-  font-size: 30rpx;
-  color: var(--ink);
-  box-sizing: border-box;
-}
-.unit-suffix {
-  position: absolute;
-  right: 24rpx;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 26rpx;
-  color: var(--ink-3);
-  font-weight: 500;
-}
-.btn {
-  width: 100%;
-  height: 96rpx;
-  border-radius: var(--r-pill);
-  background: var(--grad-brand);
-  color: var(--on-brand);
-  font-size: 32rpx;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 12rpx;
-  box-shadow: var(--shadow-btn);
-}
-button.btn {
-  line-height: 96rpx;
-}
-
-/* ============ 目标 ============ */
-.link-chip {
-  font-size: 24rpx;
-  font-weight: 500;
-  color: var(--brand-deep);
-  background: var(--brand-tint);
-  padding: 8rpx 24rpx;
-  border-radius: var(--r-pill);
-}
-.goal-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8rpx 0;
-}
-.goal-item {
-  flex: 1;
-  text-align: center;
-}
-.goal-circle {
-  width: 128rpx;
-  height: 128rpx;
-  border-radius: 50%;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  &.start {
-    background: var(--amber-tint);
-    border: 6rpx solid var(--amber-fill);
-  }
-  &.target {
-    background: var(--brand-tint);
-    border: 6rpx solid var(--brand);
-  }
-  .gv {
-    font-size: 40rpx;
-    font-weight: 700;
-    color: var(--ink);
-  }
-}
-.gl {
-  display: block;
-  font-size: 22rpx;
-  color: var(--ink-3);
-  margin-top: 12rpx;
-}
-.goal-flow {
-  flex: 0 0 190rpx;
-  text-align: center;
-  .flow-tag {
-    display: inline-block;
-    margin-top: 8rpx;
-    font-size: 22rpx;
-    color: var(--brand-deep);
-    background: var(--brand-tint);
-    padding: 6rpx 16rpx;
-    border-radius: var(--r-pill);
-    font-weight: 600;
-  }
-  .ft-unit {
-    font-weight: 400;
-  }
-}
-.empty-goal {
-  text-align: center;
-  padding: 20rpx 0 8rpx;
-  .eg-main {
-    display: block;
-    font-size: 28rpx;
-    font-weight: 500;
-    color: var(--ink-2);
-  }
-  .eg-sub {
-    display: block;
-    font-size: 22rpx;
-    color: var(--ink-3);
-    margin-top: 8rpx;
-  }
-  .eg-btn {
-    display: inline-block;
-    margin-top: 24rpx;
-    font-size: 26rpx;
-    font-weight: 500;
-    color: var(--on-brand);
-    background: var(--grad-brand);
-    padding: 16rpx 48rpx;
-    border-radius: var(--r-pill);
-    box-shadow: var(--shadow-btn);
-  }
-}
-
-/* ============ 测算 ============ */
-.plan-grid {
-  display: flex;
-  align-items: stretch;
-}
-.plan-item {
-  flex: 1;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  .pv {
-    font-size: 40rpx;
-    font-weight: 700;
-    color: var(--ink);
-  }
-  .pl {
-    font-size: 20rpx;
-    color: var(--ink-3);
-    margin-top: 8rpx;
-  }
-  &.hl {
-    background: var(--brand-tint);
-    border-radius: var(--r-md);
-    padding: 20rpx 8rpx;
-    .pv {
-      color: var(--brand-deep);
-    }
-    .pl {
-      color: var(--brand-deep);
-      font-weight: 500;
-    }
-  }
-}
-.plan-sep {
-  width: 1rpx;
-  margin: 8rpx 20rpx;
-  background: var(--line);
-}
-.plan-note {
-  display: flex;
-  align-items: flex-start;
-  margin-top: 24rpx;
-  background: var(--surface-2);
-  border-radius: var(--r-sm);
-  padding: 16rpx 20rpx;
-  font-size: 22rpx;
-  color: var(--ink-3);
-  line-height: 1.6;
-  .note-ico {
-    margin-right: 8rpx;
-  }
-}
-
-/* ============ 概览 ============ */
-.stat-grid {
-  display: flex;
-}
-.stat {
-  flex: 1;
-  text-align: center;
-  .sv {
-    display: block;
-    font-size: 44rpx;
-    font-weight: 700;
-    color: var(--ink);
-    &.hl {
-      color: var(--brand-deep);
-    }
-  }
-  .sl {
-    display: block;
-    font-size: 20rpx;
-    color: var(--ink-3);
-    margin-top: 8rpx;
-  }
-}
-
-/* ============ 菜单 ============ */
-.menu {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  /* 卡内边距落在行上（卡本身 padding 左右为 0），保证分隔线两端顶到卡边 */
-  padding: 20rpx var(--pad-card);
-  &:not(:last-child) {
-    border-bottom: 1rpx solid var(--line);
-  }
-}
-.menu-left {
-  display: flex;
-  align-items: center;
-  flex: 1;
-}
-.menu-ico {
-  width: 68rpx;
-  height: 68rpx;
-  border-radius: 20rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 20rpx;
-  flex-shrink: 0;
-  /* 底色跟图标的功能色走：蓝=账户/数据、青=目标、琥珀=热量/提醒、石墨=设置、红=健康/危险 */
-  &.profile { background: var(--icon-water-bg); }
-  &.goal { background: var(--icon-exercise-bg); }
-  &.unit { background: var(--icon-ai-bg); }
-  &.week { background: var(--icon-water-bg); }
-  &.health { background: var(--surface-2); }
-  &.clear { background: var(--red-tint); }
-}
-.menu-txt {
-  flex: 1;
-}
-.menu-title {
-  display: block;
-  font-size: 28rpx;
-  color: var(--ink);
-}
-.menu-sub {
-  display: block;
-  font-size: 20rpx;
-  color: var(--ink-3);
-  margin-top: 4rpx;
-  &.on {
-    color: var(--brand-deep);
-  }
-}
-.menu-title.danger {
-  color: var(--red);
-  font-weight: 600;
-}
-.clear-data.disabled {
-  opacity: 0.55;
-  pointer-events: none;
-}
-.clear-status {
-  flex-shrink: 0;
-  color: var(--red);
-  font-size: 22rpx;
-}
-.unit-switch {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  padding: 5rpx;
-  margin-left: 16rpx;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  border: 1rpx solid var(--line);
-}
-.unit-option {
-  min-width: 64rpx;
-  height: 44rpx;
-  padding: 0 10rpx;
-  box-sizing: border-box;
-  border-radius: var(--r-pill);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink-3);
-  font-size: 22rpx;
-  transition: color 0.2s, background 0.2s;
-  &.on {
-    color: var(--on-brand);
-    background: var(--brand);
-    font-weight: 600;
-  }
-}
-.status-pill {
-  flex-shrink: 0;
-  color: var(--brand);
-  background: var(--brand-tint);
-  font-size: 21rpx;
-  font-weight: 700;
-  padding: 6rpx 14rpx;
-  border-radius: var(--r-pill);
-}
-.card-hint {
-  display: block;
-  font-size: 20rpx;
-  color: var(--ink-3);
-  margin-top: 12rpx;
-  line-height: 1.6;
-  background: var(--surface-2);
-  border-radius: var(--r-sm);
-  padding: 16rpx 20rpx;
-}
-
 </style>

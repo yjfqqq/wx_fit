@@ -1,20 +1,39 @@
 <view class="tb {{hidden ? 'tb-off' : ''}}">
-  <view class="tb-bar">
+  <view class="tb-dock">
+    <!-- 流体弹性发光滑块：跨 tab 切换时从上一个位置丝滑弹射过来 -->
     <view
-      wx:for="{{list}}"
-      wx:key="pagePath"
-      class="tb-item {{selected === index ? 'on' : ''}}"
-      data-index="{{index}}"
-      bindtap="onTap"
-      hover-class="tb-press"
-      hover-stay-time="60"
+      class="tb-slider {{noAnim ? 'no-anim' : ''}}"
+      style="transform: translate3d({{selected * 100}}%, 0, 0);"
     >
-      <view class="tb-ico-wrap">
-        <!-- 灰 / 青绿两层图标叠放：青绿层出现时带 spring 弹出，即唯一的"主角动效" -->
-        <image class="tb-ico tb-ico-base" src="{{item.icon}}" mode="aspectFit" />
-        <image class="tb-ico tb-ico-fill" src="{{item.iconActive}}" mode="aspectFit" />
+      <view class="tb-slider-pill {{gliding ? 'is-gliding' : ''}}">
+        <view class="tb-slider-beam" />
       </view>
-      <text class="tb-txt">{{item.text}}</text>
+    </view>
+
+    <!-- 四个导航项 -->
+    <view class="tb-bar">
+      <view
+        wx:for="{{list}}"
+        wx:key="pagePath"
+        class="tb-item {{selected === index ? 'on' : ''}} {{selected === index && burst ? 'is-burst' : ''}}"
+        data-index="{{index}}"
+        bindtap="onTap"
+        hover-class="tb-press"
+        hover-stay-time="50"
+      >
+        <view class="tb-ico-wrap">
+          <!-- 选中扩散能量光环 + 微光粒子 -->
+          <view wx:if="{{selected === index}}" class="tb-ripple" />
+          <view wx:if="{{selected === index}}" class="tb-spark sp-1" />
+          <view wx:if="{{selected === index}}" class="tb-spark sp-2" />
+          <view wx:if="{{selected === index}}" class="tb-spark sp-3" />
+
+          <!-- 灰 / 青绿双层图标 -->
+          <image class="tb-ico tb-ico-base" src="{{item.icon}}" mode="aspectFit" />
+          <image class="tb-ico tb-ico-fill" src="{{item.iconActive}}" mode="aspectFit" />
+        </view>
+        <text class="tb-txt">{{item.text}}</text>
+      </view>
     </view>
   </view>
 </view>

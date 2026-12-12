@@ -1,12 +1,15 @@
 <template>
+<page-meta background-text-style="dark" background-color="#F5F7F6" background-color-top="#E8F6F0" background-color-bottom="#F5F7F6" page-style="background-color:#F5F7F6"><navigation-bar title="AI 助手" front-color="#000000" background-color="#E8F6F0" /></page-meta>
   <view class="ai-page">
-    <!-- 工具行：历史 / 新对话 -->
+    <!-- 顶部工具栏：历史对话 / 新对话 -->
     <view class="ai-tools">
-      <view class="tool-btn" aria-role="button" aria-label="历史对话" hover-class="tool-press" @click="openHistory">
-        <AppIcon name="chat-history" size="44" color="var(--ink-2)" />
+      <view class="tool-pill" aria-role="button" aria-label="历史对话" hover-class="tool-press" @click="openHistory">
+        <AppIcon name="chat-history" size="30" color="var(--ink-2)" />
+        <text class="tool-txt">历史</text>
       </view>
-      <view class="tool-btn tool-new" aria-role="button" aria-label="新对话" hover-class="tool-press" @click="newChat">
-        <AppIcon name="chat-new" size="44" color="var(--brand-600)" />
+      <view class="tool-pill tool-new" aria-role="button" aria-label="新对话" hover-class="tool-press" @click="newChat">
+        <AppIcon name="chat-new" size="30" color="var(--brand-700)" />
+        <text class="tool-txt new">新对话</text>
       </view>
     </view>
 
@@ -21,28 +24,53 @@
       @scroll="onChatScroll"
     >
       <view class="ai-scroll-content">
-        <!-- 问题引导：渐变面板（仅空对话时展示） -->
-        <view class="ask-panel" v-if="messages.length === 0">
-          <view class="ask-title">你可以这样问</view>
-          <view
-            v-for="(q, i) in quickQuestions"
-            :key="i"
-            class="ask-row"
-            hover-class="ask-press"
-            @click="send(q)"
-          >{{ q }}</view>
+        <!-- 空态欢迎头 + 问题引导卡 -->
+        <view class="welcome-wrap" v-if="messages.length === 0">
+          <view class="welcome-hero">
+            <view class="ai-avatar-lg">
+              <AppIcon name="sparkles" size="42" color="var(--on-brand)" />
+            </view>
+            <text class="welcome-title">你的减重 AI 助手</text>
+            <text class="welcome-sub">结合你的体重、饮食与运动记录，随时为你解答</text>
+          </view>
+
+          <view class="ask-panel">
+            <view class="ask-head">
+              <view class="icon-badge ai-bg">
+                <AppIcon name="bulb" size="30" color="var(--icon-ai)" />
+              </view>
+              <text class="ask-title">你可以这样问</text>
+            </view>
+            <view
+              v-for="(q, i) in quickQuestions"
+              :key="i"
+              class="ask-row"
+              hover-class="ask-press"
+              @click="send(q)"
+            >
+              <text class="ask-q">{{ q }}</text>
+              <AppIcon name="chevron-right" size="24" color="var(--ink-4)" />
+            </view>
+          </view>
         </view>
 
         <!-- 对话流 -->
         <view class="chat-list" v-if="messages.length">
           <template v-for="(m, i) in messages" :key="m.id">
-            <!-- 用户：浅绿气泡右对齐 -->
+            <!-- 用户：品牌绿渐变气泡右对齐 -->
             <view class="msg-user" v-if="m.role === 'user'">
               <view class="u-bubble">{{ m.text }}</view>
-              <text class="msg-time">{{ m.time }}</text>
+              <text class="msg-time num">{{ m.time }}</text>
             </view>
-            <!-- AI：白卡片，无署名 -->
+            <!-- AI：精致白卡 + 轻量 AI 标识头 -->
             <view class="msg-ai" v-else>
+              <view class="ai-card-head">
+                <view class="ai-mini-badge">
+                  <AppIcon name="sparkles" size="20" color="var(--icon-ai)" />
+                </view>
+                <text class="ai-card-name">AI 助手</text>
+                <text v-if="m.time" class="ai-card-time num">{{ m.time }}</text>
+              </view>
               <view class="a-body">{{ m.text }}<text v-if="m.streaming" class="caret">▍</text></view>
               <view class="follow" v-if="m.followups && m.followups.length">
                 <view
@@ -51,13 +79,22 @@
                   class="follow-pill"
                   hover-class="pill-press"
                   @click="send(f)"
-                >{{ f }}</view>
+                >
+                  <text class="follow-txt">{{ f }}</text>
+                  <AppIcon name="chevron-right" size="22" color="var(--brand-600)" />
+                </view>
               </view>
             </view>
           </template>
 
-          <!-- 回答中：白卡 + 三点（首段文本到达后由流式气泡接手） -->
+          <!-- 回答中：白卡 + 轻盈跳动三点 -->
           <view class="msg-ai typing-card" v-if="showTyping">
+            <view class="ai-card-head">
+              <view class="ai-mini-badge">
+                <AppIcon name="sparkles" size="20" color="var(--icon-ai)" />
+              </view>
+              <text class="ai-card-name">AI 正在思考</text>
+            </view>
             <view class="typing">
               <text class="dot d1"></text><text class="dot d2"></text><text class="dot d3"></text>
             </view>
@@ -70,17 +107,21 @@
     <!-- 底部输入 dock（custom tabBar 之上） -->
     <view class="ai-dock">
       <view class="chip-row">
-        <view class="chip" hover-class="chip-press" @click="quickRecord('food')">
-          <AppIcon name="tools-kitchen-2" size="34" color="#B4622E" /><text>记饮食</text>
+        <view class="chip chip-food" hover-class="chip-press" @click="quickRecord('food')">
+          <AppIcon name="tools-kitchen-2" size="26" color="var(--icon-food)" />
+          <text>记饮食</text>
         </view>
-        <view class="chip" hover-class="chip-press" @click="quickRecord('weight')">
-          <AppIcon name="scale" size="34" color="#2E7A62" /><text>记体重</text>
+        <view class="chip chip-weight" hover-class="chip-press" @click="quickRecord('weight')">
+          <AppIcon name="scale" size="26" color="var(--icon-weight)" />
+          <text>记体重</text>
         </view>
-        <view class="chip" hover-class="chip-press" @click="quickRecord('water')">
-          <AppIcon name="drop" size="34" color="#2E7F8D" /><text>记饮水</text>
+        <view class="chip chip-water" hover-class="chip-press" @click="quickRecord('water')">
+          <AppIcon name="drop" size="26" color="var(--icon-water)" />
+          <text>记饮水</text>
         </view>
-        <view class="chip" hover-class="chip-press" @click="quickRecord('exercise')">
-          <AppIcon name="barbell" size="34" color="#3D6FBF" /><text>记运动</text>
+        <view class="chip chip-exercise" hover-class="chip-press" @click="quickRecord('exercise')">
+          <AppIcon name="barbell" size="26" color="var(--icon-exercise)" />
+          <text>记运动</text>
         </view>
       </view>
       <view class="input-row">
@@ -101,7 +142,7 @@
           :aria-label="sending ? '正在回答' : '发送消息'"
           @click="onConfirm"
         >
-          <AppIcon name="arrow-up" size="34" :color="canSend ? '#FFFFFF' : 'var(--ink-4)'" />
+          <AppIcon name="arrow-up" size="32" :color="canSend ? '#FFFFFF' : 'var(--ink-4)'" />
         </button>
       </view>
     </view>
@@ -110,19 +151,37 @@
     <view class="ai-mask" :class="{ 'history-closing': historyClosing }" v-if="historySheet" @click="closeHistory" @touchmove.stop="noop">
       <view class="ai-sheet" @click.stop @touchmove.stop="noop">
         <view class="sheet-head">
-          <text class="sheet-title">历史对话</text>
+          <view class="sheet-title-group">
+            <view class="icon-badge weight-bg sm-badge">
+              <AppIcon name="history" size="28" color="var(--brand)" />
+            </view>
+            <text class="sheet-title">历史对话</text>
+            <text v-if="convos.length" class="sheet-count num">{{ convos.length }}</text>
+          </view>
           <view class="sheet-close" hover-class="tool-press" @click="closeHistory">
-            <AppIcon name="plus" size="32" color="var(--ink-2)" custom-class="close-ico" />
+            <AppIcon name="plus" size="26" color="var(--ink-2)" custom-class="close-ico" />
           </view>
         </view>
+
+        <!-- 抽屉内一键开启新对话 -->
+        <view class="drawer-new-btn" hover-class="tool-press" @click="newChat">
+          <AppIcon name="plus" size="26" color="#FFFFFF" />
+          <text>开启新对话</text>
+        </view>
+
         <scroll-view class="sheet-body" scroll-y enhanced :bounces="false" :show-scrollbar="false">
           <view v-if="convos.length === 0" class="sheet-empty">
-            <AppIcon name="history" size="56" color="var(--ink-4)" />
+            <view class="empty-ico-halo">
+              <AppIcon name="sparkles" size="46" color="var(--brand)" />
+            </view>
             <text class="empty-title">还没有历史对话</text>
-            <text class="empty-hint">聊过的内容会保存在这里</text>
+            <text class="empty-hint">和 AI 聊过的内容会自动保存在这里</text>
           </view>
           <view v-for="group in historyGroups" :key="group.label" class="history-group">
-            <text class="group-title">{{ group.label }}</text>
+            <view class="group-head">
+              <text class="group-title">{{ group.label }}</text>
+              <text class="group-cnt num">{{ group.items.length }}</text>
+            </view>
             <view
               v-for="c in group.items"
               :key="c.id"
@@ -132,12 +191,32 @@
               @click="loadConvo(c)"
               @longpress="openConvoMenu(c)"
             >
-              <text class="convo-title">{{ c.title }}</text>
-              <text v-if="c.id === convoId" class="convo-current">当前</text>
+              <view class="convo-ico" :class="{ on: c.id === convoId }">
+                <AppIcon
+                  name="sparkles"
+                  size="24"
+                  :color="c.id === convoId ? 'var(--brand-700)' : 'var(--ink-3)'"
+                />
+              </view>
+              <view class="convo-main">
+                <text class="convo-title">{{ c.title }}</text>
+                <view class="convo-meta">
+                  <text v-if="c.timeText" class="convo-time num">{{ c.timeText }}</text>
+                  <text class="convo-turns num">{{ c.messages ? Math.max(1, Math.ceil(c.messages.length / 2)) : 1 }} 轮对话</text>
+                  <text v-if="c.id === convoId" class="convo-current">当前</text>
+                </view>
+              </view>
+              <view class="convo-del hit" aria-label="删除对话" @click.stop="openConvoMenu(c)">
+                <AppIcon name="trash" size="24" color="var(--ink-4)" />
+              </view>
             </view>
           </view>
+          <view class="sheet-scroll-pad" />
         </scroll-view>
-        <text v-if="convos.length" class="history-hint">长按对话可删除</text>
+
+        <view v-if="convos.length" class="sheet-foot">
+          <text class="history-hint num">本地保存最近 {{ convos.length }} 段对话</text>
+        </view>
       </view>
     </view>
   </view>
@@ -544,39 +623,79 @@ function deleteConvo(id) {
   left: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  /* custom tabBar 是覆盖层：留出它的高度 + 安全区 */
-  padding-bottom: calc(104rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(104rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #e8f6f0 0%, #f1f8f5 200rpx, #f5f7f6 420rpx);
+  /* custom tabBar 通栏覆盖层（高度 116rpx + 安全区），留足间距避免遮挡输入框 */
+  padding-bottom: calc(122rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(122rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   overflow: hidden;
 }
+.num {
+  font-variant-numeric: tabular-nums;
+}
 
-/* ---------- 工具行 ---------- */
+/* 通用卡片图标徽章（与首页/记录页 100% 同源） */
+.icon-badge {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.85);
+}
+.icon-badge.sm-badge {
+  width: 46rpx;
+  height: 46rpx;
+  border-radius: 14rpx;
+}
+.icon-badge.ai-bg {
+  background: linear-gradient(145deg, #eeeaff 0%, #f8f6ff 100%);
+  border: 1rpx solid rgba(139, 124, 246, 0.18);
+}
+.icon-badge.weight-bg {
+  background: linear-gradient(145deg, #dff6ec 0%, #f1fbf7 100%);
+  border: 1rpx solid rgba(49, 164, 124, 0.14);
+}
+
+/* ---------- 顶部工具栏（磨砂胶囊按钮） ---------- */
 .ai-tools {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12rpx 32rpx 8rpx;
+  padding: 14rpx 28rpx 10rpx;
 }
-.tool-btn {
-  display: flex;
+.tool-pill {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 24rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  gap: 8rpx;
+  height: 66rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1rpx solid rgba(24, 33, 30, 0.05);
+  box-shadow: 0 4rpx 14rpx rgba(24, 33, 30, 0.045);
   box-sizing: border-box;
 }
 .tool-new {
-  background: var(--color-weight-soft);
-  border-color: transparent;
+  background: linear-gradient(145deg, #dff6ec 0%, #f1fbf7 100%);
+  border-color: rgba(49, 164, 124, 0.18);
+}
+.tool-txt {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.tool-txt.new {
+  color: var(--brand-700);
 }
 .tool-press {
-  opacity: 0.6;
+  opacity: 0.72;
+  transform: scale(0.96);
 }
 
 /* ---------- 滚动区 ---------- */
@@ -584,7 +703,7 @@ function deleteConvo(id) {
   flex: 1 1 0;
   height: 0;
   min-height: 0;
-  padding: 0 32rpx;
+  padding: 0 28rpx;
   box-sizing: border-box;
 }
 .ai-scroll-content {
@@ -595,83 +714,161 @@ function deleteConvo(id) {
   height: 24rpx;
 }
 
-/* ---------- 问题引导面板 ---------- */
-.ask-panel {
-  margin-top: 20rpx;
-  border-radius: 40rpx;
-  padding: 28rpx 24rpx 24rpx;
-  background: linear-gradient(180deg, var(--color-ai-soft) 0%, var(--color-water-soft) 100%);
+/* ---------- 空态欢迎头 + 问题引导卡 ---------- */
+.welcome-wrap {
+  display: flex;
+  flex-direction: column;
+  padding-top: 20rpx;
 }
-.ask-title {
-  padding: 4rpx 12rpx 22rpx;
-  font-size: 30rpx;
-  font-weight: 760;
-  background: linear-gradient(90deg, var(--color-ai), var(--color-exercise));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.welcome-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 18rpx 16rpx 34rpx;
 }
-.ask-row {
-  min-height: 96rpx;
+.ai-avatar-lg {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, #35b488 0%, #5b8def 55%, #8b7cf6 100%);
+  box-shadow: 0 12rpx 28rpx rgba(91, 141, 239, 0.26);
   display: flex;
   align-items: center;
-  padding: 0 32rpx;
-  background: var(--surface);
-  border-radius: 28rpx;
-  font-size: 28rpx;
-  font-weight: 540;
+  justify-content: center;
+}
+.welcome-title {
+  margin-top: 22rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  letter-spacing: -0.3rpx;
   color: var(--ink);
-  margin-bottom: 20rpx;
-  box-shadow: 0 4rpx 16rpx rgba(24, 33, 30, 0.03);
+  line-height: 1.3;
+}
+.welcome-sub {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  font-weight: 400;
+  color: var(--ink-3);
+  line-height: 1.45;
+}
+
+.ask-panel {
+  border-radius: 32rpx;
+  padding: 28rpx 26rpx 24rpx;
+  background: var(--surface);
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  box-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
+}
+.ask-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 22rpx;
+}
+.ask-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  letter-spacing: -0.2rpx;
+  color: var(--ink);
+}
+.ask-row {
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 24rpx;
+  background: #f6f9f8;
+  border: 1rpx solid rgba(24, 33, 30, 0.03);
+  border-radius: 22rpx;
+  margin-bottom: 14rpx;
+  box-sizing: border-box;
+  transition: opacity 140ms ease;
 }
 .ask-row:last-child {
-  margin-bottom: 4rpx;
+  margin-bottom: 0;
+}
+.ask-q {
+  flex: 1;
+  min-width: 0;
+  font-size: 27rpx;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.4;
 }
 .ask-press {
-  opacity: 0.7;
+  opacity: 0.72;
 }
 
 /* ---------- 对话流 ---------- */
 .chat-list {
   display: flex;
   flex-direction: column;
-  gap: 32rpx;
-  padding-top: 28rpx;
+  gap: 28rpx;
+  padding-top: 20rpx;
 }
 .msg-user {
   align-self: flex-end;
-  max-width: 80%;
+  max-width: 82%;
 }
 .u-bubble {
-  background: var(--color-primary-soft);
-  color: var(--ink);
-  border-radius: 36rpx 36rpx 10rpx 36rpx;
-  padding: 22rpx 28rpx;
-  font-size: 29rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  color: #ffffff;
+  border-radius: 28rpx 28rpx 8rpx 28rpx;
+  padding: 20rpx 26rpx;
+  font-size: 28rpx;
   line-height: 1.6;
-  font-weight: 520;
+  font-weight: 500;
+  box-shadow: 0 8rpx 22rpx rgba(49, 164, 124, 0.22);
   white-space: pre-wrap;
   word-break: break-all;
 }
 .msg-time {
   display: block;
-  margin-top: 10rpx;
+  margin-top: 8rpx;
   text-align: right;
-  font-size: 20rpx;
-  color: var(--ink-4);
+  font-size: 22rpx;
+  color: var(--ink-3);
 }
 .msg-ai {
   background: var(--surface);
-  border: 1rpx solid var(--line);
-  border-radius: 36rpx;
-  padding: 26rpx 32rpx 30rpx;
-  max-width: 88%;
-  box-shadow: 0 8rpx 32rpx rgba(24, 33, 30, 0.04);
+  border: 1rpx solid rgba(24, 33, 30, 0.04);
+  border-radius: 28rpx 28rpx 28rpx 10rpx;
+  padding: 24rpx 28rpx 26rpx;
+  max-width: 92%;
+  box-shadow: 0 8rpx 26rpx rgba(24, 33, 30, 0.045);
+}
+.ai-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+}
+.ai-mini-badge {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #eeeaff 0%, #f8f6ff 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ai-card-name {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.ai-card-time {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: var(--ink-4);
 }
 .a-body {
-  font-size: 29rpx;
-  line-height: 1.75;
-  color: var(--ink-2);
+  font-size: 28rpx;
+  line-height: 1.72;
+  color: var(--ink);
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -679,7 +876,7 @@ function deleteConvo(id) {
 .caret {
   font-size: 26rpx;
   color: var(--color-ai);
-  opacity: 0.75;
+  opacity: 0.78;
   animation: ai-caret 1s steps(2, start) infinite;
 }
 @keyframes ai-caret {
@@ -695,56 +892,66 @@ function deleteConvo(id) {
 .follow {
   display: flex;
   flex-wrap: wrap;
-  gap: 16rpx;
-  margin-top: 24rpx;
+  gap: 12rpx;
+  margin-top: 22rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--line);
 }
 .follow-pill {
-  min-height: 64rpx;
+  min-height: 60rpx;
   display: inline-flex;
   align-items: center;
-  padding: 0 26rpx;
+  gap: 6rpx;
+  padding: 8rpx 22rpx;
   border-radius: 999rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: #f4faf7;
+  border: 1rpx solid rgba(49, 164, 124, 0.16);
+  box-sizing: border-box;
+}
+.follow-txt {
   font-size: 24rpx;
-  color: var(--ink-2);
-  font-weight: 520;
+  color: var(--brand-700);
+  font-weight: 500;
 }
 .pill-press {
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 /* ---------- 回答中三点 ---------- */
 .typing-card {
-  padding: 30rpx 32rpx;
+  padding: 22rpx 28rpx 24rpx;
 }
 .typing {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  height: 40rpx;
+  height: 36rpx;
 }
 .dot {
   width: 12rpx;
   height: 12rpx;
   border-radius: 50%;
-  background: var(--ink-4);
+  background: var(--color-ai);
   animation: ai-blink 1.2s ease-in-out infinite;
 }
 .dot.d2 {
+  background: var(--color-exercise);
   animation-delay: 0.2s;
 }
 .dot.d3 {
+  background: var(--brand);
   animation-delay: 0.4s;
 }
 @keyframes ai-blink {
   0%,
   60%,
   100% {
-    opacity: 0.35;
+    opacity: 0.3;
+    transform: translateY(0);
   }
   30% {
     opacity: 1;
+    transform: translateY(-4rpx);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -754,65 +961,85 @@ function deleteConvo(id) {
   }
 }
 
-/* ---------- 输入 dock ---------- */
+/* ---------- 底部快捷记录 + 输入 dock ---------- */
 .ai-dock {
   flex: 0 0 auto;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
-  border-radius: 30rpx;
-  box-shadow: 0 4rpx 20rpx rgba(24, 33, 30, 0.035);
-  margin: 8rpx 24rpx 16rpx;
-  padding: 6rpx 14rpx 12rpx;
+  margin: 8rpx 24rpx 14rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
 }
 .chip-row {
-  display: flex;
-  gap: 8rpx;
-  margin-bottom: 6rpx;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
 }
 .chip {
-  flex: 1;
   min-width: 0;
-  min-height: 72rpx;
+  height: 64rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  border-radius: 16rpx;
-  color: var(--ink-2);
-  font-size: 26rpx;
-  font-weight: 550;
+  border-radius: 999rpx;
+  background: var(--surface);
+  border: 1rpx solid rgba(24, 33, 30, 0.045);
+  box-shadow: 0 4rpx 12rpx rgba(24, 33, 30, 0.035);
+  box-sizing: border-box;
+}
+.chip.chip-food {
+  background: linear-gradient(145deg, #fff3ea 0%, #ffffff 100%);
+  border-color: rgba(245, 155, 97, 0.2);
+}
+.chip.chip-weight {
+  background: linear-gradient(145deg, #eaf8f2 0%, #ffffff 100%);
+  border-color: rgba(49, 164, 124, 0.18);
+}
+.chip.chip-water {
+  background: linear-gradient(145deg, #eaf8fa 0%, #ffffff 100%);
+  border-color: rgba(72, 183, 200, 0.2);
+}
+.chip.chip-exercise {
+  background: linear-gradient(145deg, #edf4fe 0%, #ffffff 100%);
+  border-color: rgba(98, 157, 242, 0.2);
 }
 .chip text {
-  font-size: 26rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-2);
   white-space: nowrap;
 }
 .chip-press {
-  opacity: 0.65;
+  opacity: 0.72;
+  transform: scale(0.96);
 }
 .input-row {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  background: var(--surface-2);
-  border-radius: 22rpx;
-  padding: 8rpx;
+  background: var(--surface);
+  border: 1rpx solid rgba(24, 33, 30, 0.06);
+  border-radius: 30rpx;
+  padding: 10rpx 10rpx 10rpx 22rpx;
+  box-shadow: 0 8rpx 26rpx rgba(24, 33, 30, 0.055);
 }
 .input-field {
   flex: 1;
   min-width: 0;
-  height: 64rpx;
-  padding: 0 16rpx;
-  font-size: 27rpx;
+  height: 68rpx;
+  padding: 0 6rpx;
+  font-size: 28rpx;
   color: var(--ink);
 }
 .input-ph {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .send-btn {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 18rpx;
-  background: var(--brand-600);
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  box-shadow: 0 6rpx 16rpx rgba(49, 164, 124, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -820,19 +1047,21 @@ function deleteConvo(id) {
   margin: 0;
   padding: 0;
   line-height: normal;
-  transition: background-color 160ms ease;
+  transition: opacity 160ms ease, transform 160ms ease;
 }
 .send-btn[disabled] {
-  background: var(--line);
+  background: var(--color-surface-soft);
+  box-shadow: none;
   color: var(--ink-4);
 }
 .send-press {
-  background: var(--brand-press);
+  opacity: 0.85;
+  transform: scale(0.95);
 }
 
-/* ---------- 历史左侧抽屉 ---------- */
+/* ---------- 历史左侧抽屉（柔底卡片化列表 + 新对话快捷按钮） ---------- */
 .ai-mask {
-  --history-mask: rgba(24, 33, 30, 0.18);
+  --history-mask: rgba(24, 33, 30, 0.42);
   position: fixed;
   left: 0;
   right: 0;
@@ -846,18 +1075,19 @@ function deleteConvo(id) {
   animation: history-mask-in 220ms ease both;
 }
 .ai-sheet {
-  width: 78%;
-  max-width: 600rpx;
+  width: 82%;
+  max-width: 620rpx;
   height: 100%;
-  background: var(--bg);
-  border-right: 1rpx solid var(--line);
-  padding: 24rpx 24rpx calc(24rpx + constant(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #e9f6f0 0%, #f4f7f6 180rpx, #f4f7f6 100%);
+  border-radius: 0 36rpx 36rpx 0;
+  padding: 32rpx 24rpx calc(24rpx + constant(safe-area-inset-bottom));
   padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: history-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: 16rpx 0 48rpx rgba(24, 33, 30, 0.16);
+  animation: history-drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .history-closing {
   animation: history-mask-out 220ms ease both;
@@ -894,87 +1124,195 @@ function deleteConvo(id) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-left: 16rpx;
-  margin-bottom: 20rpx;
+  padding: 0 4rpx 22rpx;
+}
+.sheet-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 .sheet-title {
-  font-size: 30rpx;
-  font-weight: 600;
+  font-size: 32rpx;
+  font-weight: 700;
   color: var(--ink);
 }
+.sheet-count {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--brand-700);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1rpx solid rgba(49, 164, 124, 0.16);
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+}
 .sheet-close {
-  width: 72rpx;
-  height: 72rpx;
+  width: 58rpx;
+  height: 58rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1rpx solid rgba(24, 33, 30, 0.05);
+  box-shadow: 0 4rpx 12rpx rgba(24, 33, 30, 0.05);
   display: flex;
   align-items: center;
   justify-content: center;
   transform: rotate(45deg);
+  flex-shrink: 0;
+}
+.drawer-new-btn {
+  flex: 0 0 auto;
+  height: 78rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  color: #ffffff;
+  font-size: 27rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  margin-bottom: 12rpx;
+  box-shadow: 0 10rpx 22rpx rgba(49, 164, 124, 0.24);
 }
 .sheet-body {
   flex: 1;
   height: 0;
   min-height: 0;
 }
+.sheet-scroll-pad {
+  height: 16rpx;
+}
 .history-group {
-  padding-top: 32rpx;
+  padding-top: 22rpx;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8rpx 12rpx;
 }
 .group-title {
-  display: block;
-  padding: 0 20rpx 16rpx;
   color: var(--ink-3);
+  font-size: 23rpx;
+  font-weight: 600;
+}
+.group-cnt {
+  color: var(--ink-4);
   font-size: 22rpx;
+  font-weight: 500;
 }
 .sheet-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16rpx;
-  padding: 80rpx 0;
+  gap: 12rpx;
+  padding: 108rpx 24rpx;
   text-align: center;
-  color: var(--ink-3);
+}
+.empty-ico-halo {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(145deg, #dff6ec 0%, #ffffff 100%);
+  border: 1rpx solid rgba(49, 164, 124, 0.14);
+  box-shadow: 0 8rpx 24rpx rgba(49, 164, 124, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .empty-title {
-  margin-top: 8rpx;
-  font-size: 26rpx;
+  margin-top: 10rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 .empty-hint {
-  font-size: 22rpx;
-  color: var(--ink-4);
+  font-size: 24rpx;
+  color: var(--ink-3);
 }
 .convo-row {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  min-height: 88rpx;
-  padding: 0 20rpx;
-  margin-bottom: 8rpx;
-  border-radius: 16rpx;
+  padding: 20rpx 18rpx 20rpx 20rpx;
+  margin-bottom: 12rpx;
+  border-radius: 24rpx;
+  background: var(--surface);
+  border: 1rpx solid rgba(24, 33, 30, 0.04);
+  box-shadow: 0 4rpx 14rpx rgba(24, 33, 30, 0.035);
+  box-sizing: border-box;
 }
 .convo-active {
-  background: var(--color-weight-soft);
+  background: linear-gradient(145deg, #eefaf5 0%, #ffffff 100%);
+  border-color: rgba(49, 164, 124, 0.28);
+  box-shadow: 0 6rpx 18rpx rgba(49, 164, 124, 0.1);
 }
-.convo-title {
+.convo-ico {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 15rpx;
+  background: #f4f7f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.convo-ico.on {
+  background: var(--color-primary-soft);
+}
+.convo-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+.convo-title {
   font-size: 27rpx;
-  font-weight: 450;
+  font-weight: 600;
   color: var(--ink);
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .convo-active .convo-title {
-  color: var(--brand-600);
-  font-weight: 550;
+  color: var(--brand-700);
+}
+.convo-meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.convo-time,
+.convo-turns {
+  font-size: 22rpx;
+  color: var(--ink-3);
+  font-weight: 400;
 }
 .convo-current {
-  flex: 0 0 auto;
-  color: var(--brand-600);
+  color: var(--brand-700);
+  background: var(--color-primary-soft);
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
   font-size: 20rpx;
+  font-weight: 600;
+}
+.convo-del {
+  width: 50rpx;
+  height: 50rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sheet-foot {
+  flex: 0 0 auto;
+  padding: 18rpx 8rpx 4rpx;
+  border-top: 1rpx solid rgba(24, 33, 30, 0.06);
+  text-align: center;
 }
 .history-hint {
-  flex: 0 0 auto;
-  padding: 28rpx 16rpx 8rpx;
   font-size: 22rpx;
   color: var(--ink-3);
 }

@@ -1,18 +1,18 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="减重目标" front-color="#000000" background-color="#F7F9F8" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F5F7F6" background-color-top="#E8F6F0" background-color-bottom="#F5F7F6" page-style="background-color:#F5F7F6"><navigation-bar title="减重目标" front-color="#000000" background-color="#E8F6F0" /></page-meta>
   <view class="page">
     <!-- 空状态：还没设定目标 -->
     <view v-if="stage === 'empty'" class="empty">
       <view class="empty-ico">
-        <view class="empty-ico-ring"><AppIcon name="flag" size="72" color="var(--brand-600)" /></view>
+        <view class="empty-ico-ring"><AppIcon name="flag" size="64" color="#31A47C" /></view>
       </view>
       <text class="empty-title">还没有减重目标</text>
       <text class="empty-desc">设定目标和体重节奏，就能看到每天可以吃多少</text>
       <view class="empty-list">
         <text class="empty-list-head">设定后你将会得到</text>
-        <view class="empty-item"><AppIcon name="check" size="30" color="var(--brand-600)" /><text>每日热量预算，吃多少心里有数</text></view>
-        <view class="empty-item"><AppIcon name="check" size="30" color="var(--brand-600)" /><text>距离目标的剩余天数</text></view>
-        <view class="empty-item"><AppIcon name="check" size="30" color="var(--brand-600)" /><text>体重变化的进度追踪</text></view>
+        <view class="empty-item"><view class="empty-check"><AppIcon name="check" size="24" color="#31A47C" /></view><text>每日热量预算，吃多少心里有数</text></view>
+        <view class="empty-item"><view class="empty-check"><AppIcon name="check" size="24" color="#31A47C" /></view><text>距离目标的剩余天数</text></view>
+        <view class="empty-item"><view class="empty-check"><AppIcon name="check" size="24" color="#31A47C" /></view><text>体重变化的进度追踪</text></view>
       </view>
       <button class="cta hit" hover-class="cta-hover" @click="goSetup">开始设定</button>
     </view>
@@ -21,7 +21,10 @@
       <!-- A. 减重进度主卡 -->
       <view class="hero">
         <view class="hero-head">
-          <text class="hero-title">减重进度</text>
+          <view class="head-l">
+            <view class="icon-badge goal"><AppIcon name="flag" size="32" color="#31A47C" /></view>
+            <text class="hero-title">减重进度</text>
+          </view>
           <view class="hero-pill" :class="{ done: stage === 'done' }">{{ stage === "done" ? "已达成" : "进行中" }}</view>
         </view>
 
@@ -29,7 +32,7 @@
         <block v-if="stage === 'done'">
           <view class="done-wrap">
             <view class="done-ring">
-              <view class="done-hole"><AppIcon name="trophy" size="56" color="var(--brand-600)" /></view>
+              <view class="done-hole"><AppIcon name="trophy" size="56" color="#31A47C" /></view>
             </view>
             <text class="done-title">目标达成</text>
             <text class="done-sub">共减重 {{ lostText }} {{ weightUnitLabel }}</text>
@@ -47,7 +50,7 @@
         <block v-else>
           <!-- 时间维度：倒计时 + 周进度（品牌绿） -->
           <view class="timebar">
-            <view class="time-ico"><AppIcon name="calendar-week" size="36" color="var(--goal-blue)" /></view>
+            <view class="time-ico"><AppIcon name="calendar-week" size="32" color="#31A47C" /></view>
             <text class="time-label">距离目标达成</text>
             <view class="time-right">
               <text class="time-num num">{{ daysLeftText }}</text>
@@ -69,6 +72,7 @@
                   <text class="ring-num num">{{ remainText }}</text>
                   <text class="ring-num-unit">{{ weightUnitLabel }}</text>
                 </view>
+                <text class="ring-pct num">已完成 {{ pct }}%</text>
               </view>
             </view>
           </view>
@@ -101,11 +105,17 @@
 
       <view v-if="stage === 'active'" class="advice">
         <view class="advice-cell">
-          <text class="advice-k">建议每日摄入</text>
+          <view class="advice-hd">
+            <view class="advice-ico food"><AppIcon name="rice-bowl" size="26" color="#E88B3A" /></view>
+            <text class="advice-k">建议每日摄入</text>
+          </view>
           <view class="advice-line"><text class="advice-v num">{{ intakeText }}</text><text class="advice-u">千卡</text></view>
         </view>
         <view class="advice-cell">
-          <text class="advice-k">建议每日运动消耗</text>
+          <view class="advice-hd">
+            <view class="advice-ico exercise"><AppIcon name="run" size="26" color="#4A8CE8" /></view>
+            <text class="advice-k">建议每日消耗</text>
+          </view>
           <view class="advice-line"><text class="advice-v num">{{ exerciseText }}</text><text class="advice-u">千卡</text></view>
         </view>
       </view>
@@ -288,33 +298,21 @@ onShow(() => {
 
 <style>
 page {
-  height: 100%;
-  overflow: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-page::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-  color: transparent;
+  min-height: 100%;
+  background-color: #f5f7f6;
 }
 </style>
 
 <style scoped lang="scss">
 .page {
-  /* 本页只保留一个强调色：绿色表达进度与行动。 */
   --goal-blue: var(--brand-600);
   --goal-blue-deep: var(--brand-deep);
   --goal-blue-soft: var(--brand-tint);
   box-sizing: border-box;
   position: relative;
-  height: 100vh;
-  min-height: 0;
-  overflow: hidden;
-  padding: 2rpx var(--pad-x) calc(152rpx + env(safe-area-inset-bottom));
-  background: var(--bg);
+  min-height: 100vh;
+  padding: 16rpx 28rpx calc(180rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #e8f6f0 0%, #f1f8f5 200rpx, #f5f7f6 420rpx);
   color: var(--ink);
 }
 
@@ -323,73 +321,86 @@ page::-webkit-scrollbar {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 96rpx 48rpx 0;
+  padding: 64rpx 20rpx 0;
   text-align: center;
 }
 .empty-ico {
-  width: 208rpx;
-  height: 208rpx;
+  width: 184rpx;
+  height: 184rpx;
   border-radius: 50%;
-  background: var(--brand-tint);
+  background: linear-gradient(145deg, #e4f7ef 0%, #d1f0e3 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 40rpx;
+  margin-bottom: 36rpx;
 }
 .empty-ico-ring {
-  width: 140rpx;
-  height: 140rpx;
+  width: 128rpx;
+  height: 128rpx;
   border-radius: 50%;
-  background: #fff;
+  background: #ffffff;
+  box-shadow: 0 8rpx 24rpx rgba(49, 164, 124, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .empty-title { font-size: 36rpx; font-weight: 700; color: var(--ink); }
-.empty-desc { margin-top: 14rpx; font-size: 24rpx; color: var(--ink-3); line-height: 1.6; }
+.empty-desc { margin-top: 12rpx; font-size: 24rpx; color: var(--ink-3); line-height: 1.6; }
 .empty-list {
   width: 100%;
-  margin-top: 44rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
-  border-radius: 36rpx;
-  padding: 8rpx 32rpx 12rpx;
-  box-shadow: 0 16rpx 44rpx var(--color-text-alpha-0-04);
+  box-sizing: border-box;
+  margin-top: 40rpx;
+  background: #ffffff;
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  border-radius: 32rpx;
+  padding: 12rpx 28rpx 16rpx;
+  box-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
   text-align: left;
 }
 .empty-list-head {
   display: block;
-  padding: 22rpx 0 6rpx;
+  padding: 18rpx 0 8rpx;
   font-size: 23rpx;
+  font-weight: 600;
   color: var(--ink-3);
 }
 .empty-item {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  min-height: 84rpx;
+  min-height: 82rpx;
   font-size: 26rpx;
   color: var(--ink-2);
-  border-bottom: 1rpx solid var(--line);
+  border-bottom: 1rpx solid #eef2f0;
   &:last-child { border-bottom: 0; }
 }
+.empty-check {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: #e8f7f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
 
-/* ---- 主 CTA（蓝） ---- */
+/* ---- 主 CTA ---- */
 .cta {
   width: 100%;
-  height: 100rpx;
-  line-height: 100rpx;
-  margin-top: 48rpx;
+  height: 92rpx;
+  line-height: 92rpx;
+  margin-top: 44rpx;
   border: none;
-  border-radius: 32rpx;
-  background: var(--brand-600);
-  color: #fff;
-  font-size: 30rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  color: #ffffff;
+  font-size: 28rpx;
   font-weight: 700;
-  box-shadow: 0 18rpx 44rpx var(--color-primary-alpha-0-22);
+  box-shadow: 0 12rpx 28rpx rgba(49, 164, 124, 0.3);
   &::after { display: none; }
 }
-.cta-hover { transform: translateY(2rpx); opacity: 0.92; }
+.cta-hover { transform: scale(0.99); opacity: 0.92; }
 .ghost {
   margin-top: 24rpx;
   font-size: 26rpx;
@@ -400,28 +411,47 @@ page::-webkit-scrollbar {
 
 /* ---- A. 减重进度主卡 ---- */
 .hero {
-  background: var(--surface);
-  border: 1rpx solid var(--line);
-  border-radius: 40rpx;
-  padding: 24rpx 28rpx 28rpx;
-  margin-top: 10rpx;
-  box-shadow: 0 20rpx 56rpx var(--color-text-alpha-0-05);
+  background: #ffffff;
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  border-radius: 32rpx;
+  padding: 28rpx;
+  box-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
 }
 .hero-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 18rpx;
+  margin-bottom: 22rpx;
+}
+.head-l {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  min-width: 0;
+}
+.icon-badge {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.85);
+}
+.icon-badge.goal {
+  background: linear-gradient(145deg, #e9f9f3 0%, #d2f2e6 100%);
+  border: 1rpx solid rgba(49, 164, 124, 0.16);
 }
 .hero-title { font-size: 30rpx; font-weight: 700; color: var(--ink); }
 .hero-pill {
-  padding: 10rpx 24rpx;
+  padding: 8rpx 20rpx;
   border-radius: 999rpx;
-  background: var(--goal-blue-soft);
-  color: var(--brand-deep);
+  background: #e8f7f1;
+  color: #248866;
   font-size: 22rpx;
-  font-weight: 700;
-  &.done { background: var(--brand-tint); color: var(--brand-deep); }
+  font-weight: 600;
+  &.done { background: #e8f7f1; color: #248866; }
 }
 
 /* 时间维度：倒计时 + 周进度（品牌绿） */
@@ -429,15 +459,17 @@ page::-webkit-scrollbar {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  background: var(--goal-blue-soft);
+  background: linear-gradient(135deg, #edf9f4 0%, #e5f5ee 100%);
+  border: 1rpx solid rgba(49, 164, 124, 0.1);
   border-radius: 24rpx;
   padding: 16rpx 22rpx;
 }
 .time-ico {
   width: 56rpx;
   height: 56rpx;
-  border-radius: 18rpx;
-  background: #fff;
+  border-radius: 16rpx;
+  background: #ffffff;
+  box-shadow: 0 4rpx 12rpx rgba(49, 164, 124, 0.1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -448,70 +480,79 @@ page::-webkit-scrollbar {
 .time-num {
   font-size: 36rpx;
   line-height: 1;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -1rpx;
-  color: var(--goal-blue);
+  color: #248866;
 }
-.time-unit { font-size: 22rpx; font-weight: 600; color: var(--goal-blue-deep); }
+.time-unit { font-size: 22rpx; font-weight: 600; color: #248866; }
 .wkbar {
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  margin-top: 16rpx;
-  padding: 0 6rpx;
+  gap: 16rpx;
+  margin-top: 18rpx;
+  padding: 0 4rpx;
 }
 .wk-track {
   flex: 1;
   height: 12rpx;
   border-radius: 999rpx;
-  background: var(--line);
+  background: #edf2f0;
   overflow: hidden;
 }
 .wk-fill {
   height: 100%;
   border-radius: 999rpx;
-  background: var(--brand-600);
+  background: linear-gradient(90deg, #35b488 0%, #278e6b 100%);
 }
-.wk-label { flex-shrink: 0; font-size: 27rpx; font-weight: 700; color: var(--ink); }
+.wk-label { flex-shrink: 0; font-size: 23rpx; font-weight: 600; color: var(--ink-2); }
 
-/* 进度维度：参考图式 270° 开放圆环 */
+/* 进度维度：270° 开放圆环 */
 .ring-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 40rpx;
+  margin-top: 32rpx;
+  margin-bottom: 12rpx;
 }
 .ring {
   position: relative;
-  width: 320rpx;
-  height: 320rpx;
+  width: 280rpx;
+  height: 280rpx;
   border-radius: 50%;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: none;
 }
 .ring-hole {
   position: absolute;
-  inset: 13rpx;
+  inset: 14rpx;
   border-radius: 50%;
-  background: var(--surface);
+  background: #ffffff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 }
-.ring-cap { font-size: 22rpx; font-weight: 500; color: var(--ink-2); }
-.ring-num-line { display: flex; align-items: baseline; gap: 7rpx; margin-top: 14rpx; }
+.ring-cap { font-size: 23rpx; font-weight: 500; color: var(--ink-3); }
+.ring-num-line { display: flex; align-items: baseline; gap: 6rpx; margin-top: 8rpx; }
 .ring-num {
-  font-size: 72rpx;
-  font-weight: 700;
+  font-size: 60rpx;
+  font-weight: 800;
   letter-spacing: -2rpx;
   color: var(--ink);
   line-height: 1.05;
 }
-.ring-num-unit { font-size: 22rpx; font-weight: 600; color: var(--ink); }
+.ring-num-unit { font-size: 24rpx; font-weight: 600; color: var(--ink-2); }
+.ring-pct {
+  margin-top: 14rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: #e8f7f1;
+  color: #248866;
+  font-size: 22rpx;
+  font-weight: 600;
+}
 
 /* 2×2 数据格 */
 .grid2 { margin-top: 8rpx; }
@@ -524,42 +565,66 @@ page::-webkit-scrollbar {
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  background: var(--surface-2);
-  border-radius: 26rpx;
-  padding: 20rpx 24rpx;
+  background: #f6f9f8;
+  border: 1rpx solid rgba(24, 33, 30, 0.025);
+  border-radius: 24rpx;
+  padding: 20rpx 22rpx;
 }
-.g-k { display: block; font-size: 22rpx; color: var(--ink-2); }
-.g-value { display: flex; align-items: baseline; gap: 6rpx; margin-top: 8rpx; }
+.g-k { display: block; font-size: 23rpx; color: var(--ink-3); font-weight: 500; }
+.g-value { display: flex; align-items: baseline; gap: 6rpx; margin-top: 10rpx; }
 .g-v {
   font-size: 36rpx;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -1rpx;
   color: var(--ink);
   line-height: 1.15;
-  &.lost { color: var(--brand-600); }
-  &.goal { color: var(--brand-deep); }
+  &.lost { color: #248866; }
+  &.goal { color: #248866; }
 }
-.g-unit { font-size: 20rpx; font-weight: 600; color: var(--ink-2); }
+.g-unit { font-size: 22rpx; font-weight: 500; color: var(--ink-3); }
 
 /* ---- 每日建议 ---- */
 .advice {
   display: flex;
-  gap: 16rpx;
-  margin-top: 16rpx;
+  gap: 18rpx;
+  margin-top: 22rpx;
 }
 .advice-cell {
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  padding: 18rpx 24rpx;
-  border: 1rpx solid var(--line);
+  padding: 24rpx;
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
   border-radius: 28rpx;
-  background: var(--surface);
+  background: #ffffff;
+  box-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
 }
-.advice-k { display: block; font-size: 22rpx; color: var(--ink-2); }
-.advice-line { display: flex; align-items: baseline; gap: 7rpx; margin-top: 8rpx; }
-.advice-v { font-size: 40rpx; line-height: 1; font-weight: 700; color: var(--ink); }
-.advice-u { font-size: 20rpx; color: var(--ink-2); }
+.advice-hd {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.advice-ico {
+  width: 42rpx;
+  height: 42rpx;
+  border-radius: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.advice-ico.food {
+  background: linear-gradient(145deg, #fff5eb 0%, #ffe6ce 100%);
+  border: 1rpx solid rgba(232, 139, 58, 0.14);
+}
+.advice-ico.exercise {
+  background: linear-gradient(145deg, #eef5ff 0%, #dceaff 100%);
+  border: 1rpx solid rgba(74, 140, 232, 0.14);
+}
+.advice-k { font-size: 23rpx; font-weight: 600; color: var(--ink-2); }
+.advice-line { display: flex; align-items: baseline; gap: 8rpx; margin-top: 16rpx; }
+.advice-v { font-size: 40rpx; line-height: 1.05; font-weight: 800; color: var(--ink); letter-spacing: -1rpx; }
+.advice-u { font-size: 22rpx; font-weight: 500; color: var(--ink-3); }
 
 /* ---- 已达成庆祝态 ---- */
 .done-wrap {
@@ -569,64 +634,73 @@ page::-webkit-scrollbar {
   padding: 16rpx 0 8rpx;
 }
 .done-ring {
-  width: 200rpx;
-  height: 200rpx;
+  width: 192rpx;
+  height: 192rpx;
   border-radius: 50%;
-  background: conic-gradient(var(--brand-600) 100%, var(--line) 0);
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 12rpx 28rpx rgba(49, 164, 124, 0.24);
 }
 .done-hole {
-  width: 152rpx;
-  height: 152rpx;
+  width: 150rpx;
+  height: 150rpx;
   border-radius: 50%;
-  background: var(--surface);
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.done-title { margin-top: 28rpx; font-size: 40rpx; font-weight: 700; color: var(--ink); }
-.done-sub { margin-top: 10rpx; font-size: 26rpx; color: var(--brand-deep); font-weight: 600; }
+.done-title { margin-top: 26rpx; font-size: 38rpx; font-weight: 800; color: var(--ink); }
+.done-sub { margin-top: 10rpx; font-size: 26rpx; color: #248866; font-weight: 600; }
 .done-rows {
   width: 100%;
-  margin-top: 36rpx;
-  background: var(--surface-2);
-  border-radius: 32rpx;
-  padding: 8rpx 32rpx;
+  box-sizing: border-box;
+  margin-top: 32rpx;
+  background: #f6f9f8;
+  border-radius: 26rpx;
+  padding: 8rpx 28rpx;
 }
 .done-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 88rpx;
-  border-bottom: 1rpx solid var(--line);
+  min-height: 84rpx;
+  border-bottom: 1rpx solid #e9efec;
   &:last-child { border-bottom: 0; }
   .k { font-size: 24rpx; color: var(--ink-3); }
   .v { font-size: 28rpx; font-weight: 700; color: var(--ink); }
 }
-.done-wrap .cta { margin-top: 40rpx; }
+.done-wrap .cta { margin-top: 36rpx; }
 
-/* ---- 重新设定入口（主按钮） ---- */
+/* ---- 重新设定入口（固定底栏） ---- */
 .reset-row {
-  position: absolute;
-  left: var(--pad-x);
-  right: var(--pad-x);
-  bottom: calc(24rpx + env(safe-area-inset-bottom));
-  padding: 0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 20rpx 28rpx calc(22rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1rpx solid rgba(24, 33, 30, 0.05);
+  border-radius: 32rpx 32rpx 0 0;
+  box-shadow: 0 -6rpx 24rpx rgba(24, 33, 30, 0.05);
 }
 .reset-btn {
   width: 100%;
-  height: 104rpx;
-  line-height: 104rpx;
+  height: 92rpx;
+  line-height: 92rpx;
   border: none;
-  border-radius: 34rpx;
-  background: var(--brand-600);
-  color: #fff;
-  font-size: 31rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  color: #ffffff;
+  font-size: 28rpx;
   font-weight: 700;
-  box-shadow: 0 20rpx 48rpx var(--color-primary-alpha-0-22);
+  box-shadow: 0 10rpx 24rpx rgba(49, 164, 124, 0.3);
   &::after { display: none; }
 }
-.reset-btn-hover { transform: translateY(2rpx); opacity: 0.92; }
+.reset-btn-hover { transform: scale(0.99); opacity: 0.92; }
 </style>

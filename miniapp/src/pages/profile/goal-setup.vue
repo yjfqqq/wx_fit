@@ -1,13 +1,14 @@
 <template>
-<page-meta background-text-style="dark" background-color="#F7F9F8" background-color-top="#F7F9F8" background-color-bottom="#F7F9F8" page-style="background-color:#F7F9F8"><navigation-bar title="设定减重目标" front-color="#000000" background-color="#F7F9F8" /></page-meta>
+<page-meta background-text-style="dark" background-color="#F5F7F6" background-color-top="#E8F6F0" background-color-bottom="#F5F7F6" page-style="background-color:#F5F7F6"><navigation-bar title="设定减重目标" front-color="#000000" background-color="#E8F6F0" /></page-meta>
   <view class="page">
     <!-- 1. 当前体重（初始体重） -->
     <view class="card">
       <view class="card-head">
         <view class="head-l">
-          <view class="head-ico ico-green"><AppIcon name="scale" size="32" color="var(--brand-600)" /></view>
+          <view class="head-ico ico-green"><AppIcon name="scale" size="32" color="#31A47C" /></view>
           <text class="card-title">当前体重</text>
         </view>
+        <text class="head-tip">点击数字可输入</text>
       </view>
       <view class="big-row">
         <input
@@ -41,9 +42,10 @@
     <view class="card">
       <view class="card-head">
         <view class="head-l">
-          <view class="head-ico ico-blue"><AppIcon name="target" size="32" color="var(--goal-blue)" /></view>
+          <view class="head-ico ico-blue"><AppIcon name="target" size="32" color="#4A8CE8" /></view>
           <text class="card-title">目标体重</text>
         </view>
+        <text class="head-tip">点击数字可输入</text>
       </view>
       <view class="big-row">
         <input
@@ -91,10 +93,10 @@
     <view class="card duration-card">
       <view class="card-head">
         <view class="head-l">
-          <view class="head-ico ico-amber"><AppIcon name="calendar" size="32" color="var(--color-warning)" /></view>
+          <view class="head-ico ico-amber"><AppIcon name="calendar" size="32" color="#E88B3A" /></view>
           <text class="card-title">预期时长</text>
         </view>
-        <text class="head-hint">距今天 {{ daysText }} 天</text>
+        <text class="head-hint num">距今天 {{ daysText }} 天</text>
       </view>
       <view class="dpv-title">您预期达成时间是？</view>
       <view class="dpv-cols">
@@ -133,14 +135,15 @@
         </scroll-view>
       </view>
       <view class="dur-sum">
-        <text class="dur-sum-main">大约需 <text class="dur-sum-em num">{{ monthsText }}</text> 月</text>
+        <text class="dur-sum-main">大约需 <text class="dur-sum-em num">{{ monthsText }}</text> 个月</text>
         <text class="dur-sum-sub">平均每月大约需减重 {{ perMonthText }} {{ weightUnitLabel }}</text>
       </view>
     </view>
 
     <!-- 节奏结论 -->
     <view class="card plan">
-      <text class="plan-main">需减 {{ remainText }} {{ weightUnitLabel }}<text class="plan-sep">·</text>每周 -{{ weeklyText }} {{ weightUnitLabel }}</text>
+      <view class="plan-ico"><AppIcon name="sparkles" size="28" color="#248866" /></view>
+      <text class="plan-main num">需减 {{ remainText }} {{ weightUnitLabel }}<text class="plan-sep">·</text>每周 -{{ weeklyText }} {{ weightUnitLabel }}</text>
     </view>
 
     <view class="disclaimer">数据仅供个人参考，不构成医疗建议</view>
@@ -385,67 +388,86 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .page {
-  --goal-blue: #0052d9;
-  --goal-blue-deep: #00439b;
-  --goal-blue-soft: #f2f3ff;
+  --goal-blue: #4a8ce8;
+  --goal-blue-deep: #2c6cc7;
+  --goal-blue-soft: #eef5ff;
   min-height: 100vh;
-  padding: 20rpx 0 0;
-  background: var(--bg);
+  padding: 16rpx 0 0;
+  background: linear-gradient(180deg, #e8f6f0 0%, #f1f8f5 200rpx, #f5f7f6 420rpx);
 }
-/* 卡片边距与「我的」页一致：两侧 24rpx、内边距 31rpx、56rpx 圆角 */
 .card {
-  background: var(--surface);
-  border: 2rpx solid var(--line);
-  border-radius: 56rpx;
-  padding: 31rpx;
-  margin: 0 24rpx 20rpx;
-  box-shadow: 0 32rpx 84rpx var(--color-text-alpha-0-06);
+  background: #ffffff;
+  border: 1rpx solid rgba(24, 33, 30, 0.035);
+  border-radius: 32rpx;
+  padding: 28rpx;
+  margin: 0 28rpx 24rpx;
+  box-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
 }
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16rpx;
   margin-bottom: 20rpx;
 }
-.head-l { display: flex; align-items: center; gap: 16rpx; min-width: 0; }
+.head-l { display: flex; align-items: center; gap: 14rpx; min-width: 0; }
 .head-ico {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* 三张卡图标色各自独立，不统一 */
-  &.ico-green { background: var(--brand-tint); }
-  &.ico-blue { background: var(--goal-blue-soft); }
-  &.ico-amber { background: var(--amber-tint); }
+  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.85);
+  &.ico-green {
+    background: linear-gradient(145deg, #e9f9f3 0%, #d2f2e6 100%);
+    border: 1rpx solid rgba(49, 164, 124, 0.16);
+  }
+  &.ico-blue {
+    background: linear-gradient(145deg, #eef5ff 0%, #dceaff 100%);
+    border: 1rpx solid rgba(74, 140, 232, 0.16);
+  }
+  &.ico-amber {
+    background: linear-gradient(145deg, #fff5eb 0%, #ffe6ce 100%);
+    border: 1rpx solid rgba(232, 139, 58, 0.16);
+  }
 }
 .card-title { font-size: 30rpx; font-weight: 700; color: var(--ink); }
-.head-hint { font-size: 21rpx; color: var(--ink-3); flex-shrink: 0; }
-
-.big-row { display: flex; align-items: baseline; gap: 10rpx; }
-.big {
-  font-size: 76rpx;
-  font-weight: 700;
-  letter-spacing: -3rpx;
-  color: var(--ink);
-  line-height: 1.05;
+.head-tip { font-size: 22rpx; color: var(--ink-3); flex-shrink: 0; }
+.head-hint {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #d07b28;
+  background: #fff3e4;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  flex-shrink: 0;
 }
-.big-unit { font-size: 24rpx; font-weight: 600; color: var(--ink-2); }
+
+.big-row { display: flex; align-items: baseline; justify-content: center; gap: 10rpx; margin-bottom: 8rpx; }
+.big {
+  font-size: 68rpx;
+  font-weight: 800;
+  letter-spacing: -2rpx;
+  color: var(--ink);
+  line-height: 1.08;
+}
+.big-unit { font-size: 26rpx; font-weight: 600; color: var(--ink-2); }
 .big-input {
-  width: 320rpx;
-  height: 92rpx;
+  width: 300rpx;
+  height: 88rpx;
   box-sizing: border-box;
-  padding: 0 26rpx;
+  padding: 0 24rpx;
   border-radius: 22rpx;
-  background: var(--surface-2);
-  font-size: 56rpx;
+  background: #f4f7f6;
+  font-size: 52rpx;
   font-weight: 700;
   color: var(--ink);
+  text-align: center;
 }
 .big-placeholder {
-  font-size: 40rpx;
+  font-size: 38rpx;
   font-weight: 600;
   color: var(--ink-3);
   line-height: 1.2;
@@ -453,10 +475,10 @@ onMounted(async () => {
 
 .ruler-help {
   display: block;
-  margin-top: 16rpx;
+  margin-top: 14rpx;
   text-align: center;
-  font-size: 20rpx;
-  font-weight: 600;
+  font-size: 22rpx;
+  font-weight: 500;
   color: var(--ink-3);
 }
 
@@ -464,42 +486,47 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  margin-top: 18rpx;
+  margin-top: 20rpx;
   padding-top: 20rpx;
-  border-top: 1rpx solid var(--line);
+  border-top: 1rpx solid #edf2f0;
 }
-.quick-lab { font-size: 21rpx; color: var(--ink-3); flex-shrink: 0; }
+.quick-lab { font-size: 22rpx; color: var(--ink-3); flex-shrink: 0; font-weight: 500; }
 .quick-row { display: flex; gap: 12rpx; flex: 1; min-width: 0; }
 .quick-chip {
   padding: 10rpx 22rpx;
   border-radius: 999rpx;
-  background: var(--surface-2);
-  font-size: 22rpx;
+  background: #f4f7f6;
+  border: 1rpx solid transparent;
+  font-size: 23rpx;
   font-weight: 600;
   color: var(--ink-2);
-  &.on { background: var(--goal-blue-soft); color: var(--goal-blue-deep); }
+  &.on {
+    background: #eef5ff;
+    border-color: rgba(74, 140, 232, 0.25);
+    color: #2c6cc7;
+  }
 }
 .chip-hover { opacity: 0.85; }
-.warn { display: block; margin-top: 16rpx; font-size: 22rpx; color: var(--danger); }
+.warn { display: block; margin-top: 16rpx; font-size: 23rpx; font-weight: 600; color: var(--danger); }
 
-/* 预期时长：参考图式五行滚轮；保留 scroll-view 以避免系统滚轮声音 */
+/* 预期时长：五行滚轮；保留 scroll-view 以避免系统滚轮声音 */
 .duration-card {
-  padding-bottom: 36rpx;
+  padding-bottom: 32rpx;
   overflow: hidden;
 }
 .dpv-title {
   text-align: center;
-  font-size: 30rpx;
-  font-weight: 700;
-  color: var(--ink);
-  padding: 16rpx 0 26rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+  padding: 6rpx 0 20rpx;
 }
 .dpv-cols {
   position: relative;
   display: flex;
   gap: 0;
   overflow: hidden;
-  background: var(--surface);
+  background: #ffffff;
 }
 .dpv-cols::before,
 .dpv-cols::after {
@@ -513,11 +540,11 @@ onMounted(async () => {
 }
 .dpv-cols::before {
   top: 0;
-  background: linear-gradient(180deg, var(--surface) 12%, rgba(255, 255, 255, 0));
+  background: linear-gradient(180deg, #ffffff 12%, rgba(255, 255, 255, 0));
 }
 .dpv-cols::after {
   bottom: 0;
-  background: linear-gradient(0deg, var(--surface) 12%, rgba(255, 255, 255, 0));
+  background: linear-gradient(0deg, #ffffff 12%, rgba(255, 255, 255, 0));
 }
 .dp-col {
   flex: 1;
@@ -542,43 +569,65 @@ onMounted(async () => {
   justify-content: center;
 }
 .dp-txt {
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 500;
   color: var(--ink-3);
-  opacity: 0.42;
+  opacity: 0.45;
 }
 .dp-item.on {
   background: transparent;
   box-shadow: none;
 }
 .dp-item.on .dp-txt {
-  font-size: 38rpx;
+  font-size: 36rpx;
   font-weight: 700;
   color: var(--ink);
   opacity: 1;
 }
-.dur-sum { margin-top: 38rpx; text-align: center; padding-bottom: 4rpx; }
-.dur-sum-main { font-size: 34rpx; font-weight: 700; color: var(--ink); }
-.dur-sum-em { font-size: 46rpx; color: var(--brand-600); }
-.dur-sum-sub { display: block; margin-top: 12rpx; font-size: 23rpx; color: var(--ink-2); }
+.dur-sum {
+  margin-top: 28rpx;
+  text-align: center;
+  padding: 20rpx 20rpx 18rpx;
+  border-radius: 22rpx;
+  background: #f6f9f8;
+}
+.dur-sum-main { font-size: 30rpx; font-weight: 700; color: var(--ink); }
+.dur-sum-em { font-size: 42rpx; font-weight: 800; color: #248866; }
+.dur-sum-sub { display: block; margin-top: 8rpx; font-size: 23rpx; color: var(--ink-2); }
 
 /* 节奏结论 */
 .plan {
-  background: var(--brand-tint);
-  border-color: transparent;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 24rpx 28rpx;
+  background: linear-gradient(135deg, #ebf9f3 0%, #e1f5ec 100%);
+  border: 1rpx solid rgba(49, 164, 124, 0.14);
+  box-shadow: none;
+}
+.plan-ico {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 .plan-main {
-  display: block;
-  font-size: 30rpx;
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
   font-weight: 700;
-  color: var(--brand-deep);
+  color: #1f7457;
 }
-.plan-sep { padding: 0 10rpx; color: var(--ink-3); font-weight: 400; }
+.plan-sep { padding: 0 10rpx; color: rgba(31, 116, 87, 0.45); font-weight: 400; }
 .disclaimer {
   text-align: center;
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: var(--ink-3);
-  padding: 4rpx 0 8rpx;
+  padding: 4rpx 0 12rpx;
 }
 
 .bottom {
@@ -587,22 +636,27 @@ onMounted(async () => {
   right: 0;
   bottom: 0;
   z-index: 20;
-  padding: 24rpx 24rpx calc(24rpx + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(247, 249, 248, 0), rgba(247, 249, 248, 0.94) 30%, #f7f9f8 62%);
+  padding: 20rpx 28rpx calc(22rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1rpx solid rgba(24, 33, 30, 0.05);
+  border-radius: 32rpx 32rpx 0 0;
+  box-shadow: 0 -6rpx 24rpx rgba(24, 33, 30, 0.05);
 }
 .save {
   width: 100%;
-  height: 104rpx;
-  line-height: 104rpx;
+  height: 92rpx;
+  line-height: 92rpx;
   border: none;
-  border-radius: 34rpx;
-  background: var(--brand-600);
-  color: #fff;
-  font-size: 31rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #35b488 0%, #278e6b 100%);
+  color: #ffffff;
+  font-size: 28rpx;
   font-weight: 700;
-  box-shadow: 0 20rpx 48rpx var(--color-primary-alpha-0-22);
+  box-shadow: 0 10rpx 24rpx rgba(49, 164, 124, 0.3);
   &::after { display: none; }
 }
-.save-hover { transform: translateY(2rpx); opacity: 0.92; }
-.bottom-safe { height: calc(140rpx + env(safe-area-inset-bottom)); }
+.save-hover { transform: scale(0.99); opacity: 0.92; }
+.bottom-safe { height: calc(160rpx + env(safe-area-inset-bottom)); }
 </style>
