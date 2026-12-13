@@ -24,7 +24,7 @@ from app.db.food_portions import (  # noqa: E402
     missing_portions,
     sizes_for,
 )
-from app.db.seed_data import FOODS  # noqa: E402
+from app.db.seed_data import FOODS, FOOD_SEARCH_ALIASES  # noqa: E402
 from app.models.food import CustomFood, FavoriteFood, FoodItem  # noqa: E402
 
 PORTIONS_PATH = Path(__file__).resolve().parents[1] / "app" / "db" / "food_portions.py"
@@ -32,7 +32,7 @@ PORTIONS_PATH = Path(__file__).resolve().parents[1] / "app" / "db" / "food_porti
 # 份量表按分类拆成这些块再合并，重名会静默覆盖，所以要显式列出
 PORTION_BLOCKS = (
     "STAPLE", "MEAT_EGG", "SEAFOOD", "BEAN_MILK", "VEGETABLE", "FRUIT",
-    "NUT", "DRINK", "TAKEOUT", "DESSERT", "SNACK", "HOTPOT",
+    "NUT", "DRINK", "TAKEOUT", "DESSERT", "SNACK", "HOTPOT", "SEASONING", "INSTANT",
 )
 
 # 用户能直接感知的几个典型份量，改错了必须有人发现
@@ -51,6 +51,10 @@ class PortionCoverageTest(unittest.TestCase):
     def setUp(self):
         self.names = [f[0] for f in FOODS]
 
+    def test_names_and_alias_targets(self):
+        self.assertEqual(len(set(self.names)), len(self.names))
+        self.assertFalse(FOOD_SEARCH_ALIASES.keys() - set(self.names))
+
     def test_every_food_has_a_portion(self):
         missing = missing_portions(self.names)
         self.assertEqual(missing, [], f"{len(missing)} 条食物没有份量定义，会退化成 1份=100g")
@@ -63,7 +67,7 @@ class PortionCoverageTest(unittest.TestCase):
     def test_no_duplicate_keys_in_source(self):
         """dict 字面量的重复键会静默覆盖，python 不报错，只能在源码层面查。
 
-        只查 12 个份量块：一个食物同时出现在两个块里，后者会悄悄盖掉前者。
+        只查分类份量块：一个食物同时出现在两个块里，后者会悄悄盖掉前者。
         SIZE_OVERRIDES 之类共用同名键是正常的，不参与检查。
         """
         tree = ast.parse(PORTIONS_PATH.read_text(encoding="utf-8"))
@@ -220,6 +224,64 @@ class FoodApiSizeTest(unittest.TestCase):
         items = res.json()["items"]
         self.assertTrue(items, f"搜不到 {keyword}")
         return items[0]
+
+    def test_new_foods_search_and_servings(self):
+        for keyword, name, unit, grams in [
+            ("水煮蛋", "水煮蛋", "个", 50),
+            ("鲜肉包", "鲜肉包", "个", 97),
+            ("鸡蛋炒饭", "蛋炒饭", "份", 302),
+            ("橄榄油", "橄榄油", "勺", 10),
+            ("地瓜", "红薯", "个", 200),
+            ("番茄牛腩饭", "番茄牛腩饭", "份", 420),
+            ("NIUROUMIAN", "牛肉面", "碗", 400),
+            ("szd", "水煮蛋", "个", 50),
+        ]:
+            with self.subTest(keyword=keyword):
+                item = self.one(keyword)
+                self.assertEqual((item["name"], item["common_unit"], item["unit_weight_g"]),
+                                 (name, unit, grams))
+        self.assertEqual(self.one("水煮鸡蛋")["calories_per_100g"], 155)
+
+    def test_aliases_respect_category(self):
+        params = {"keyword": "西红柿", "category": "蔬菜"}
+        result = self.client.get("/foods", params=params).json()
+        self.assertIn("番茄", [item["name"] for item in result["items"]])
+        self.assertTrue(all(item["category"] == "蔬菜" for item in result["items"]))
+
+    def test_instant_noodle_search_and_packet_calories(self):
+        for keyword in ("火鸡面", "三养 火鸡面", "原味火鸡面", "HJM", "huo ji mian", "Buldak"):
+            with self.subTest(keyword=keyword):
+                item = self.one(keyword)
+                self.assertEqual(item["name"], "三养火鸡面（原味）")
+                self.assertEqual((item["common_unit"], item["unit_weight_g"]), ("包", 140))
+                self.assertEqual(round(item["calories_per_100g"] * 1.4), 560)
+
+        result = self.client.get("/foods", params={"keyword": "火鸡面", "category": "速食"})
+        self.assertEqual(result.status_code, 200)
+        items = result.json()["items"]
+        self.assertGreaterEqual(len(items), 6)
+        self.assertTrue(all(i["category"] == "速食" for i in items))
+        self.assertEqual(self.one("奶油火鸡面")["unit_weight_g"], 130)
+        self.assertEqual(self.one("杯装火鸡面")["unit_weight_g"], 70)
+
+    def test_category_keyword_includes_products_without_category_in_name(self):
+        result = self.client.get("/foods", params={"keyword": "速食", "size": 100}).json()
+        self.assertIn("三养火鸡面（原味）", {row["name"] for row in result["items"]})
+
+    def test_everyday_search_terms(self):
+        for keyword, expected in [
+            ("泡面", "方便面"),
+            ("辛拉面", "农心辛拉面"),
+            ("康师傅方便面", "康师傅红烧牛肉面"),
+            ("kfc", "肯德基香辣鸡腿堡"),
+            ("麦辣鸡腿堡", "麦当劳麦辣鸡腿汉堡"),
+            ("罗森饭团", "罗森奥尔良鸡肉饭团"),
+            ("瑞幸生椰拿铁", "瑞幸生椰拿铁"),
+            ("卫龙辣条", "卫龙大面筋"),
+            ("螺丝粉", "螺蛳粉"),
+        ]:
+            with self.subTest(keyword=keyword):
+                self.assertEqual(self.one(keyword)["name"], expected)
 
     def test_search_returns_three_sizes(self):
         egg = self.one("鸡蛋")

@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -13,6 +13,7 @@ from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
 from app.models.record import MealRecord
 from app.models.user import User
 from app.db.food_portions import sizes_for
+from app.db.seed_data import FOOD_SEARCH_ALIASES
 from app.schemas.common import Page
 from app.schemas.food import (
     CustomFoodIn,
@@ -75,17 +76,35 @@ def search_foods(
 
     stmt = select(FoodItem)
     if kw:
+        # 系统食物名和检索词不含空格，可输入“三养 火鸡面”或“huo ji mian”。
+        kw = "".join(kw.split())
+        term = kw.lower()
+        aliases = [
+            name for name, words in FOOD_SEARCH_ALIASES.items()
+            if any(term in word for word in words)
+        ]
+        exact_aliases = [name for name in aliases if term in FOOD_SEARCH_ALIASES[name]]
         stmt = stmt.where(
             or_(
-                FoodItem.name.contains(kw),
-                FoodItem.pinyin.contains(kw.lower()),
-                FoodItem.initial.contains(kw.lower()),
+                FoodItem.name.contains(kw, autoescape=True),
+                FoodItem.pinyin.contains(term, autoescape=True),
+                FoodItem.initial.contains(term, autoescape=True),
+                FoodItem.name.in_(aliases),
+                FoodItem.category == kw,
+            )
+        ).order_by(
+            case(
+                (FoodItem.name == kw, 0),
+                (FoodItem.name.in_(exact_aliases), 1),
+                (FoodItem.pinyin == term, 2),
+                (FoodItem.initial == term, 3),
+                else_=4,
             )
         )
     if category:
         stmt = stmt.where(FoodItem.category == category)
 
-    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     items = db.scalars(
         stmt.order_by(FoodItem.sort_weight.desc(), FoodItem.id)
         .offset((page - 1) * size)
