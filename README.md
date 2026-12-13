@@ -1,234 +1,45 @@
-# 减肥记录小程序（wx_fit）
+![我又轻了 · 体重管理微信小程序，记录每一天的改变，遇见更轻盈的自己。](docs/images/cover.webp)
 
-> uni-app (Vue3) + FastAPI + MySQL ｜ 微信静默登录 ｜ Fresh Mint v3 UI（浅色单主题）
-> CI：`.github/workflows/ci.yml`（push/PR 自动跑后端编译 + 单测、前端单测 + 构建）
+<p align="center">
+  <strong>今天吃了什么？离目标还有多远？这一周有什么变化？</strong><br>
+  用「我又轻了」记下每一餐、每次运动和每天的体重，随时回看自己的进度。
+</p>
 
-## 项目结构
+<p align="center">
+  <a href="#记下今天">记下今天</a> ·
+  <a href="#看见变化">看见变化</a> ·
+  <a href="#操作演示">操作演示</a>
+</p>
 
-```
-wx_fit/
-├── server/          FastAPI 后端
-│   ├── app/
-│   │   ├── api/v1/        接口层（auth/records/foods/summary/stats/weekly/export/subscribe/food_*/ai_chat）
-│   │   ├── core/          配置、数据库、JWT、鉴权依赖、time（统一业务时区）
-│   │   ├── models/        SQLAlchemy 模型（16 张表）
-│   │   ├── schemas/       Pydantic 请求/响应模型
-│   │   ├── services/      calc（BMR/TDEE/MET 算法）、wechat、summary 重算、
-│   │   │                  daily_score（每日评分）、budget（热量预算）、
-│   │   │                  calendar_service（减肥日历聚合）、remind（打卡提醒）
-│   │   └── db/seed_data.py  预置食物 697 条 / 运动若干
-│   ├── scripts/
-│   │   ├── init_db.py     建库建表 + 导入种子数据（幂等）
-│   │   └── smoke_test.py  端到端冒烟测试
-│   ├── tests/             unittest 单测（算法 / 安全配置 / 份量表 / 拍照 / 文本估算）
-│   ├── requirements.txt
-│   └── .env.example
-└── miniapp/         uni-app 前端（Vue3 + Vite）
-    └── src/
-        ├── pages/           index / record / ai（AI 助手）/ trend / profile + goal、plan、info、health、report、detail、food-custom
-        ├── components/      AppIcon、FoodPhotoRecorder + calendar/（减肥日历 4 组件）
-        ├── api/             request.js（自动带 token、401 自动重登）+ 接口封装
-        ├── services/        reminder.js（系统每日提醒 + 微信订阅续订的统一封装，页面不直接调 wx 日历/订阅 API）
-        ├── utils/           portion-unit / weight-unit / date / share-card / record-intent / water-log
-        └── store/           Pinia 用户状态
-```
+## 记下今天
 
-## 后端启动
+早上称完体重，打开首页就能看到离目标还有多远。午餐吃了一碗牛肉面，拍张照，核对食物和份量再保存。到了晚餐前，今天吃了多少、还剩多少热量预算，都能在首页看到。
 
-```bash
-cd server
+| 今日概览 | 饮食记录 | 拍照识别 | 食物库 |
+| :---: | :---: | :---: | :---: |
+| ![当天体重、目标进度与剩余热量](docs/images/home.webp) | ![按餐次查看食物、热量和营养素](docs/images/diary.webp) | ![识别牛肉面后调整克数和热量](docs/images/photo.webp) | ![按分类浏览食物图片与每百克热量](docs/images/foods.webp) |
 
-# 1. 建虚拟环境并安装依赖（只做一次）
-python -m venv venv
-venv\Scripts\pip install -r requirements.txt
+- **想快点记**　用一句话写下“两个鸡蛋、一杯牛奶”，查看估算结果。经常吃的早餐也可以直接从「常吃」里选。
+- **想记得细一点**　在 **1,459 种食物** 中按名称、别名或拼音搜索，按克数或常用份量记录。找不到自己的配方时，可以自定义食物。
+- **运动和喝水也能记**　从 **53 种运动** 中选择项目、填写时长，或授权同步微信运动步数。喝完一杯水，点一下就能更新当天的饮水进度。
 
-# 2. 配置环境变量
-copy .env.example .env
-#   没装 MySQL：保持 .env 里 DB_ENGINE=sqlite，可立即体验
-#   装了 MySQL：改成 DB_ENGINE=mysql 并填 DB_PASSWORD
-#   本地开发 DEBUG=true 即可（默认值是 false——生产更安全，见下方「上线前必读」）
+## 看见变化
 
-# 3. 初始化数据库（建表 + 导入食物库/运动库）
-venv\Scripts\python scripts\init_db.py
+体重偶尔回升时，可以对照最近 7 次称重记录和 7 日均线，看清整体走势。再翻开日历，回想那几天吃了什么、做了哪些运动。漏记的一餐，也可以回到当天补上。
 
-# 4. 启动
-venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
-```
+| 体型趋势 | 打卡日历 | AI 助手 | 我的周报 |
+| :---: | :---: | :---: | :---: |
+| ![切换体重、BMI、体脂率和腰围趋势](docs/images/trend.webp) | ![按月查看每天的体重和打卡情况](docs/images/calendar.webp) | ![结合近期记录向 AI 助手提问](docs/images/assistant.webp) | ![本周体重变化、平均摄入、运动时长和步数](docs/images/weekly.webp) |
 
-`DEBUG=true` 时打开 http://127.0.0.1:8000/docs 可看到全部接口的交互式文档；
-生产默认关闭（`ENABLE_DOCS=true` 可单独开启），避免把接口清单暴露到公网。
-跑 `scripts/smoke_test.py` 可端到端验证全流程（需先启动服务）。
+- **换个角度看进度**　除了体重，也能分别追踪 BMI、体脂率和腰围。体重单位可在公斤和斤之间切换。
+- **带着记录提问**　“最近容易饿，该怎么调整饮食？”AI 助手会结合近期的饮食、体重和运动记录回答。
+- **留下一周的变化**　周报汇总体重变化、日均摄入、运动时长、步数和饮水量，还能生成一张分享图，保存到手机相册。
 
-测试：
+## 操作演示
 
-```bash
-cd server
-python -m unittest discover -s tests -v     # 算法 / 安全配置 / 份量表 / 拍照识别
-cd ../miniapp
-npm test                                    # 份量换算 / 体重单位 / 拍照
-```
+| 拍照记一餐 | 搜索火鸡面 | 保存周报 |
+| :---: | :---: | :---: |
+| ![拍下牛肉面，将估算份量从 350 克调到 400 克，再确认记录](docs/images/photo-log.gif) | ![搜索火鸡面，选中原味并填写 140 克，查看估算热量](docs/images/food-search.gif) | ![从体重趋势查看本周数据并生成周报分享图](docs/images/week-review.gif) |
+| 核对识别结果，调整份量后记入午餐 | 选口味、填克数，查看这一份的热量 | 回顾一周的记录，生成分享图 |
 
-## 前端启动
-
-推荐用 **HBuilderX**：新建 uni-app Vue3 项目（或 `npx degit dcloudio/uni-preset-vue#vite`），
-把 `miniapp/src/` 内容覆盖进去，运行到微信开发者工具。
-
-命令行方式：
-
-```bash
-cd miniapp
-npm install
-npm run dev:mp-weixin
-# 用微信开发者工具打开 dist/dev/mp-weixin
-```
-
-**后端地址**在 `miniapp/src/config.js` 里按编译环境自动切换：开发构建默认 `http://localhost:8000`（真机预览改成电脑的局域网 IP），生产构建固定 `https://api.kglog.cn`。改完重新编译。
-
-**微信开发者工具**：详情 → 本地设置 → 勾选「不校验合法域名」（本地调试必须）。
-
-## 上线前必读（安全）
-
-**后端地址这类值可以写在源码里，但下面三处配错会直接导致账号被接管：**
-
-| 配置 | 默认值 | 风险 |
-|---|---|---|
-| `TRUST_OPENID_HEADER` | `false` | 信任 `x-wx-openid` 请求头的开关。小程序端已改走 `https://api.kglog.cn` 直连 + `code2session` 登录，**生产必须保持 false**：一旦开启，任何人都能用 `curl -H "x-wx-openid: 他人openid"` 登录任意账号 |
-| `JWT_SECRET` | 空 | 留空或用占位串 → 任何人可自签 token 绕过全部鉴权 |
-| `DEBUG` | `false` | 连锁开关：开启后会暴露 `/auth/test-login` 后门、把含用户数据的 SQL 全量打进日志、并打开 uvicorn 自动重载 |
-
-`DEBUG=false` 时应用会做**启动自检**：JWT 密钥是占位值、没配 AppID（等于全员共享账号）、CORS 通配、
-公网部署却信任 openid 头 —— 任一命中就直接拒绝启动，而不是悄悄带病上线。
-
-## 上线部署
-
-生产后端对外域名为 `https://api.kglog.cn`，小程序端所有请求（`miniapp/src/config.js` 的
-`production.baseUrl`）统一走该域名，不再使用微信云托管 `callContainer` 通道。
-
-上线前必做：
-
-1. 微信公众平台「开发 → 开发设置 → 服务器域名」：把 `https://api.kglog.cn` 加入
-   **request 合法域名**；「我的」页导出 CSV 用到 `uni.downloadFile`，还需加入 **downloadFile 合法域名**。
-   （头像与拍照识别均为 base64 JSON 提交，无需 uploadFile 域名。）
-2. 服务端生产环境变量：`DEBUG=false`、`JWT_SECRET`（随机 48 位）、`WX_APPID` / `WX_SECRET`
-   （真实小程序凭证，登录经 `wx.login` code → `code2session` 换 openid）、`WX_MOCK_LOGIN=false`、
-   `TRUST_OPENID_HEADER=false`（公网域名部署**必须**关闭，否则伪造 `x-wx-openid`
-   请求头即可登录任意账号）。
-3. 域名的 HTTPS 证书与反向代理由部署侧负责；`DEBUG=false` 时后端会做启动自检，
-   以上任一项配错会直接拒绝启动。
-
-## 关键配置（server/.env）
-
-相册保存还需要微信侧配置：在微信公众平台的「用户隐私保护指引」中，声明保存图片到用户相册及用途（例如：用户主动保存周报图片），提交并生效。客户端在用户点击保存时通过 `wx.requirePrivacyAuthorize` 同步隐私同意，再调用 `wx.saveImageToPhotosAlbum`。隐私声明未覆盖相册保存时，仅修改代码或在手机中打开相册权限不能解决 `privacy api banned` / `api scope is not declared in the privacy agreement`。保存失败的具体原因可在开发者工具 Console 中查看 `[周报海报] 保存失败` 的 `stage` 和 `errMsg`。
-
-| 配置 | 说明 |
-|---|---|
-| `DB_ENGINE` | `mysql`（正式）或 `sqlite`（本机无 MySQL 时体验用） |
-| `WX_MOCK_LOGIN` | `true`：跳过真实微信登录，返回固定 openid。**没配 AppID 时后端本就会自动走 mock**，所以本地一般不用显式开；生产必须为 `false` |
-| `WX_APPID` / `WX_SECRET` | 小程序后台拿到后填入 |
-| `TRUST_OPENID_HEADER` | 生产一律 `false`（小程序端已改走公网域名直连，不再经过 callContainer 网关） |
-| `DEBUG` | 本地 `true`；生产 `false`（默认），详见上方表格 |
-| `ENABLE_DOCS` | 生产想开交互式文档时设为 `true` |
-
-## 业务时区
-
-**业务日期一律按北京时间（UTC+8）计算，代码里不要再用 `date.today()`。**
-统一入口是 `server/app/core/time.py` 的 `today_cn()` / `now_cn()` / `now_cn_naive()`。
-
-原因：过去 `remind.py` / `calendar_service.py` / `werun.py` 各自写了 UTC+8，
-而 records / stats / export / calc 等十余处直接用 `date.today()` 依赖容器时区，
-只靠 Dockerfile 的 `ENV TZ=Asia/Shanghai` 兜着。一旦换镜像或走云托管自建链路丢掉这个 ENV，
-凌晨 0–8 点的记录就会串到前一天且难以修复。现在这些模块已全部收敛。
-
-## 已实现
-
-### 账号与数据
-
-- [x] 微信静默登录 + JWT 鉴权（正式 AppID 与 mock 模式可切换）
-- [x] 头像上传走统一 API（base64 JSON 提交，前端压至 300px，服务端限 96KiB）
-- [x] 体重 / 饮食 / 运动 / 步数记录增删查，写入自动重算每日汇总
-- [x] 数据导出 CSV（带 BOM 防 Excel 乱码，含体脂率/腰围列）
-
-### 首页
-
-- [x] 自定义毛玻璃 tabBar：贴底胶囊圆角、磨砂半透明底，选中图标 spring 弹出 +
-      图标/文字变青绿；4 个 tab 页选中态自动同步，弹层打开时 tabBar 自动隐藏
-- [x] 体重卡：canvas 体重趋势曲线 + 目标进度条，大数字统一一位小数（142.0 斤 / 71.0 公斤）
-- [x] 今日能量卡：热量进度环 + 营养构成（蛋白质/碳水/脂肪 实际 vs 目标）
-- [x] 步数卡：半圆进度环 + 跑步图标；微信运动同步（进页静默、首点卡片授权）、
-      公里/千卡估算、步数目标可自定义（本地存储，预设 5 档 + 自定义输入）、「点击同步」提示
-- [x] 饮水卡：目标可设（ml）、单杯记录、按天记录明细可删单条、月历切换查看当月每日饮水量
-- [x] 今日记录卡：三餐/饮水/体重/运动完成度一览（2/4），未录项点击直达补记
-
-### 图表与报告
-
-- [x] 每日总览 / 月历打卡 / 体重趋势（uCharts 平滑曲线 + 点击查看数值）/ 热量收支 / 总体概览
-- [x] 减肥日历：整月评分/等级/体重/三状态点/运动标记 + 月度统计，点某天看详情并可补记历史
-      （评分只按当天行为完成度：体重 20 + 饮食 30 + 热量达标 30 + 步数 20，
-      未授权微信步数时重分配为 25/35/40，仍可拿满分）
-- [x] 体型四维趋势（体重/BMI/体脂率/腰围）四指标切换曲线 + 分级标准
-      （BMI 中国标准、体脂按性别、腰围按中心性肥胖标准）
-- [x] 减肥周报 + 一键分享图：体重变化、连续记录、平均摄入/步数、体脂/腰围分级徽章、
-      规则点评；分享图可在本地渲染 PNG 预览（`miniapp/scripts/render_card_preview.mjs`）
-
-### 算法与 AI
-
-- [x] BMR（Mifflin-St Jeor）/ TDEE / 热量预算（安全下限保护）/ BMI 中国标准
-- [x] 本地规则分析：评分、阶段判断、风险提醒、建议（体脂/腰围参与风险判断），无 AI 成本
-- [x] 拍照识别食物（DeepSeek 视觉模型，结果可改可删，详见下方章节）
-
-### 饮食与图标体系
-
-- [x] 饮食双通道：快速记录（只写一句话）与查库记录（自动带热量）；支持自定义食物
-- [x] 食物库 150+ 条（支持拼音首字母搜索）、运动库 53 条（MET 估算消耗）
-- [x] 全项目图标统一 Tabler Icons，走 `miniapp/scripts/gen_icons.py` 按需生成，
-      并支持场景色变体（energy/sport/water/meal/protein/carb/fat 等）
-- [ ] 打卡提醒暂时下线：入口、设置页及续订提示已移除，后台默认停止发送。
-
-## 拍照识别食物
-
-
-饮食页选择餐次后，点击「拍照识别」或「从相册选」。照片自动压缩并通过统一 API
-通道识别；结果支持修改食物名称、克数、每100克热量及移除误识别项，确认后整批记录，
-自动更新当日摄入和趋势汇总。照片不写入本项目的数据库或磁盘，记录标记为「拍照估算」。
-识别不能精确测量份量和用油，界面展示的热量均为估算值；未识别到食物时不会创建记录。
-
-拍照识别复用现有 DeepSeek 的 `AI_API_KEY` 与 `AI_API_BASE`，不需要额外密钥。
-默认视觉模型为 `deepseek-v4-flash-vision-exp`，也可通过 `FOOD_VISION_MODEL` 配置。
-`AI_API_BASE` 默认 `https://api.deepseek.com/v1`，不要包含 `/chat/completions`。
-按 [DeepSeek 官方图像理解文档](https://api-docs.deepseek.com/zh-cn/guides/vision/)
-以 `image_url` 传入 base64 图片；关闭思考模式并开启 JSON 输出以减少等待及格式错误。
-修改配置后重启后端即可生效。密钥仅放后端，不能写入小程序源码。
-微信云托管需要可访问 DeepSeek 的公网出口。未配置密钥时入口提示未开通，保留手动记录。
-生产 Compose 已接入同名变量；微信云托管请在服务环境变量中配置。
-
-接口：`GET /api/v1/foods/photo/config`、`POST /api/v1/foods/photo/recognize`
-（`image_base64`，纯 base64，最长90KiB）、`POST /api/v1/records/meal/photo`
-（`request_id` UUID、`record_date`、`meal_type`、`items`）。所有接口要求登录。
-每项包含 `name`、`amount_g`、`calories_per_100g`；后端重新计算每份热量。
-保存和每日汇总使用同一个事务；同一用户、同一个 `request_id` 重试返回原结果，
-改变内容后复用该 ID 返回409。新建的 `photo_meal_submissions` 表由启动时自动补齐。
-网络异常时页面保留提交内容，可重试保存；保存前可以调整，首次提交后锁定以保证去重。
-
-本地验证（无需真实密钥、不读写业务库）：
-
-```bash
-cd server
-python -m unittest discover -s tests -v
-cd ../miniapp
-npm run test:food-photo
-npm run build:mp-weixin
-```
-
-真机验收：先选历史日期和餐次→拍照/选相册→修改克数→确认记录→核对该日汇总；
-再验证取消选图、拒绝相机权限、非食物照片、断网后重试保存。
-
-## 打卡提醒（已暂停）
-
-打卡提醒暂时下线，小程序不再提供提醒入口、提醒设置页或记录后的续订提示，也不再请求日历或订阅消息权限。
-
-后端 `CHECKIN_REMINDERS_ENABLED` 默认 `false`：不启动提醒定时任务，`/subscribe/*` 返回 410，
-即使通过服务函数直接调用并传 `force=True` 也不会发送消息。`/health` 的 `remind_mode` 返回 `disabled`。
-历史提醒设置、授权记录和发送日志保留，不清理用户数据。
-
-上线生效需要部署后端并重新发布小程序。此前已写入手机日历的「记录今日体重」日程由手机系统管理，
-微信没有删除日程的 API，需要用户在手机日历中手动删除。已部署的旧云函数及定时触发器也需在云开发控制台停用/删除。
+<sub>以上预览使用示例数据制作，实际显示以小程序为准。食物份量、热量和运动消耗均为估算值，仅供日常记录参考。</sub>
