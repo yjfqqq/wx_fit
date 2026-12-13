@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import vm from "node:vm";
 import { test } from "node:test";
-import { parse, compileScript } from "@vue/compiler-sfc";
 import { ref, computed } from "vue";
+
+// pnpm 严格隔离下 @vue/compiler-sfc 作为 vue 的子依赖存在，经由 vue 入口解析可同时兼容 npm 与 pnpm
+const require = createRequire(import.meta.url);
+const vueRequire = createRequire(require.resolve("vue"));
+const { parse, compileScript } = vueRequire("@vue/compiler-sfc");
 
 const utilCode = readFileSync(new URL("../src/utils/food-photo.js", import.meta.url), "utf8");
 function utilities(globals = {}) {

@@ -11,6 +11,7 @@
 import { computed } from "vue";
 import { iconDataUri } from "@/icons";
 import { chatIconDataUri } from "@/icons/chat";
+import { exerciseIconDataUri } from "@/icons/exercise";
 
 const props = defineProps({
   name: { type: String, required: true },
@@ -51,7 +52,9 @@ const VARIANT_COLOR = {
   protein: "var(--color-protein)",
 };
 
-const uri = computed(() => iconDataUri(props.name) || chatIconDataUri(props.name));
+const uri = computed(
+  () => iconDataUri(props.name) || chatIconDataUri(props.name) || exerciseIconDataUri(props.name)
+);
 const finalColor = computed(
   () => props.color || VARIANT_COLOR[props.variant] || "var(--icon-neutral)"
 );
@@ -71,8 +74,7 @@ const iconStyle = computed(() => {
 .app-icon {
   display: block;
   flex-shrink: 0;
-  /* 兜底：不支持 mask 时直接显示原 PNG（颜色取自位图，功能不受影响）。
-     原 PNG variant 文件保留在 static/icons/，验证通过后再清理。 */
+  /* 兜底：不支持 mask 时直接显示内联 PNG data URI（原 PNG 源文件归档于 miniapp/assets/icons/）。 */
   background-image: var(--icon-src);
   background-size: 100% 100%;
   background-repeat: no-repeat;

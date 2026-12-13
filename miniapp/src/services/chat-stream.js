@@ -8,7 +8,10 @@
  * - 老基础库 / 开发者工具不支持分块时自动降级：整段返回后一次性解析（无打字机，功能不变）
  * - 网络失败 / 超时文案与统一 request 层保持一致
  */
-import { BASE_URL, getToken } from "@/api/request";
+import { BASE_URL, clearToken, doLogin, getToken } from "@/api/request";
+
+// 非 2xx 时用于解析错误体，限制上限避免长回答重复缓冲全文
+const RAW_ERROR_LIMIT = 4096;
 
 /**
  * 增量 UTF-8 解码器：chunk 可能把 3/4 字节的中文字符截成两半，必须跨 chunk 缓冲残字节。
@@ -125,8 +128,6 @@ export function streamChat({ message, history, onDelta, onDone, onError }) {
   let settled = false;
   let aborted = false;
   let task = null;
-  let usedChunks = false;
-  let raw = ""; // 原始文本：非 2xx 时用来解析错误体
 
   const finish = (fn, arg) => {
     if (settled || aborted) return;
@@ -134,77 +135,115 @@ export function streamChat({ message, history, onDelta, onDone, onError }) {
     fn(arg);
   };
 
-  const reader = createNdjsonReader((evt) => {
+  function start(canRetry) {
     if (settled || aborted) return;
-    if (evt.type === "delta") {
-      if (evt.text) onDelta(String(evt.text));
-    } else if (evt.type === "done") {
-      finish(onDone, {
-        reply: String(evt.reply || ""),
-        followups: Array.isArray(evt.followups) ? evt.followups : [],
-      });
-    } else if (evt.type === "error") {
-      finish(onError, String(evt.detail || "这次没回答好，换个问法试试"));
-    }
-  });
-  const decoder = createUtf8Decoder();
-
-  const pushText = (text) => {
-    if (!text || settled || aborted) return;
-    raw += text;
-    reader.push(text);
-  };
-
-  const options = {
-    url: BASE_URL + "/ai/chat/stream",
-    method: "POST",
-    data: { message, history },
-    dataType: "text",
-    header: {
-      "Content-Type": "application/json",
-      Authorization: getToken() ? `Bearer ${getToken()}` : "",
-    },
-    // 流式整段上限：单条回答远用不到 60s，这里只兜「服务端挂死」
-    timeout: 60000,
-    enableChunked: true,
-    success: (res) => {
-      if (aborted) return;
-      const code = (res && res.statusCode) || 0;
-      if (code >= 400) {
-        const body = res && typeof res.data === "string" && res.data ? res.data : raw;
-        finish(onError, detailFromBody(body) || `请求失败（HTTP ${code}）`);
+    const token = getToken();
+    if (!token) {
+      if (!canRetry) {
+        finish(onError, "登录状态已过期，请稍后重试");
         return;
       }
-      // 不支持分块的环境：整段返回后一次性解析（同一协议，只是没有打字机）
-      if (!usedChunks && res && typeof res.data === "string" && res.data) {
-        pushText(res.data);
+      doLogin()
+        .then(() => start(false))
+        .catch(() => finish(onError, "登录失败，请稍后重试"));
+      return;
+    }
+
+    let usedChunks = false;
+    let raw = ""; // 原始文本：仅保留前 RAW_ERROR_LIMIT 字节用于非 2xx 解析错误体
+
+    const reader = createNdjsonReader((evt) => {
+      if (settled || aborted) return;
+      if (evt.type === "delta") {
+        if (evt.text) onDelta(String(evt.text));
+      } else if (evt.type === "done") {
+        finish(onDone, {
+          reply: String(evt.reply || ""),
+          followups: Array.isArray(evt.followups) ? evt.followups : [],
+        });
+      } else if (evt.type === "error") {
+        finish(onError, String(evt.detail || "这次没回答好，换个问法试试"));
       }
-      reader.flush();
-      finish(onError, "回答中断了，请重试"); // 没等到 done/error 就收尾 = 服务端中途断了
-    },
-    fail: (err) => {
-      if (aborted) return;
-      const msg = (err && err.errMsg) || "";
-      if (/timeout/i.test(msg)) finish(onError, "回复超时了，再问一次试试");
-      else finish(onError, "网络连接失败，请检查网络后重试");
-    },
-  };
-
-  const api = typeof wx !== "undefined" && wx.request ? wx : uni;
-  try {
-    task = api.request(options);
-  } catch (e) {
-    finish(onError, "网络连接失败，请检查网络后重试");
-    return { abort() {} };
-  }
-
-  if (task && typeof task.onChunkReceived === "function") {
-    task.onChunkReceived((res) => {
-      if (aborted || settled) return;
-      usedChunks = true;
-      pushText(decoder.push(res.data));
     });
+    const decoder = createUtf8Decoder();
+
+    const pushText = (text) => {
+      if (!text || settled || aborted) return;
+      if (raw.length < RAW_ERROR_LIMIT) {
+        raw += text.slice(0, RAW_ERROR_LIMIT - raw.length);
+      }
+      reader.push(text);
+    };
+
+    const options = {
+      url: BASE_URL + "/ai/chat/stream",
+      method: "POST",
+      data: { message, history },
+      dataType: "text",
+      header: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      // 流式整段上限：单条回答远用不到 60s，这里只兜「服务端挂死」
+      timeout: 60000,
+      enableChunked: true,
+      success: (res) => {
+        if (aborted || settled) return;
+        const code = (res && res.statusCode) || 0;
+        if (code === 401) {
+          if (!canRetry) {
+            finish(onError, "登录状态已过期，请稍后重试");
+            return;
+          }
+          const currentToken = getToken();
+          if (currentToken && currentToken !== token) {
+            start(false);
+            return;
+          }
+          clearToken();
+          doLogin()
+            .then(() => start(false))
+            .catch(() => finish(onError, "登录失败，请稍后重试"));
+          return;
+        }
+        if (code >= 400) {
+          const body = res && typeof res.data === "string" && res.data ? res.data : raw;
+          finish(onError, detailFromBody(body) || `请求失败（HTTP ${code}）`);
+          return;
+        }
+        // 不支持分块的环境：整段返回后一次性解析（同一协议，只是没有打字机）
+        if (!usedChunks && res && typeof res.data === "string" && res.data) {
+          pushText(res.data);
+        }
+        reader.flush();
+        finish(onError, "回答中断了，请重试"); // 没等到 done/error 就收尾 = 服务端中途断了
+      },
+      fail: (err) => {
+        if (aborted || settled) return;
+        const msg = (err && err.errMsg) || "";
+        if (/timeout/i.test(msg)) finish(onError, "回复超时了，再问一次试试");
+        else finish(onError, "网络连接失败，请检查网络后重试");
+      },
+    };
+
+    const api = typeof wx !== "undefined" && wx.request ? wx : uni;
+    try {
+      task = api.request(options);
+    } catch (e) {
+      finish(onError, "网络连接失败，请检查网络后重试");
+      return;
+    }
+
+    if (task && typeof task.onChunkReceived === "function") {
+      task.onChunkReceived((res) => {
+        if (aborted || settled) return;
+        usedChunks = true;
+        pushText(decoder.push(res.data));
+      });
+    }
   }
+
+  start(true);
 
   return {
     abort() {

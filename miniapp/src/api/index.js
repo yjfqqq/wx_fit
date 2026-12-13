@@ -17,9 +17,6 @@ export const recordApi = {
   listWeight: (params) => http.get("/records/weight", params),
   delWeight: (id) => http.del(`/records/weight/${id}`),
 
-  saveWater: (record_date, amount_ml) => http.put("/records/water", { record_date, amount_ml }),
-  listWater: (params) => http.get("/records/water", params),
-
   addMeal: (data) => http.post("/records/meal", data),
   // 选择食物页多选后一次性入当前餐次：一次提交、一次重算，避免逐条 toast
   addMealBatch: (data) => http.post("/records/meal/batch", data),

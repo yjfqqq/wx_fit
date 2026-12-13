@@ -28,7 +28,7 @@ export function getToken() {
   return uni.getStorageSync("token") || "";
 }
 
-export function setToken(token) {
+function setToken(token) {
   uni.setStorageSync("token", token);
 }
 
@@ -141,41 +141,6 @@ function performLogin() {
   });
 }
 
-/** 上传文件（微信头像等）到后端，返回解析后的 JSON */
-function uploadFile(url, filePath, name = "file") {
-  return new Promise((resolve, reject) => {
-    uni.uploadFile({
-      url: BASE_URL + url,
-      filePath,
-      name,
-      header: { Authorization: getToken() ? `Bearer ${getToken()}` : "" },
-      success: (res) => {
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          try {
-            resolve(JSON.parse(res.data));
-          } catch (e) {
-            resolve(res.data);
-          }
-        } else {
-          let msg = "上传失败";
-          try {
-            const d = JSON.parse(res.data);
-            msg = d.detail || d.message || msg;
-          } catch (e) {
-            /* ignore */
-          }
-          toast(typeof msg === "string" ? msg : "上传失败");
-          reject(new Error(msg));
-        }
-      },
-      fail: (err) => {
-        toast("网络连接失败，请检查网络后重试");
-        reject(err);
-      },
-    });
-  });
-}
-
 export const http = {
   get: (url, data) => request("GET", url, data),
   post: (url, data) => request("POST", url, data),
@@ -183,4 +148,4 @@ export const http = {
   del: (url) => request("DELETE", url),
 };
 
-export { BASE_URL, toast, uploadFile };
+export { BASE_URL };

@@ -125,26 +125,12 @@ const MAX_OFFSET = 8;
 const m = computed(() => report.value?.metrics || {});
 const hasWeight = computed(() => m.value.start_weight != null || m.value.end_weight != null);
 const startWeightText = computed(() => formatWeight(m.value.start_weight));
-const endWeightText = computed(() => formatWeight(m.value.end_weight));
 const latestWeightText = computed(() => formatWeight(m.value.end_weight ?? m.value.start_weight));
 
 const changeValueText = computed(() => {
   const c = m.value.change;
   if (c == null) return latestWeightText.value;
   return Math.abs(weightFromKg(c)).toFixed(1);
-});
-const changeTitle = computed(() => {
-  const c = m.value.change;
-  if (c == null) return "本周最新体重";
-  if (Math.abs(c) < 0.05) return "与周初相比";
-  return c < 0 ? "比周初轻了" : "比周初重了";
-});
-const deltaText = computed(() => {
-  const c = m.value.change;
-  if (c == null) return "";
-  if (Math.abs(c) < 0.05) return "基本持平";
-  const n = Math.abs(weightFromKg(c)).toFixed(1);
-  return `${c < 0 ? "↓" : "↑"} ${n} ${weightUnitLabel.value}`;
 });
 const trendTone = computed(() => {
   const c = m.value.change;
@@ -155,12 +141,6 @@ const trendClass = computed(() => {
   const c = m.value.change;
   if (c == null || Math.abs(c) < 0.05) return "flat";
   return c < 0 ? "down" : "up";
-});
-const trendText = computed(() => {
-  const c = m.value.change;
-  if (c == null) return "本周暂无变化";
-  if (Math.abs(c) < 0.05) return "本周基本持平";
-  return `本周 ${c < 0 ? "-" : "+"}${Math.abs(weightFromKg(c)).toFixed(1)} ${weightUnitLabel.value}`;
 });
 
 const trendIcon = computed(() => (Number(m.value.change || 0) > 0.05 ? "trend-up" : "trend-down"));
@@ -176,19 +156,6 @@ const changeBriefLabel = computed(() => {
   if (c == null) return "本周变化";
   if (Math.abs(c) < 0.05) return "本周持平";
   return c < 0 ? "本周减少" : "本周增加";
-});
-
-const statusText = computed(() => {
-  const c = m.value.change;
-  if (c != null && c < -0.05) return "状态不错";
-  if (c != null && c > 0.05) return "继续调整";
-  if ((m.value.record_days || 0) >= 5) return "记录不错";
-  return "保持节奏";
-});
-const statusTone = computed(() => {
-  const c = m.value.change;
-  if (c != null && c > 0.05) return "warn";
-  return "good";
 });
 
 const targetWeightText = computed(() => formatWeight(user.goal?.target_weight));
@@ -256,44 +223,6 @@ const statRows = computed(() => {
   return rows;
 });
 
-const summaryItems = computed(() => {
-  const x = m.value;
-  const foodDays = Number(x.budget_hit_days || 0);
-  const exerciseCount = Number(x.exercise_count || 0);
-  const avgSteps = Number(x.avg_steps || 0);
-  return [
-    {
-      title: "饮食",
-      icon: "rice-bowl",
-      color: "var(--icon-food)",
-      desc: foodDays > 0 ? `达标 ${foodDays} 天` : (x.avg_intake ? "已有记录" : "待记录"),
-      tone: foodDays >= 4 ? "good" : "mid",
-    },
-    {
-      title: "运动",
-      icon: "run",
-      color: "var(--icon-exercise)",
-      desc: exerciseCount ? `完成 ${exerciseCount} 次` : "本周未记录",
-      tone: exerciseCount >= 3 ? "good" : "mid",
-    },
-    {
-      title: "步数",
-      icon: "walk",
-      color: "var(--icon-exercise)",
-      desc: avgSteps ? `日均 ${Math.round(avgSteps).toLocaleString()}` : "待同步",
-      tone: avgSteps >= 8000 ? "good" : "mid",
-    },
-  ];
-});
-
-const summaryNote = computed(() => {
-  const r = report.value;
-  if (!r) return "";
-  const text = (r.improvements && r.improvements[0]) || (r.highlights && r.highlights[0]) || "继续保持记录，稳定的节奏比短期波动更重要。";
-  return text;
-});
-const goalItems = computed(() => (report.value?.next_goals || []).slice(0, 3));
-
 const aiTitle = computed(() => {
   const c = m.value.change;
   if (c != null && c < -0.05) return "整体节奏稳定，减重方向正确";
@@ -356,7 +285,6 @@ function drawTrendChart() {
       ctx.scale(dpr, dpr);
 
       const STROKE = "#43A889"; // = tokens --color-weight
-      const GRID = "#EFF2F0";
       const padX = 8;
       const padTop = 12;
       const plotW = w - padX * 2;
@@ -715,12 +643,11 @@ onShareAppMessage(() => ({
 
 .hero-card,
 .ai-card {
-  background: #ffffff;
   border: 1rpx solid rgba(24, 33, 30, 0.035);
   border-radius: 32rpx;
   box-shadow: 0 8rpx 28rpx rgba(24, 33, 30, 0.045), 0 2rpx 6rpx rgba(24, 33, 30, 0.02);
 }
-.hero-card { padding: 28rpx; }
+.hero-card { padding: 28rpx; background: #ffffff; }
 .hero-head {
   display: flex;
   align-items: flex-start;

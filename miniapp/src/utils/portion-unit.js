@@ -40,11 +40,6 @@ export function gramsOfUnit(options, key, fallbackGrams = 1) {
   return hit ? hit.grams : fallbackGrams;
 }
 
-export function unitLabelOf(options, key) {
-  const hit = (options || []).find((unit) => unit.key === key);
-  return hit ? hit.label : "克";
-}
-
 export function totalGramsOf(options, key, qty, fallbackGrams = 1) {
   const value = Number(qty);
   if (!Number.isFinite(value) || value <= 0) return 0;

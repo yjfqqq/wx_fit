@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { authApi } from "@/api";
-import { clearToken, doLogin, getToken } from "@/api/request";
+import { doLogin, getToken } from "@/api/request";
 import { BASE_URL } from "@/config";
 
 const staticRoot = BASE_URL.replace(/\/api\/v1\/?$/, "");
@@ -25,7 +25,6 @@ export const useUserStore = defineStore("user", {
     avatarDataUri: "",
   }),
   getters: {
-    isLogin: (s) => !!s.token,
     displayName: (s) => s.profile?.nickname || "运动达人",
     avatarFullUrl: (s) => {
       const u = s.profile?.avatar_url;
@@ -87,22 +86,6 @@ export const useUserStore = defineStore("user", {
       } catch (e) {
         /* 请求失败保留缓存旧头像 */
       }
-    },
-    resetAvatarLocal() {
-      this.avatarDataUri = "";
-      try {
-        uni.removeStorageSync(AVATAR_CACHE_KEY);
-      } catch (e) {}
-    },
-    logout() {
-      clearToken();
-      this.token = "";
-      this.profile = null;
-      this.goal = null;
-      this.avatarDataUri = "";
-      try {
-        uni.removeStorageSync(AVATAR_CACHE_KEY);
-      } catch (e) {}
     },
   },
 });

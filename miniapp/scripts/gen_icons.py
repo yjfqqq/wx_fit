@@ -20,7 +20,7 @@ import urllib.request
 HERE = Path(__file__).resolve().parent
 STATIC = HERE.parent / "src" / "static"
 TABBAR_OUT = STATIC / "tabbar"
-ICON_OUT = STATIC / "icons"
+ICON_OUT = HERE.parent / "assets" / "icons"
 TABBAR_OUT.mkdir(parents=True, exist_ok=True)
 ICON_OUT.mkdir(parents=True, exist_ok=True)
 

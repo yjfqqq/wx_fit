@@ -46,11 +46,11 @@
 
         <!-- 换图入口：拍照和相册都常驻，不能选完一张就只剩相机 -->
         <view class="pr-shot-acts">
-          <button class="pr-mini" :disabled="busy" @click="choose('camera')">
+          <button class="pr-mini" :class="{ 'pr-mini-disabled': busy }" :disabled="busy" @click="choose('camera')">
             <AppIcon name="camera" size="28" variant="brand" />
             <text class="pr-mini-txt">重拍</text>
           </button>
-          <button class="pr-mini" :disabled="busy" @click="choose('album')">
+          <button class="pr-mini" :class="{ 'pr-mini-disabled': busy }" :disabled="busy" @click="choose('album')">
             <AppIcon name="photo" size="28" variant="brand" />
             <text class="pr-mini-txt">从相册换一张</text>
           </button>
@@ -166,7 +166,6 @@ const props = defineProps({
 });
 const emit = defineEmits(["saved"]);
 const mealNames = ["早餐", "午餐", "晚餐", "加餐"];
-const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 const photoPath = ref("");
 const items = ref([]);
@@ -469,7 +468,7 @@ async function save() {
   font-weight: 600;
 }
 .pr-mini::after { border: 0; }
-.pr-mini[disabled] { opacity: 0.45; }
+.pr-mini-disabled { opacity: 0.45; }
 .pr-mini-txt { color: var(--brand); }
 
 /* ---------- 形态三：结果 ---------- */

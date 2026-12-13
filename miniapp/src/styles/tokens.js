@@ -47,59 +47,41 @@ export const cssAliases = {
   "card": "surface",
   "surface": "surface",
   "sheet-bg": "surface",
-  "chart-bg": "surface",
   "on-brand": "surface",
   "surface-2": "surface-soft",
-  "icon-neutral-bg": "surface-soft",
-  "surface-3": "line",
   "line": "line",
-  "ring-track": "line",
   "dot-off": "line",
-  "chart-line": "line",
   "line-strong": "border",
   "ink": "text",
   "ink-2": "text-secondary",
   "icon-neutral": "text-secondary",
   "ink-3": "text-tertiary",
   "up": "text-tertiary",
-  "axis": "text-tertiary",
   "ink-4": "text-disabled",
   "brand": "primary",
   "brand-fill": "primary",
   "brand-600": "primary",
   "grad-brand": "primary",
-  "grad-blue": "primary",
   "down": "primary",
-  "dot-on": "primary",
-  "data-1": "primary",
-  "brand-press": "primary-pressed",
   "brand-deep": "primary-pressed",
   "brand-700": "primary-pressed",
   "brand-tint": "primary-soft",
-  "down-tint": "primary-soft",
   "good-tint": "primary-soft",
-  "brand-tint-50": "primary-pale",
   "brand-300": "trend-secondary",
   "brand-400": "trend-secondary",
-  "brand-light": "trend-secondary",
   "data-2": "trend-secondary",
-  "data-3": "trend-reference",
   "amber": "warning",
   "amber-fill": "warning",
   "warn": "warning",
   "icon-warn": "warning",
   "amber-tint": "warning-soft",
   "warn-tint": "warning-soft",
-  "icon-warn-bg": "warning-soft",
   "red": "danger",
-  "red-fill": "danger",
   "danger": "danger",
   "icon-danger": "danger",
   "red-tint": "danger-soft",
   "danger-tint": "danger-soft",
-  "icon-danger-bg": "danger-soft",
   "blue": "exercise",
-  "blue-fill": "exercise",
   "blue-tint": "exercise-soft",
   "icon-weight": "weight",
   "dot-weight": "weight",
@@ -109,13 +91,8 @@ export const cssAliases = {
   "dot-steps": "exercise",
   "icon-water": "water",
   "icon-ai": "ai",
-  "icon-weight-bg": "weight-soft",
   "icon-food-bg": "food-soft",
-  "icon-exercise-bg": "exercise-soft",
-  "icon-water-bg": "water-soft",
-  "icon-ai-bg": "ai-soft",
-  "grid": "grid",
-  "mask": "mask"
+  "icon-water-bg": "water-soft"
 };
 
 export const T = {
@@ -197,10 +174,6 @@ export const alphaTokens = {
     "primary",
     "0.1"
   ],
-  "text-alpha-0-055": [
-    "text",
-    "0.055"
-  ],
   "text-alpha-0-06": [
     "text",
     "0.06"
@@ -217,25 +190,9 @@ export const alphaTokens = {
     "text",
     "0.72"
   ],
-  "surface-alpha-0-72": [
-    "surface",
-    "0.72"
-  ],
-  "surface-alpha-0-65": [
-    "surface",
-    "0.65"
-  ],
-  "text-alpha-0-08": [
-    "text",
-    "0.08"
-  ],
   "primary-alpha-0-12": [
     "primary",
     "0.12"
-  ],
-  "danger-alpha-0-1": [
-    "danger",
-    "0.1"
   ],
   "text-alpha-0-45": [
     "text",
@@ -253,10 +210,6 @@ export const alphaTokens = {
     "text",
     "0.17"
   ],
-  "text-alpha-0-065": [
-    "text",
-    "0.065"
-  ],
   "primary-alpha-0-22": [
     "primary",
     "0.22"
@@ -264,14 +217,6 @@ export const alphaTokens = {
   "text-alpha-0-07": [
     "text",
     "0.07"
-  ],
-  "primary-alpha-0-20": [
-    "primary",
-    "0.20"
-  ],
-  "text-alpha-0-15": [
-    "text",
-    "0.15"
   ],
   "primary-alpha-0-3": [
     "primary",
@@ -281,37 +226,13 @@ export const alphaTokens = {
     "primary",
     "0.08"
   ],
-  "primary-alpha-0-18": [
-    "primary",
-    "0.18"
-  ],
-  "primary-alpha-0-15": [
-    "primary",
-    "0.15"
-  ],
-  "text-alpha-0-045": [
-    "text",
-    "0.045"
-  ],
-  "primary-alpha-0-14": [
-    "primary",
-    "0.14"
-  ],
   "text-alpha-0-46": [
     "text",
     "0.46"
   ],
-  "text-alpha-0-22": [
-    "text",
-    "0.22"
-  ],
   "primary-alpha-0-24": [
     "primary",
     "0.24"
-  ],
-  "text-alpha-0-12": [
-    "text",
-    "0.12"
   ],
   "text-alpha-0-16": [
     "text",

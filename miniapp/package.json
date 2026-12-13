@@ -9,7 +9,9 @@
     "test:portion-unit": "node --test scripts/test-portion-unit.mjs",
     "test:weight-unit": "node --test scripts/test-weight-unit.mjs",
     "test:chat-stream": "node --test scripts/test-chat-stream.mjs",
-    "test": "node --test scripts/test-food-photo.mjs scripts/test-portion-unit.mjs scripts/test-weight-unit.mjs scripts/test-chat-stream.mjs"
+    "test:food-thumbnail": "node --test scripts/test-food-thumbnail.mjs",
+    "test:exercise-icon": "node --test scripts/test-exercise-icon.mjs",
+    "test": "node --test scripts/test-food-photo.mjs scripts/test-portion-unit.mjs scripts/test-weight-unit.mjs scripts/test-chat-stream.mjs scripts/test-food-thumbnail.mjs scripts/test-exercise-icon.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-alpha-5020520260829001",

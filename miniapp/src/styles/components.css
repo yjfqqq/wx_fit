@@ -43,7 +43,6 @@
 }
 .head-dot.c-green { background: var(--brand); }
 .head-dot.c-amber { background: var(--amber-fill); }
-.head-dot.c-blue { background: var(--blue-fill); }
 
 /* ---------- 按钮：主 / 次级 ---------- */
 .btn {
@@ -97,11 +96,6 @@
   border-color: var(--brand-fill);
   box-shadow: 0 0 0 6rpx var(--color-primary-alpha-0-12);
 }
-/* 错误态 */
-.input.err {
-  border-color: var(--red-fill);
-  box-shadow: 0 0 0 6rpx var(--color-danger-alpha-0-1);
-}
 /* 固定单位后缀，替代占位提示 */
 .unit-suffix {
   position: absolute;
@@ -126,34 +120,6 @@
 .pill.b { color: var(--blue); background: var(--blue-tint); }
 .pill.n { color: var(--ink-3); background: var(--surface-2); }
 
-/* ---------- 分段控件 ---------- */
-.seg {
-  display: flex;
-  background: var(--surface-2);
-  border-radius: var(--r-md);
-  padding: 6rpx;
-  gap: 4rpx;
-}
-.seg-item {
-  flex: 1;
-  font-size: 26rpx;
-  font-weight: 600;
-  color: var(--ink-3);
-  text-align: center;
-  padding: 16rpx 0;
-  border-radius: 18rpx;
-  transition: all var(--d-fast) var(--e-out);
-}
-.seg-item.on { background: var(--card); color: var(--brand); box-shadow: var(--shadow-card); }
-
-/* ---------- 进度条 ---------- */
-.track {
-  height: 16rpx;
-  background: var(--surface-2);
-  border-radius: var(--r-pill);
-  overflow: hidden;
-}
-
 /* ---------- 通用小工具 ---------- */
 .ellipsis {
   overflow: hidden;
@@ -166,66 +132,3 @@
   position: relative;
 }
 .hit::after { content: ""; position: absolute; inset: -12rpx; }
-
-/* ============================================================
-   页面稿沉淀组件（体重 / 记录 / 趋势等）
-   ============================================================ */
-
-/* ---------- 升降徽章：绿色仅作语义信号，不参与品牌表达 ---------- */
-.trend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4rpx;
-  font-size: 22rpx;
-  font-weight: 700;
-  padding: 4rpx 14rpx;
-  border-radius: var(--r-pill);
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-.trend.down { color: var(--down); background: var(--down-tint); }
-.trend.up { color: var(--up); background: var(--surface-2); }
-.trend.flat { color: var(--ink-3); background: var(--surface-2); }
-
-/* 周汇总行内的变化数字（带方向色，无底） */
-.delta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6rpx;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.delta.down { color: var(--down); }
-.delta.up { color: var(--up); }
-.delta.flat { color: var(--ink-3); }
-
-/* ---------- 紧凑列表行（记录页 历史 / 今日已记） ---------- */
-.rec {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  padding: 20rpx 0;
-}
-.rec + .rec { border-top: 1rpx solid var(--line); }
-
-/* ---------- 步进器（体重 ± / 运动时长） ---------- */
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 4rpx;
-  border: 1rpx solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--card);
-  padding: 4rpx;
-}
-.step {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72rpx;
-  height: 72rpx;
-  color: var(--brand);
-  flex: none;
-}
-.step:active { background: var(--brand-tint); border-radius: 16rpx; }

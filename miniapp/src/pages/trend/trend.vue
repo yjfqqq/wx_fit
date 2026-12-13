@@ -217,7 +217,6 @@ import { ref, computed, getCurrentInstance, watch, nextTick } from "vue";
 import { onHide, onShow, onUnload } from "@dcloudio/uni-app";
 import { statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
-import { syncTabBar } from "@/utils/tabbar";
 import { weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
 import AppIcon from "@/components/AppIcon.vue";
 import WeightCalendar from "@/components/calendar/WeightCalendar.vue";
@@ -683,17 +682,6 @@ let calWidth = 0;
 let calHeight = 190;
 let calToken = 0;
 
-// 纵轴取 100 的整数倍上限，刻度干净且柱子不会被压扁
-function niceCalMax() {
-  const vals = calories.value.flatMap((c) => [
-    Number(c?.intake) || 0,
-    Number(c?.burn) || 0,
-  ]);
-  const m = Math.max(...vals, 100);
-  const steps = [100, 200, 300, 400, 600, 800, 1000, 1500, 2000];
-  return steps.find((s) => s >= m) || Math.ceil(m / 1000) * 1000;
-}
-
 function buildCalOpts() {
   // Fresh Mint：摄入橙、消耗蓝，双色实心柱。
   const c = {
@@ -870,7 +858,6 @@ async function load() {
 }
 
 onShow(() => {
-  syncTabBar("pages/trend/trend");
   applyTheme();
   load();
   // 从日历跳去补记、保存后返回：刷新日历当前月份（缓存已失效）
@@ -1027,7 +1014,6 @@ defineExpose({ load });
   flex-shrink: 0;
   &.c-green { background: var(--brand); }
   &.c-amber { background: var(--amber-fill); }
-  &.c-blue  { background: var(--blue-fill); }
   &.c-ai    { background: var(--grad-brand); }
 }
 .card-title {

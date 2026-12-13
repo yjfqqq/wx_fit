@@ -6,7 +6,7 @@ import { test } from "node:test";
 const utilCode = readFileSync(new URL("../src/utils/portion-unit.js", import.meta.url), "utf8");
 const utils = vm.runInNewContext(
   utilCode.replaceAll("export ", "")
-    + "\n;({GRAM_KEY,roundGrams,roundCount,unitOptionsOf,gramsOfUnit,unitLabelOf,totalGramsOf,quantityAfterSwitch})"
+    + "\n;({GRAM_KEY,roundGrams,roundCount,unitOptionsOf,gramsOfUnit,totalGramsOf,quantityAfterSwitch})"
 );
 
 // 韭菜盒子：小 100g / 中 130g / 大 170g。用户就是在这个食物上发现「切档位数量会变」的。
@@ -29,8 +29,6 @@ test("单位列表：克永远第一，其余是量词 × 小中大", () => {
   assert.deepEqual(keysOf(options), ["g", "小", "中", "大"]);
   assert.deepEqual(labelsOf(options), ["克", "个(小)", "个(中)", "个(大)"]);
   assert.equal(options[0].grams, 1);
-  assert.equal(utils.unitLabelOf(options, "中"), "个(中)");
-  assert.equal(utils.unitLabelOf(options, "g"), "克");
 });
 
 test("没有 unit_sizes 的旧数据退回单一「中」档，不会崩", () => {

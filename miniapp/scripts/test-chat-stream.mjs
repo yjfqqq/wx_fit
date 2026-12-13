@@ -5,12 +5,12 @@ import { test } from "node:test";
 
 const source = readFileSync(new URL("../src/services/chat-stream.js", import.meta.url), "utf8");
 
-/** 以 vm 加载模块（剥掉 import，注入桩），只取纯函数用于测试 */
-function load() {
+/** 以 vm 加载模块（剥掉 import，注入桩），取纯函数与 streamChat 用于测试 */
+function load(globals = {}) {
   const code = source.replace(/^import .*;$/gm, "");
   return vm.runInNewContext(
-    code.replaceAll("export ", "") + "\n;({ createUtf8Decoder, createNdjsonReader })",
-    { console }
+    code.replaceAll("export ", "") + "\n;({ createUtf8Decoder, createNdjsonReader, streamChat })",
+    { console, ...globals }
   );
 }
 
@@ -100,4 +100,56 @@ test("端到端：逐字节切分也能完整还原 delta 与 done（含换行�
   assert.ok(done);
   assert.equal(done.reply, "你好，世界\n· 第二行");
   assert.deepEqual([...done.followups], ["然后呢？"]); // 跨 realm：先展开再比
+});
+
+test("streamChat：401 过期自动重登并重试一次，新 token 正常完成对话", async () => {
+  let token = "expired-token";
+  let clearCalls = 0;
+  let loginCalls = 0;
+  const authHeaders = [];
+  const { streamChat } = load({
+    BASE_URL: "https://api.example.com/api/v1",
+    getToken: () => token,
+    clearToken: () => {
+      clearCalls += 1;
+      token = "";
+    },
+    doLogin: async () => {
+      loginCalls += 1;
+      token = "fresh-token";
+    },
+    wx: {
+      request(opts) {
+        authHeaders.push(opts.header.Authorization);
+        if (authHeaders.length === 1) {
+          queueMicrotask(() => opts.success({ statusCode: 401, data: '{"detail":"Unauthorized"}' }));
+        } else {
+          queueMicrotask(() =>
+            opts.success({
+              statusCode: 200,
+              data: '{"type":"delta","text":"续登成功"}\n{"type":"done","reply":"续登成功","followups":[]}\n',
+            })
+          );
+        }
+        return { abort() {} };
+      },
+    },
+  });
+
+  const deltas = [];
+  const result = await new Promise((resolve, reject) => {
+    streamChat({
+      message: "你好",
+      history: [],
+      onDelta: (t) => deltas.push(t),
+      onDone: resolve,
+      onError: (e) => reject(new Error(e)),
+    });
+  });
+
+  assert.equal(clearCalls, 1);
+  assert.equal(loginCalls, 1);
+  assert.deepEqual(authHeaders, ["Bearer expired-token", "Bearer fresh-token"]);
+  assert.equal(deltas.join(""), "续登成功");
+  assert.equal(result.reply, "续登成功");
 });

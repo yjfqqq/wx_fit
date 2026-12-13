@@ -235,7 +235,6 @@ import { onShow } from "@dcloudio/uni-app";
 import { authApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
-import { today } from "@/utils/date";
 import {
   WEIGHT_UNIT_JIN,
   WEIGHT_UNIT_KG,
@@ -249,7 +248,6 @@ import AppIcon from "@/components/AppIcon.vue";
 import T from "@/styles/tokens";
 
 const user = useUserStore();
-const todayStr = today(); // 本地时区的今天（toISOString 是 UTC，凌晨会差一天）
 
 const activityLabels = ["久坐少动", "轻度活动", "中度活动", "高活动量", "运动员级"];
 
@@ -296,10 +294,6 @@ const healthSummary = computed(() => {
   const p = plan.value;
   if (!p || p.bmi == null) return "补全身高体重后生成";
   return `BMI ${p.bmi}${p.bmi_level ? " · " + p.bmi_level : ""}`;
-});
-const lostText = computed(() => {
-  const v = overview.value?.total_lost;
-  return v == null ? "--" : Number(v).toFixed(1);
 });
 
 // 微信 chooseAvatar 回调：用户从官方面板选了头像（含微信头像 / 相册 / 拍照），立即上传保存
@@ -457,9 +451,6 @@ function changeWeightUnit(unit) {
   if (weightUnit.value === unit) return;
   setWeightUnit(unit);
   uni.showToast({ title: `已切换为${weightUnitLabel.value}`, icon: "none" });
-}
-function goCustom() {
-  uni.navigateTo({ url: "/pages/record/food-custom" });
 }
 function goHealth() {
   uni.navigateTo({ url: "/pages/profile/health" });

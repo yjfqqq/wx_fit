@@ -1,8 +1,27 @@
 // Fresh Mint v3: generate CSS and native tab-bar tokens from the shared palette.
 // Run from any directory: node miniapp/scripts/generate-color-tokens.mjs
 import { readFile, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { colors, cssAliases, alphaTokens, alpha } from "../src/styles/tokens.js";
-import pngjs from "pngjs";
+
+function loadPngjs() {
+  const require = createRequire(import.meta.url);
+  try {
+    return require("pngjs");
+  } catch {
+    // pnpm 严格隔离下从 .pnpm 中定位 pngjs
+    const pnpmDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../node_modules/.pnpm");
+    if (existsSync(pnpmDir)) {
+      const hit = readdirSync(pnpmDir).find((name) => name.startsWith("pngjs@"));
+      if (hit) return require(path.join(pnpmDir, hit, "node_modules/pngjs"));
+    }
+    throw new Error("未找到 pngjs，请先安装依赖。");
+  }
+}
+const pngjs = loadPngjs();
 
 const declarations = Object.entries(colors).map(([name, value]) => `  --color-${name}: ${value};`);
 for (const [name, [base, opacity]] of Object.entries(alphaTokens)) {
@@ -14,17 +33,19 @@ await writeFile(new URL("../src/styles/tokens.css", import.meta.url), `${header}
 await writeFile(new URL("../src/custom-tab-bar/tokens.wxss", import.meta.url), `${header}.tb {\n${declarations.join("\n")}\n}\n`);
 
 // Native navigation/page metadata require literal colors instead of CSS variables.
+// 只同步 globalStyle 与 tabBar，保留各页在 pages[] 中定制的渐变头背景色（如 #E8F6F0）。
 const pagesUrl = new URL("../src/pages.json", import.meta.url);
 let pages = await readFile(pagesUrl, "utf8");
-pages = pages.replace(/("(?:navigationBarBackgroundColor|backgroundColor)":\s*")[^"]+("[\s,])/g,
-  (match, before, after) => before + (match.includes('"backgroundColor": "#FFFFFF"') ? colors.surface : colors.bg) + after);
-pages = pages.replace(/("selectedColor":\s*")[^"]+"/, `$1${colors.primary}"`)
+pages = pages
+  .replace(/("globalStyle":\s*\{[\s\S]*?"navigationBarBackgroundColor":\s*")[^"]+(")/, `$1${colors.bg}$2`)
+  .replace(/("globalStyle":\s*\{[\s\S]*?"backgroundColor":\s*")[^"]+(")/, `$1${colors.bg}$2`)
+  .replace(/("selectedColor":\s*")[^"]+"/, `$1${colors.primary}"`)
   .replace(/("color":\s*")[^"]+"/, `$1${colors["text-tertiary"]}"`);
 await writeFile(pagesUrl, pages);
 
 // Native tab-bar uses PNG assets. Recolor RGB only; preserve every alpha pixel
 // and original dimensions, so icon shape, alignment and animation do not change.
-for (const name of ["today", "record", "ai", "trend", "profile"]) {
+for (const name of ["today", "record", "ai", "profile"]) {
   for (const [variant, color] of [["brand", colors.primary], ["gray", colors["text-tertiary"]]]) {
     const url = new URL(`../src/static/tabbar/tab_${name}_${variant}.png`, import.meta.url);
     const png = pngjs.PNG.sync.read(await readFile(url));
@@ -36,14 +57,14 @@ for (const name of ["today", "record", "ai", "trend", "profile"]) {
   }
 }
 
-// AppIcon 的 PNG 兜底底色：把注册表选中的形状文件按语义色重新着色
+// AppIcon 的源 PNG 底色：把注册表选中的形状文件按语义色重新着色（源文件存于 miniapp/assets/icons，不打入小程序主包）
 for (const [name, color] of Object.entries({
   "calendar-week_brand": colors.primary,
   "flame_amber-deep": colors.food,
   "run_default": colors.exercise,
   "bolt_default": colors["text-secondary"],
 })) {
-  const url = new URL(`../src/static/icons/${name}.png`, import.meta.url);
+  const url = new URL(`../assets/icons/${name}.png`, import.meta.url);
   const png = pngjs.PNG.sync.read(await readFile(url));
   const rgb = color.slice(1).match(/../g).map((part) => parseInt(part, 16));
   for (let i = 0; i < png.data.length; i += 4) {

@@ -15,14 +15,6 @@ export function addDays(dateStr, n) {
   return fmt(d);
 }
 
-export function daysAgo(n) {
-  return addDays(today(), -n);
-}
-
-export function monthOf(dateStr) {
-  return dateStr.slice(0, 7);
-}
-
 export function weekdayCN(dateStr) {
   const d = new Date(dateStr + "T00:00:00");
   return "日一二三四五六"[d.getDay()];
@@ -47,7 +39,7 @@ export function daysInMonth(year, month) {
 }
 
 /** 星期几（周一 = 0 … 周日 = 6），中国习惯周一为一周第一天 */
-export function mondayIndex(dateStr) {
+function mondayIndex(dateStr) {
   const d = new Date(dateStr + "T00:00:00");
   return (d.getDay() + 6) % 7;
 }

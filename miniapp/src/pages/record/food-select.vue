@@ -24,7 +24,7 @@
       <input
         class="search-input"
         v-model="keyword"
-        placeholder="搜索食物"
+        :placeholder="activeTab === 'daily' ? '搜索食物、别名或拼音' : '搜索食物'"
         placeholder-class="search-ph"
         confirm-type="search"
         maxlength="32"
@@ -76,35 +76,41 @@
         :key="f.key"
         class="row"
         :class="{ sel: !!selected[f.key] }"
+        hover-class="row-hover"
+        :hover-stay-time="100"
         @click="onRowTap(f)"
       >
-        <!-- 图片：有就用真实图，没有用项目统一的食物占位图 -->
-        <image v-if="f.image" :src="f.image" class="row-img" mode="aspectFill" />
-        <view v-else class="row-img ph" :class="{ 'ph-custom': f.is_custom }">
-          <AppIcon name="tools-kitchen-2" size="44" color="var(--icon-food)" />
+        <!-- 图片：优先真实/本地高频缩略图，无图时按食物分类展示专属图标与底色 -->
+        <image v-if="f.image" :src="f.image" class="row-img row-img-photo" mode="aspectFill" lazy-load />
+        <view v-else class="row-img ph" :style="{ background: f.placeholder.bg }">
+          <AppIcon :name="f.placeholder.icon" size="42" :color="f.placeholder.color" />
         </view>
 
         <view class="row-main">
-          <view class="row-name-wrap">
+          <view class="row-title-line">
             <text class="row-name ellipsis">{{ f.name }}</text>
-            <!-- 收藏与选择完全独立：点星星只切收藏，stopPropagation 阻止冒泡到整行 -->
-            <view
-              class="row-star hit"
-              :class="{ on: isFav(f.key) }"
-              :aria-label="isFav(f.key) ? '取消常吃' : '加入常吃'"
-              @click.stop="toggleFavorite(f)"
-            >
-              <AppIcon name="star" size="34" :variant="isFav(f.key) ? 'amber' : 'default'" />
-            </view>
+            <text v-if="f.sub" class="row-cat">{{ f.sub }}</text>
           </view>
-          <text class="row-sub ellipsis">{{ f.sub }}</text>
+          <view class="row-meta-line">
+            <text class="row-kcal-num num">{{ f.kcalPer100 }}</text>
+            <text class="row-kcal-unit">千卡/100g</text>
+            <text v-if="selected[f.key]" class="row-picked num">已选 {{ selected[f.key].amount_g }}g</text>
+          </view>
         </view>
 
-        <view class="row-right">
-          <text class="row-kcal num">{{ f.kcalText }}</text>
+        <view class="row-actions">
+          <!-- 收藏与选择完全独立：点星星只切收藏，stopPropagation 阻止冒泡到整行 -->
+          <view
+            class="row-star hit"
+            :class="{ on: isFav(f.key) }"
+            :aria-label="isFav(f.key) ? '取消常吃' : '加入常吃'"
+            @click.stop="toggleFavorite(f)"
+          >
+            <AppIcon name="star" size="34" :variant="isFav(f.key) ? 'amber' : 'default'" />
+          </view>
           <view class="row-add" :class="{ on: !!selected[f.key] }">
             <AppIcon v-if="selected[f.key]" name="check" size="26" variant="white" />
-            <AppIcon v-else name="plus" size="30" variant="green" />
+            <AppIcon v-else name="plus" size="28" variant="brand" />
           </view>
         </view>
       </view>
@@ -114,7 +120,10 @@
         <text>{{ loadingMore ? "加载中…" : "加载更多" }}</text>
       </view>
 
-      <view v-if="!visibleList.length" class="empty">
+      <view v-if="activeTab === 'daily' && loadingDaily" class="empty">
+        <text class="empty-s">加载中…</text>
+      </view>
+      <view v-else-if="!visibleList.length" class="empty">
         <text class="empty-t">{{ emptyTitle }}</text>
         <text class="empty-s">{{ emptySub }}</text>
       </view>
@@ -124,8 +133,15 @@
   <!-- ============ 底部固定操作栏（份量弹层打开时隐藏） ============ -->
   <view class="bar" v-show="!portionSheet">
     <view class="bar-sum">
-      <text class="bs-l">已选 {{ selectedCount }} 种</text>
-      <text class="bs-v num">预计 {{ totalKcal }} 千卡<text class="bs-meal"> · 加入{{ mealLabel }}</text></text>
+      <view class="bs-top">
+        <text class="bs-l">已选 {{ selectedCount }} 种</text>
+        <text class="bs-meal">加入{{ mealLabel }}</text>
+      </view>
+      <view class="bs-val-row">
+        <text class="bs-prefix">预计</text>
+        <text class="bs-num num" :class="{ on: selectedCount > 0 }">{{ totalKcal }}</text>
+        <text class="bs-unit">千卡</text>
+      </view>
     </view>
     <view class="bar-btn" :class="{ off: !selectedCount }" @click="addSelected">
       <text>{{ adding ? "添加中…" : selectedCount ? `添加 ${selectedCount} 种` : "添加" }}</text>
@@ -135,6 +151,7 @@
   <!-- ============ 份量弹层：先填克数再加入（数字键盘 + 份/克切换） ============ -->
   <view v-if="portionSheet" class="pm-mask" @click="closePortion" @touchmove.stop.prevent="pmNoop">
     <view class="pm-panel" @click.stop>
+      <view class="pm-handle" />
       <view class="pm-head">
         <view class="pm-head-ph" />
         <text class="pm-title ellipsis">{{ portionSheet.f.name }}</text>
@@ -195,11 +212,12 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { onLoad, onShow } from "@dcloudio/uni-app";
+import { onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { foodApi, recordApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { today } from "@/utils/date";
 import { GRAM_KEY, unitOptionsOf, quantityAfterSwitch, totalGramsOf } from "@/utils/portion-unit";
+import { resolveFoodImage, resolveFoodPlaceholder } from "@/utils/food-thumbnail";
 import { setTabBarHidden } from "@/utils/tabbar";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -259,8 +277,9 @@ const appliedKeyword = ref("");
 let searchTimer = null;
 
 const loadingMore = ref(false);
+const loadingDaily = ref(false);
 const adding = ref(false);
-// 上一页实际返回的条数：/foods 的 total 把自定义食物也算进去了，不能用它判断是否还有下一页
+// 只统计系统食物，避免自定义条目撑满最后一页。
 const dailyLastCount = ref(0);
 let loaded = false;
 
@@ -279,12 +298,13 @@ const totalKcal = computed(() =>
 function normFood(f) {
   const source = f.is_custom ? "custom" : "system";
   const amount = Number(f.unit_weight_g) || 100;
+  const category = f.category || "自定义";
   return {
     key: foodKey(source, f.id),
     source,
     ref_id: f.id,
     name: f.name,
-    category: f.category || "自定义",
+    category,
     is_custom: !!f.is_custom,
     calories_per_100g: Number(f.calories_per_100g) || 0,
     carbs100: Number(f.carbs) || 0,
@@ -293,7 +313,8 @@ function normFood(f) {
     common_unit: f.common_unit || "克",
     unit_weight_g: amount,
     unit_sizes: Array.isArray(f.unit_sizes) ? f.unit_sizes : [],
-    image: f.image || f.image_url || f.imageUrl || "",
+    image: resolveFoodImage(f, source),
+    placeholder: resolveFoodPlaceholder(category, !!f.is_custom),
     amount_g: amount,
     kcal: Math.round(((Number(f.calories_per_100g) || 0) * amount) / 100),
     favorite_id: null,
@@ -303,12 +324,13 @@ function normFood(f) {
 /** 常吃（/foods/favorites/detail）：份量取用户收藏时记下的常用份量 */
 function normFav(d) {
   const amount = Number(d.amount_g) || Number(d.unit_weight_g) || 100;
+  const category = d.category || "自定义";
   return {
     key: foodKey(d.source, d.ref_id),
     source: d.source,
     ref_id: d.ref_id,
     name: d.name || "（已删除）",
-    category: d.category || "自定义",
+    category,
     is_custom: d.source === "custom",
     calories_per_100g: Number(d.calories_per_100g) || 0,
     carbs100: Number(d.carbs) || 0,
@@ -317,7 +339,8 @@ function normFav(d) {
     common_unit: d.unit_name || d.common_unit || "克",
     unit_weight_g: Number(d.unit_weight_g) || amount,
     unit_sizes: Array.isArray(d.unit_sizes) ? d.unit_sizes : [],
-    image: "",
+    image: resolveFoodImage(d, d.source),
+    placeholder: resolveFoodPlaceholder(category, d.source === "custom"),
     amount_g: amount,
     kcal: Number(d.kcal) || Math.round(((Number(d.calories_per_100g) || 0) * amount) / 100),
     favorite_id: d.favorite_id,
@@ -331,6 +354,7 @@ function decorate(item) {
   return {
     ...item,
     sub: item.category,
+    kcalPer100: per100,
     kcalText: `${per100} 千卡/100g`,
   };
 }
@@ -345,7 +369,8 @@ const visibleList = computed(() => {
   else if (activeTab.value === "daily") base = dailyCards.value;
   else base = customCards.value;
   const kw = appliedKeyword.value.trim().toLowerCase();
-  if (!kw) return base;
+  // 日常由服务端匹配别名和拼音，再按中文名称过滤会丢掉这些结果。
+  if (activeTab.value === "daily" || !kw) return base;
   return base.filter((x) => (x.name || "").toLowerCase().includes(kw));
 });
 
@@ -416,7 +441,15 @@ async function loadCustom() {
   }
 }
 
+// 快速切换分类或连续搜索时，只接收最后一次请求。
+let dailyRequest = 0;
 async function loadDaily(page = 1, append = false) {
+  const request = ++dailyRequest;
+  if (!append) {
+    loadingDaily.value = true;
+    dailyList.value = [];
+    dailyLastCount.value = 0;
+  }
   try {
     const res = await foodApi.search({
       keyword: appliedKeyword.value.trim(),
@@ -424,15 +457,17 @@ async function loadDaily(page = 1, append = false) {
       page,
       size: DAILY_SIZE,
     });
+    if (request !== dailyRequest) return;
     const raw = (res && res.items) || [];
     // /foods 会把自定义食物一起返回，日常 Tab 只留系统食物
     const items = raw.filter((f) => !f.is_custom);
     dailyList.value = append ? dailyList.value.concat(items) : items;
-    dailyLastCount.value = raw.length;
+    dailyLastCount.value = items.length;
     dailyPage.value = page;
   } catch (e) {
-    dailyLastCount.value = 0;
-    if (!append) dailyList.value = [];
+    if (request === dailyRequest) dailyLastCount.value = 0;
+  } finally {
+    if (request === dailyRequest) loadingDaily.value = false;
   }
 }
 
@@ -465,6 +500,13 @@ onShow(() => {
   if (!loaded) return; // 首次进入由 onLoad 的 loadAll 负责
   loadFavorites();
   loadCustom();
+});
+
+onUnload(() => {
+  if (searchTimer) {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+  }
 });
 
 function loadMoreDaily() {
@@ -726,7 +768,7 @@ async function addSelected() {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  padding: 0 var(--pad-x) calc(200rpx + env(safe-area-inset-bottom));
+  padding: 0 var(--pad-x) calc(208rpx + env(safe-area-inset-bottom));
   background: var(--bg);
   box-sizing: border-box;
 }
@@ -737,7 +779,7 @@ async function addSelected() {
   top: 0;
   z-index: 20;
   margin: 0 calc(-1 * var(--pad-x));
-  padding: 24rpx var(--pad-x) 16rpx;
+  padding: 16rpx var(--pad-x) 18rpx;
   background: var(--bg);
 }
 
@@ -751,24 +793,24 @@ async function addSelected() {
   display: flex;
   gap: 6rpx;
   padding: 6rpx;
-  background: var(--surface-2);
-  border-radius: var(--r-md);
+  background: var(--line);
+  border-radius: 22rpx;
 }
 .ftab {
   flex: 1;
   min-width: 0;
   text-align: center;
-  padding: 16rpx 0;
+  padding: 14rpx 0;
   font-size: 27rpx;
   font-weight: 600;
-  color: var(--ink-3);
-  border-radius: 16rpx;
+  color: var(--ink-2);
+  border-radius: 17rpx;
   transition: all var(--d-fast) var(--e-out);
   &.on {
     background: var(--surface);
     color: var(--brand-600);
     font-weight: 700;
-    box-shadow: 0 2rpx 6rpx var(--color-text-alpha-0-05);
+    box-shadow: 0 4rpx 12rpx var(--color-text-alpha-0-06);
   }
 }
 
@@ -776,61 +818,63 @@ async function addSelected() {
 .search {
   display: flex;
   align-items: center;
-  gap: 12rpx;
-  height: 80rpx;
-  margin-top: 20rpx;
-  padding: 0 22rpx;
+  gap: 14rpx;
+  height: 78rpx;
+  margin-top: 18rpx;
+  padding: 0 24rpx;
   background: var(--surface);
   border: 1rpx solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: 22rpx;
+  box-shadow: var(--shadow-card);
 }
 .search-input {
   flex: 1;
   min-width: 0;
   height: 100%;
   font-size: 27rpx;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .search-ph {
   color: var(--ink-3);
 }
 .search-clear {
-  width: 44rpx;
-  height: 44rpx;
+  width: 40rpx;
+  height: 40rpx;
   border-radius: 50%;
   background: var(--surface-2);
   color: var(--ink-3);
-  font-size: 30rpx;
-  line-height: 40rpx;
+  font-size: 28rpx;
+  line-height: 38rpx;
   text-align: center;
   flex: none;
 }
 
-/* ============ 日常分类：横向滚动不换行 ============ */
+/* ============ 日常分类：全宽横向滚动不换行，两侧自然留白不生硬截断 ============ */
 .cats {
-  width: 100%;
-  margin-top: 16rpx;
+  width: calc(100% + 2 * var(--pad-x));
+  margin: 16rpx calc(-1 * var(--pad-x)) 0;
   white-space: nowrap;
 }
 .cats-inner {
   display: inline-flex;
   gap: 12rpx;
-  padding: 4rpx 0;
+  padding: 4rpx var(--pad-x);
 }
 .cat {
   flex: none;
   padding: 10rpx 26rpx;
   font-size: 24rpx;
   font-weight: 600;
-  color: var(--ink-3);
+  color: var(--ink-2);
   background: var(--surface);
   border: 1rpx solid var(--line);
   border-radius: var(--r-pill);
   transition: all var(--d-fast) var(--e-out);
   &.on {
     background: var(--brand-tint);
-    border-color: var(--brand-400);
+    border-color: var(--color-primary-alpha-0-3);
     color: var(--brand-600);
+    font-weight: 700;
   }
 }
 
@@ -838,17 +882,24 @@ async function addSelected() {
 .ce {
   display: flex;
   align-items: center;
-  gap: 18rpx;
-  margin-top: 20rpx;
+  gap: 20rpx;
+  margin-top: 8rpx;
+  margin-bottom: 20rpx;
   padding: 24rpx 26rpx;
   background: var(--surface);
-  border: 1rpx dashed var(--surface-3);
-  border-radius: var(--r-md);
+  border: 1rpx dashed var(--brand-300);
+  border-radius: 28rpx;
+  box-shadow: var(--shadow-card);
+  transition: transform var(--d-fast) var(--e-out), opacity var(--d-fast) var(--e-out);
+  &:active {
+    opacity: 0.88;
+    transform: scale(0.99);
+  }
 }
 .ce-plus {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 18rpx;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 20rpx;
   background: var(--brand-tint);
   display: flex;
   align-items: center;
@@ -861,9 +912,9 @@ async function addSelected() {
 }
 .ce-title {
   display: block;
-  font-size: 28rpx;
+  font-size: 29rpx;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .ce-sub {
   display: block;
@@ -872,29 +923,32 @@ async function addSelected() {
   color: var(--ink-3);
 }
 
-/* ============ 食物列表：整块白底 + 行分隔线 ============ */
+/* ============ 食物列表：整块白底卡片 + 清晰层次 ============ */
 .list {
-  margin-top: 20rpx;
+  margin-top: 6rpx;
   background: var(--surface);
-  border-radius: 24rpx;
-  padding: 8rpx 20rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 32rpx;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 .row {
-  position: relative; /* 星标以整行为定位基准，不随千卡文字宽度摆动 */
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 20rpx 0;
+  gap: 22rpx;
+  padding: 24rpx 24rpx;
   background: transparent;
-  border-bottom: 1rpx solid var(--surface-2);
+  border-bottom: 1rpx solid var(--line);
   transition: background var(--d-fast) var(--e-out);
   &:last-child {
     border-bottom: none;
   }
-  /* 选中态只由右侧「✓」圆钮（.row-add.on 实色品牌绿）表达，整行不再铺绿底 */
   &.sel {
     background: transparent;
   }
+}
+.row-hover {
+  background: var(--surface-2);
 }
 .row-img {
   width: 88rpx;
@@ -902,115 +956,140 @@ async function addSelected() {
   border-radius: 22rpx;
   flex: none;
   display: block;
+  box-sizing: border-box;
   background: var(--surface-2);
+}
+.row-img-photo {
+  border: 1rpx solid var(--line);
 }
 .row-img.ph {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-2);
-}
-.row-img.ph.ph-custom {
-  background: var(--warn-tint);
+  background: var(--icon-food-bg);
 }
 .row-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
 }
-/* 收藏星标钉死在名称区右端：任何行都在同一位置 */
-.row-name-wrap {
+.row-title-line {
   display: flex;
   align-items: center;
+  gap: 10rpx;
+  min-width: 0;
 }
 .row-name {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  padding-right: 110rpx; /* 给星标区让位：名字再长也在星标前截断 */
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink);
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.row-star {
-  position: absolute;
-  right: 200rpx;
-  top: 50%;
-  transform: translateY(-50%);
+.row-cat {
   flex: none;
-  width: 52rpx;
-  height: 52rpx;
+  font-size: 20rpx;
+  font-weight: 500;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  padding: 3rpx 12rpx;
+  border-radius: var(--r-pill);
+  line-height: 1.3;
+}
+.row-meta-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6rpx;
+}
+.row-kcal-num {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-2);
+  line-height: 1.2;
+}
+.row-kcal-unit {
+  font-size: 22rpx;
+  color: var(--ink-3);
+  line-height: 1.2;
+}
+.row-picked {
+  margin-left: 8rpx;
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  color: var(--brand-600);
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.row-star {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.55;
+  opacity: 0.45;
+  transition: opacity var(--d-fast) var(--e-out), background var(--d-fast) var(--e-out);
   &.on {
     opacity: 1;
+    background: var(--amber-tint);
   }
 }
-.row-sub {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 22rpx;
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.row-right {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10rpx;
-}
-.row-kcal {
-  flex: none;
-  white-space: nowrap;
-  font-size: 24rpx;
-  font-weight: 700;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-/* + / ✓：本次是否加入当前餐次，与右上角 ★ 收藏互不干扰 */
+/* + / ✓：本次是否加入当前餐次，与收藏星标水平居中对齐 */
 .row-add {
-  width: 52rpx;
-  height: 52rpx;
+  width: 56rpx;
+  height: 56rpx;
   border-radius: 50%;
   background: var(--brand-tint);
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  transition: background var(--d-fast) var(--e-out);
+  transition: background var(--d-fast) var(--e-out), transform var(--d-fast) var(--e-out);
   &.on {
     background: var(--brand-600);
+    box-shadow: 0 4rpx 12rpx var(--color-primary-alpha-0-26);
   }
 }
 
 .more {
-  padding: 24rpx 0;
+  padding: 26rpx 0;
   text-align: center;
-  font-size: 24rpx;
+  font-size: 25rpx;
   color: var(--brand-600);
   font-weight: 600;
+  border-top: 1rpx solid var(--line);
 }
 
 .empty {
-  padding: 80rpx 0;
+  padding: 96rpx 32rpx;
   text-align: center;
 }
 .empty-t {
   display: block;
-  font-size: 28rpx;
+  font-size: 29rpx;
   font-weight: 600;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .empty-s {
   display: block;
   margin-top: 10rpx;
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-3);
 }
 
@@ -1024,53 +1103,79 @@ async function addSelected() {
   display: flex;
   align-items: center;
   gap: 24rpx;
-  padding: 18rpx var(--pad-x);
-  padding-bottom: calc(18rpx + env(safe-area-inset-bottom));
+  padding: 20rpx var(--pad-x);
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1rpx solid var(--line);
-  box-shadow: 0 -8rpx 24rpx var(--color-text-alpha-0-06);
+  box-shadow: 0 -8rpx 28rpx var(--color-text-alpha-0-06);
 }
 .bar-sum {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+.bs-top {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
 }
 .bs-l {
-  display: block;
   font-size: 22rpx;
   color: var(--ink-3);
-}
-.bs-v {
-  display: block;
-  margin-top: 4rpx;
-  font-size: 30rpx;
-  font-weight: 700;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
 }
 .bs-meal {
-  font-size: 22rpx;
-  font-weight: 500;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--brand-600);
+  background: var(--brand-tint);
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+  line-height: 1.4;
+}
+.bs-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+}
+.bs-prefix,
+.bs-unit {
+  font-size: 23rpx;
   color: var(--ink-3);
+}
+.bs-num {
+  font-size: 36rpx;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.15;
+  &.on {
+    color: var(--brand-600);
+  }
 }
 .bar-btn {
   flex: none;
-  min-width: 280rpx;
+  min-width: 256rpx;
   height: 88rpx;
-  padding: 0 32rpx;
-  border-radius: var(--r-md);
+  padding: 0 36rpx;
+  border-radius: var(--r-pill);
   background: var(--brand-600);
   color: var(--on-brand);
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity var(--d-fast) var(--e-out);
+  box-shadow: var(--shadow-btn);
+  transition: opacity var(--d-fast) var(--e-out), transform var(--d-fast) var(--e-out), background var(--d-fast) var(--e-out);
   &:active {
-    opacity: 0.88;
+    opacity: 0.9;
+    transform: scale(0.98);
   }
   &.off {
-    background: var(--surface-3);
+    background: var(--surface-2);
+    color: var(--ink-4);
+    box-shadow: none;
   }
 }
 
@@ -1086,9 +1191,16 @@ async function addSelected() {
 .pm-panel {
   width: 100%;
   background: var(--card);
-  border-radius: 36rpx 36rpx 0 0;
-  padding: 24rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+  border-radius: 40rpx 40rpx 0 0;
+  padding: 16rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
+}
+.pm-handle {
+  width: 68rpx;
+  height: 8rpx;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  margin: 0 auto 14rpx;
 }
 .pm-head {
   display: flex;
@@ -1101,7 +1213,7 @@ async function addSelected() {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 52rpx;
+  font-size: 48rpx;
   color: var(--ink-3);
   line-height: 1;
 }
@@ -1119,14 +1231,16 @@ async function addSelected() {
 }
 .pm-nutri {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
-  margin-top: 24rpx;
-  padding-bottom: 24rpx;
-  border-bottom: 1rpx solid var(--line);
+  gap: 12rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 16rpx;
+  background: var(--surface-2);
+  border-radius: 24rpx;
 }
 .pn-item {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1134,13 +1248,13 @@ async function addSelected() {
   min-width: 0;
 }
 .pn-b {
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
 }
 .pn-s {
-  font-size: 22rpx;
+  font-size: 21rpx;
   color: var(--ink-3);
 }
 .pm-input {
@@ -1148,7 +1262,7 @@ async function addSelected() {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  padding: 30rpx 0 24rpx;
+  padding: 28rpx 0 24rpx;
 }
 /* 数字 + 闪烁光标 + 等宽下划线：表明这里可以直接输入 */
 .pm-num-wrap {
@@ -1197,10 +1311,10 @@ async function addSelected() {
   display: flex;
   align-items: center;
   gap: 36rpx;
-  margin-top: 24rpx; /* 和上面的数值拉开距离 */
+  margin-top: 20rpx;
 }
 .pm-unit {
-  font-size: 32rpx;
+  font-size: 30rpx;
   color: var(--ink-3);
   padding-bottom: 6rpx;
   border-bottom: 4rpx solid transparent;
@@ -1211,13 +1325,13 @@ async function addSelected() {
   }
 }
 .pm-kcal {
-  font-size: 22rpx;
+  font-size: 23rpx;
   color: var(--ink-3);
   min-height: 30rpx;
 }
 .pm-btn {
   height: 88rpx;
-  border-radius: 999rpx;
+  border-radius: var(--r-pill);
   background: var(--brand-600);
   color: var(--on-brand);
   font-size: 30rpx;
@@ -1225,11 +1339,16 @@ async function addSelected() {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: var(--shadow-btn);
+  transition: opacity var(--d-fast) var(--e-out), transform var(--d-fast) var(--e-out);
   &.off {
-    opacity: 0.5;
+    background: var(--surface-2);
+    color: var(--ink-4);
+    box-shadow: none;
   }
   &:active {
-    opacity: 0.85;
+    opacity: 0.88;
+    transform: scale(0.99);
   }
 }
 .pm-pad {
@@ -1239,8 +1358,8 @@ async function addSelected() {
   margin-top: 20rpx;
 }
 .pm-key {
-  height: 92rpx;
-  border-radius: 16rpx;
+  height: 90rpx;
+  border-radius: 18rpx;
   background: var(--surface-2);
   display: flex;
   align-items: center;

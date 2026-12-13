@@ -832,7 +832,7 @@
 
 <script setup>
 import { ref, computed, watch, watchEffect, nextTick, getCurrentInstance } from "vue";
-import { onShow } from "@dcloudio/uni-app";
+import { onHide, onShow, onUnload } from "@dcloudio/uni-app";
 import { authApi, foodApi, recordApi, statsApi } from "@/api";
 import { useUserStore } from "@/store/user";
 import { syncTabBar, setTabBarHidden } from "@/utils/tabbar";
@@ -852,6 +852,7 @@ import T, { bmiColor, alpha } from "@/styles/tokens";
 import FoodPhotoRecorder from "@/components/FoodPhotoRecorder.vue";
 import DietScoreCard from "@/components/DietScoreCard.vue";
 import { calculateDietScore, getExpectedDayProgress } from "@/utils/dietScore";
+import { exIconOf } from "@/utils/exercise-icon";
 
 const user = useUserStore();
 const tabs = ["体重", "饮食", "运动"];
@@ -1642,8 +1643,18 @@ const dispArcPct = ref(0); // 可见弧 240° 封顶 = 66.67%
 const dispMacros = ref([]); // { label, color, t, v, ringPct, realPct }
 let dietAnimToken = 0;
 
+let dietAnimTimer = null;
+function stopDietTween() {
+  dietAnimToken += 1;
+  if (dietAnimTimer != null) {
+    clearTimeout(dietAnimTimer);
+    dietAnimTimer = null;
+  }
+}
+
 function tweenDiet() {
-  const token = ++dietAnimToken;
+  stopDietTween();
+  const token = dietAnimToken;
   const macros = dietMacros.value;
   const targets = macros.map((m) => ({
     label: m.label,
@@ -1690,7 +1701,11 @@ function tweenDiet() {
         pctText: tg.t ? `${Math.round(f.real + (tg.real - f.real) * e)}` : "--",
       };
     });
-    if (t < 1) setTimeout(step, 16);
+    if (t < 1) {
+      dietAnimTimer = setTimeout(step, 16);
+    } else {
+      dietAnimTimer = null;
+    }
   };
   step();
 }
@@ -1736,11 +1751,14 @@ const dietScoreResult = computed(() => {
     dayProgress,
   });
 });
+let scoreTimer = null;
 // 重新分析：当前为本地规则即时计算，这里做轻量反馈；接真 AI 后在此请求接口
 function reanalyzeScore() {
   if (scoreRefreshing.value) return;
   scoreRefreshing.value = true;
-  setTimeout(() => {
+  if (scoreTimer != null) clearTimeout(scoreTimer);
+  scoreTimer = setTimeout(() => {
+    scoreTimer = null;
     scoreRefreshing.value = false;
     uni.showToast({ title: "已更新分析", icon: "none" });
   }, 500);
@@ -1961,16 +1979,6 @@ async function ensureExCommon() {
   } catch (e) {
     exCommonLoaded = false;
   }
-}
-
-// 按运动名映射 Tabler 图标；未匹配的落到 activity
-function exIconOf(name) {
-  const n = String(name || "");
-  if (/跑/.test(n)) return "run";
-  if (/走|步/.test(n)) return "walk";
-  if (/游/.test(n)) return "swimming";
-  if (/骑|单车|自行车/.test(n)) return "bike";
-  return "activity";
 }
 
 // 横滑大瓦：我的运动全部展示（可滑动）；从弹层选中、不在常用里的运动拼接在最后
@@ -2298,8 +2306,6 @@ const yTicks = computed(() => {
   for (let v = Y_MAX; v >= 0; v -= Y_STEP) ticks.push(v);
   return ticks;
 });
-const exWeekDays = computed(() => exWeek.value.filter((d) => d.kcal > 0).length);
-const exWeekKcal = computed(() => exWeek.value.reduce((s, d) => s + d.kcal, 0));
 
 // 当日汇总（跟随查看日期）：大数字 = 运动记录消耗 + 微信步数消耗
 const exDayBurn = computed(() =>
@@ -2522,6 +2528,30 @@ watch(isJin, () => {
   if (current.value === 0) nextTick(renderWeightCurve);
 });
 
+function clearPageTimers() {
+  stopDietTween();
+  if (scoreTimer != null) {
+    clearTimeout(scoreTimer);
+    scoreTimer = null;
+    scoreRefreshing.value = false;
+  }
+  if (exTimer != null) {
+    clearTimeout(exTimer);
+    exTimer = null;
+  }
+  if (durTweenBox.t) {
+    durTweenBox.t();
+    durTweenBox.t = null;
+  }
+  if (kcalTweenBox.t) {
+    kcalTweenBox.t();
+    kcalTweenBox.t = null;
+  }
+}
+
+onHide(clearPageTimers);
+onUnload(clearPageTimers);
+
 onShow(() => {
   syncTabBar("pages/record/record");
   // 补记：从减肥日历带着「日期 + 记录类型」进来时，日期必须停在目标日，不能是今天
@@ -2561,12 +2591,6 @@ onShow(() => {
 </script>
 
 <style scoped lang="scss">
-.photo-record-note {
-  display: block;
-  font-size: 22rpx;
-  color: var(--ink-3);
-  margin-top: 4rpx;
-}
 .page {
   --rec-r: 32rpx;
   --rec-r-inner: 22rpx;
@@ -2741,12 +2765,6 @@ onShow(() => {
 }
 
 /* 区块标题 */
-.sec-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin: var(--rec-gap) var(--rec-pad-x) 18rpx;
-}
 .st-title-row {
   display: flex;
   align-items: center;
@@ -2756,11 +2774,6 @@ onShow(() => {
   font-size: 30rpx;
   font-weight: 700;
   color: var(--ink);
-}
-.st-s {
-  font-size: 22rpx;
-  font-weight: 500;
-  color: var(--ink-3);
 }
 
 /* 趋势卡（trend-card） */
@@ -3419,53 +3432,6 @@ onShow(() => {
   color: var(--ink);
   letter-spacing: -0.2rpx;
 }
-.tip-inline {
-  font-size: 22rpx;
-  color: var(--ink-3);
-}
-.sum-tag {
-  font-size: 22rpx;
-  color: var(--brand-deep);
-  background: var(--brand-tint);
-  padding: 6rpx 16rpx;
-  border-radius: var(--r-pill);
-}
-
-/* ============ 表单 ============ */
-.field {
-  margin-bottom: 24rpx;
-  &.big {
-    margin-bottom: 24rpx;
-  }
-}
-.field-row {
-  display: flex;
-  gap: 20rpx;
-}
-.flex1 {
-  flex: 1;
-  min-width: 0;
-}
-.label {
-  display: block;
-  font-size: 27rpx;
-  font-weight: 600;
-  color: var(--ink-2);
-  margin-bottom: 12rpx;
-}
-.input {
-  height: 92rpx;
-  width: 100%;
-  background: var(--card);
-  border: 1rpx solid var(--line-strong);
-  border-radius: var(--r-md);
-  padding: 0 24rpx;
-  font-size: 30rpx;
-  color: var(--ink);
-  box-sizing: border-box;
-  transition: border-color var(--d-fast) var(--e-out);
-  &:focus { border-color: var(--brand); }
-}
 
 /* ============ 饮食面板：青绿主题（对齐首页/体重页主视觉） ============ */
 /* 局部重映射品牌令牌，面板内所有 var(--brand*) 自动转青绿，撤出只改这一处 */
@@ -3986,38 +3952,6 @@ onShow(() => {
   }
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 10rpx;
-  position: relative;
-  background: var(--surface-2);
-  border-radius: var(--r-pill);
-  padding: 14rpx 40rpx 14rpx 26rpx;
-  max-width: 340rpx;
-  transition: transform var(--d-fast) var(--e-out);
-}
-.chip:active {
-  transform: scale(0.94);
-}
-.chip-name {
-  font-size: 27rpx;
-  font-weight: 650;
-  color: var(--ink);
-  max-width: 190rpx;
-}
-.chip-kcal {
-  font-size: 21rpx;
-  color: var(--ink-3);
-  font-weight: 600;
-}
-.favorite-mark {
-  position: absolute;
-  top: -8rpx;
-  right: -2rpx;
-  opacity: 0.9;
-}
-
 .kb-items {
   margin-top: 16rpx;
   padding: 16rpx 20rpx;
@@ -4047,172 +3981,6 @@ onShow(() => {
   margin-top: 10rpx;
   font-size: 21rpx;
   color: var(--ink-3);
-}
-
-/* ============ 食物搜索结果 ============ */
-.food-list {
-  max-height: 460rpx;
-  overflow-y: auto;
-  margin-bottom: 20rpx;
-}
-.food-item {
-  display: flex;
-  align-items: center;
-  padding: 20rpx 24rpx;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  margin-bottom: 12rpx;
-  border: 1rpx solid transparent;
-  &.picked {
-    background: var(--brand-tint);
-    border-color: var(--brand);
-  }
-}
-.food-main {
-  flex: 1;
-  min-width: 0;
-}
-.food-name {
-  display: block;
-  font-size: 28rpx;
-  font-weight: 500;
-  color: var(--ink);
-}
-.food-cat {
-  font-size: 20rpx;
-  color: var(--ink-3);
-  margin-top: 4rpx;
-  display: block;
-}
-.food-kcal {
-  flex-shrink: 0;
-  .fk-num {
-    font-size: 26rpx;
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .fk-unit {
-    font-size: 20rpx;
-    color: var(--ink-3);
-  }
-}
-.food-check {
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 50%;
-  background: var(--grad-brand);
-  color: var(--on-brand);
-  font-size: 24rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 16rpx;
-  flex-shrink: 0;
-}
-/* 收藏星标：小热区但可点，选中变琥珀色 */
-.fav-btn {
-  width: 56rpx;
-  height: 56rpx;
-  margin-left: 8rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.amount-box {
-  background: var(--surface-2);
-  border-radius: var(--r-md);
-  padding: 24rpx;
-  margin-bottom: 20rpx;
-}
-.amount-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16rpx;
-}
-.amount-name {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: var(--ink);
-}
-.amount-density {
-  flex-shrink: 0;
-  font-size: 22rpx;
-  color: var(--ink-3);
-}
-.macro-line {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 21rpx;
-  color: var(--ink-3);
-}
-/* 一屏唯一的重心：大数字 + 下划线，跟常见记食 App 的手感一致 */
-.qty-input {
-  width: 100%;
-  height: 112rpx;
-  margin-top: 12rpx;
-  padding: 0;
-  text-align: center;
-  font-size: 56rpx;
-  font-weight: 700;
-  letter-spacing: -1rpx;
-  color: var(--ink);
-  background: transparent;
-  border-bottom: 2rpx solid var(--line-strong);
-  font-variant-numeric: tabular-nums;
-}
-.qty-ph {
-  font-size: 40rpx;
-  font-weight: 400;
-  color: var(--ink-3);
-}
-.unit-row {
-  display: flex;
-  gap: 10rpx;
-  margin-top: 24rpx;
-}
-.unit-chip {
-  flex: 1;
-  min-width: 0;
-  padding: 14rpx 4rpx;
-  text-align: center;
-  font-size: 24rpx;
-  color: var(--ink-3);
-  background: var(--card);
-  border: 1rpx solid var(--line-strong);
-  border-radius: var(--r-md);
-  transition: all var(--d-fast) var(--e-out);
-  &.on {
-    background: var(--brand-tint);
-    border-color: var(--brand);
-    color: var(--brand-deep);
-    font-weight: 600;
-  }
-}
-.amount-eq {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16rpx;
-  margin-top: 18rpx;
-  .ae-sub {
-    font-size: 22rpx;
-    color: var(--ink-3);
-  }
-  .ae-right {
-    flex-shrink: 0;
-  }
-  .ae-num {
-    font-size: 32rpx;
-    font-weight: 700;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-  }
-  .ae-unit {
-    font-size: 20rpx;
-    color: var(--ink-3);
-  }
 }
 
 /* ============================================================
@@ -4251,15 +4019,6 @@ onShow(() => {
 }
 .panel-exercise .ex-hero-head {
   gap: 12rpx;
-}
-.panel-exercise .list-tag {
-  margin-left: auto;
-  font-size: 22rpx;
-  font-weight: 600;
-  color: var(--ink-2);
-  background: var(--surface-2);
-  border-radius: 999rpx;
-  padding: 4rpx 16rpx;
 }
 
 /* —— ① 今日消耗 —— */
@@ -4611,11 +4370,6 @@ onShow(() => {
 .duo .kcal-ph {
   color: var(--color-text-disabled);
 }
-.duo .steps {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-}
 .duo .row {
   display: flex;
   align-items: center;
@@ -4634,17 +4388,6 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.duo .hint {
-  font-size: 22rpx;
-  font-weight: 500;
-  color: var(--color-text-tertiary);
-  line-height: 1;
-  margin-top: 2rpx;
-}
-.duo .hint.manual {
-  color: var(--ink-2);
-  font-weight: 700;
 }
 
 /* 主按钮：品牌绿渐变 */
@@ -4667,9 +4410,6 @@ onShow(() => {
 }
 
 /* —— 运动行样式 —— */
-.ex-list {
-  margin-top: 4rpx;
-}
 .ex-row {
   display: flex;
   align-items: center;

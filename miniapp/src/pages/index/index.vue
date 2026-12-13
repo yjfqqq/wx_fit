@@ -600,7 +600,6 @@ const remainingValueText = computed(() => {
   if (remainingNum.value == null) return "--";
   return String(Math.abs(remainingNum.value));
 });
-const isOver = computed(() => !!budget.value && intake.value > budget.value);
 // 已使用（净口径）：（已摄入 − 已消耗）/ 预算，消耗含微信步数；下限 0，不为负
 const usedPct = computed(() => {
   if (!budget.value) return 0;

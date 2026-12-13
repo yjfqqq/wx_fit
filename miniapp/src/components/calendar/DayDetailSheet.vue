@@ -143,7 +143,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, nextTick } from "vue";
+import { computed, ref, watch, nextTick, onUnmounted } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import { weekdayCN } from "@/utils/date";
 import { formatWeight, weightFromKg, weightUnitLabel } from "@/utils/weight-unit";
@@ -161,20 +161,39 @@ const emit = defineEmits(["close", "retry", "makeup"]);
 /* ---------------- 弹层动画 ---------------- */
 const rendered = ref(false);
 const opened = ref(false);
+let animTimer = null;
+
+function clearAnimTimer() {
+  if (animTimer != null) {
+    clearTimeout(animTimer);
+    animTimer = null;
+  }
+}
 
 watch(
   () => props.visible,
   (v) => {
+    clearAnimTimer();
     if (v) {
       rendered.value = true;
-      nextTick(() => setTimeout(() => (opened.value = true), 20));
+      nextTick(() => {
+        animTimer = setTimeout(() => {
+          animTimer = null;
+          opened.value = true;
+        }, 20);
+      });
     } else {
       opened.value = false;
-      setTimeout(() => (rendered.value = false), 260);
+      animTimer = setTimeout(() => {
+        animTimer = null;
+        rendered.value = false;
+      }, 260);
     }
   },
   { immediate: true }
 );
+
+onUnmounted(clearAnimTimer);
 
 function close() {
   emit("close");
