@@ -97,6 +97,9 @@ def seed_foods(db) -> int:
             row.common_unit != unit
             or float(row.unit_weight_g or 0) != float(weight)
             or float(row.calories_per_100g or 0) != float(cal)
+            or float(row.protein or 0) != float(protein)
+            or float(row.fat or 0) != float(fat)
+            or float(row.carbs or 0) != float(carbs)
             or row.category != category
             or row.pinyin != pinyin
             or row.initial != initial

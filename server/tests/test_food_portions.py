@@ -18,6 +18,8 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 import app.models  # noqa: E402,F401  确保全部模型已注册
 from app.core.database import Base, get_db  # noqa: E402
+from app.db.food_extra import EXTRA_UNITS, RECIPES, REFERENCE_FOODS  # noqa: E402
+from app.db.food_groups import GROUP_BY_NAME, SYNONYMS, VARIANT_GROUPS  # noqa: E402
 from app.db.food_portions import (  # noqa: E402
     COMMON_UNITS,
     SIZE_OVERRIDES,
@@ -54,6 +56,18 @@ class PortionCoverageTest(unittest.TestCase):
     def test_names_and_alias_targets(self):
         self.assertEqual(len(set(self.names)), len(self.names))
         self.assertFalse(FOOD_SEARCH_ALIASES.keys() - set(self.names))
+
+    def test_groups_have_distinct_members_in_one_category(self):
+        categories = {r[0]: r[3] for r in FOODS}
+        self.assertEqual(len(set(categories.values())), 28)
+        self.assertGreaterEqual(len(categories), 3000)
+        members = set()
+        for group in SYNONYMS + VARIANT_GROUPS:
+            self.assertGreaterEqual(len(group), 2)
+            self.assertEqual(len({categories[n] for n in group}), 1, group)
+            for name in group:
+                self.assertNotIn(name, members)
+                members.add(name)
 
     def test_every_food_has_a_portion(self):
         missing = missing_portions(self.names)
@@ -101,8 +115,20 @@ class PortionCoverageTest(unittest.TestCase):
         self.assertEqual(sorted(set(dupes)), [])
         self.assertEqual(sorted(blocks), sorted(PORTION_BLOCKS), "份量块有增删，测试要同步")
         self.assertEqual(
-            len(COMMON_UNITS), sum(blocks.values()), "合并后有键被覆盖，块之间存在重名"
+            len(COMMON_UNITS), sum(blocks.values()) + len(EXTRA_UNITS), "合并后有键被覆盖，块之间存在重名"
         )
+
+    def test_reference_and_recipe_integrity(self):
+        self.assertEqual(len(EXTRA_UNITS), len(RECIPES) + len(REFERENCE_FOODS))
+        self.assertEqual(len({r[0] for r in REFERENCE_FOODS}), len(REFERENCE_FOODS))
+        self.assertEqual(len({tuple(sorted(r[3])) for r in RECIPES}), len(RECIPES))
+        for name, pinyin, initial, category, *values in FOODS:
+            with self.subTest(name=name):
+                self.assertTrue(pinyin and len(pinyin) <= 64)
+                self.assertTrue(initial and len(initial) <= 32)
+                self.assertTrue(all(v >= 0 for v in values))
+                self.assertLessEqual(values[0], 1000)
+                self.assertTrue(all(v <= 100 for v in values[1:]))
 
     def test_portion_values_are_sane(self):
         for name, (unit, weight) in COMMON_UNITS.items():
@@ -282,6 +308,63 @@ class FoodApiSizeTest(unittest.TestCase):
         ]:
             with self.subTest(keyword=keyword):
                 self.assertEqual(self.one(keyword)["name"], expected)
+
+    def daily(self, **params):
+        response = self.client.get("/foods", params={"grouped": True, **params})
+        self.assertEqual(response.status_code, 200, response.text[:300])
+        return response.json()
+
+    def test_buns_share_one_row_with_independent_portions_and_ids(self):
+        for keyword, expected in [
+            ("包子", "包子"), ("小笼包", "小笼包"), ("小龙包", "小笼包"),
+            ("xiao long bao", "小笼包"), ("xlb", "小笼包"), ("肉包子", "鲜肉包"),
+        ]:
+            with self.subTest(keyword=keyword):
+                rows = self.daily(keyword=keyword, category="早餐小吃")["items"]
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["name"], expected)
+                variants = rows[0]["variants"]
+                self.assertEqual(variants[0]["id"], rows[0]["id"])
+                self.assertEqual(len(variants), len({v["id"] for v in variants}))
+                by_name = {v["name"]: v for v in variants}
+                self.assertEqual(by_name["包子"]["unit_weight_g"], 80)
+                self.assertEqual(by_name["小笼包"]["unit_weight_g"], 25)
+                self.assertEqual(by_name["小笼包"]["calories_per_100g"], 230)
+                self.assertNotEqual(by_name["包子"]["id"], by_name["小笼包"]["id"])
+                self.assertFalse(set(by_name).intersection(r["name"] for r in rows[1:]))
+        self.assertFalse(self.daily(keyword="小笼包", category="水果")["items"])
+
+    def test_grouped_search_retains_exact_matches_and_excludes_custom(self):
+        with Session(self.engine) as db:
+            db.add(CustomFood(user_id=1, name="火鸡面", calories_per_100g=100,
+                              common_unit="份", unit_weight_g=100))
+            db.commit()
+        result = self.daily(keyword="火鸡面", size=1)
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(len(result["items"][0]["variants"]), 6)
+        self.assertEqual(self.daily(keyword="火鸡面", page=2, size=1)["items"], [])
+        self.assertEqual(self.daily(keyword="奶油火鸡面")["items"][0]["unit_weight_g"], 130)
+        self.assertEqual(self.daily(keyword="奇异果")["items"][0]["name"], "奇异果")
+        self.assertEqual(self.daily(keyword="燕麦牛奶")["items"][0]["name"], "牛奶燕麦")
+        self.assertEqual(self.daily(keyword="麻球")["items"][0]["name"], "麻团")
+        self.assertEqual(self.daily(keyword="柠檬气泡水")["items"][0]["unit_weight_g"], 280)
+        flat = self.client.get("/foods", params={"keyword": "火鸡面"}).json()
+        self.assertTrue(flat["items"][0]["is_custom"])
+        self.assertGreaterEqual(flat["total"], 7)
+
+    def test_grouped_pages_cover_each_food_once(self):
+        hidden = {name for group in SYNONYMS for name in group[1:]}
+        expected = {r[0] for r in FOODS} - hidden
+        primary = {name for name in expected if GROUP_BY_NAME.get(name, (name,))[0] == name}
+        found, seen = [], []
+        for page in range(1, (len(primary) + 99) // 100 + 1):
+            result = self.daily(page=page, size=100)
+            self.assertEqual(result["total"], len(primary))
+            for item in result["items"]:
+                seen.append(item["name"])
+                found.extend(v["name"] for v in item.get("variants", [item]))
+        self.assertCountEqual(found, expected)
+        self.assertCountEqual(seen, primary)
 
     def test_search_returns_three_sizes(self):
         egg = self.one("鸡蛋")

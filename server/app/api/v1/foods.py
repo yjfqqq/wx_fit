@@ -12,6 +12,7 @@ from app.core.time import today_cn
 from app.models.food import CustomFood, ExerciseItem, FavoriteFood, FoodItem
 from app.models.record import MealRecord
 from app.models.user import User
+from app.db.food_groups import GROUP_BY_NAME, VARIANTS
 from app.db.food_portions import sizes_for
 from app.db.seed_data import FOOD_SEARCH_ALIASES
 from app.schemas.common import Page
@@ -49,8 +50,47 @@ def _food_out(food: FoodItem | CustomFood, is_custom: bool = False) -> FoodOut:
     )
 
 
+def _grouped_page(db: Session, stmt, keyword: str, category: str, page: int, size: int) -> Page:
+    """先折叠同组命中项再分页，只加载当前页需要的营养值和份量。"""
+    start = (page - 1) * size
+    names = stmt.with_only_columns(FoodItem.name)
+    if keyword:
+        # 沿用原有精确命中、别名、拼音排序。搜“小笼包”时应优先显示 25g 的那款。
+        hits = {}
+        for name in db.scalars(names):
+            key = GROUP_BY_NAME.get(name, (name,))[0]
+            hits.setdefault(key, name)
+        total = len(hits)
+        primary = list(hits.values())[start:start + size]
+    else:
+        # 无搜索词是首页热路径。种子库保证组内同分类，用代表项直接在数据库分页。
+        secondary = [n for n, group in GROUP_BY_NAME.items() if group[0] != n]
+        names = names.where(FoodItem.name.not_in(secondary))
+        total = db.scalar(select(func.count()).select_from(names.order_by(None).subquery()))
+        primary = db.scalars(names.offset(start).limit(size)).all()
+
+    wanted = {item for name in primary for item in VARIANTS.get(name, (name,))}
+    items = []
+    if wanted:
+        details = select(FoodItem).where(FoodItem.name.in_(wanted))
+        if category:
+            details = details.where(FoodItem.category == category)
+        rows = {row.name: _food_out(row) for row in db.scalars(details)}
+        for name in primary:
+            if name not in rows:
+                continue
+            item = rows[name].model_dump()
+            group = VARIANTS.get(name, ())
+            others = [rows[n] for n in group if n != name and n in rows]
+            if others:
+                item["variants"] = [rows[name], *others]
+            items.append(item)
+    return Page(items=items, total=total, page=page, size=size)
+
+
 @router.get("/foods", response_model=Page, summary="搜索食物（含自定义）")
 def search_foods(
+    grouped: bool = Query(default=False, description="日常列表按同类折叠，仅返回系统食物"),
     keyword: str = Query(default="", max_length=32),
     category: str = Query(default=""),
     page: int = Query(default=1, ge=1),
@@ -59,20 +99,6 @@ def search_foods(
     db: Session = Depends(get_db),
 ):
     kw = keyword.strip()
-
-    # 自定义食物优先匹配，用户自己的东西应该排前面
-    custom_stmt = select(CustomFood).where(CustomFood.user_id == user.id)
-    if kw:
-        custom_stmt = custom_stmt.where(
-            or_(
-                CustomFood.name.contains(kw),
-                CustomFood.pinyin.contains(kw.lower()),
-                CustomFood.initial.contains(kw.lower()),
-            )
-        )
-    customs = db.scalars(
-        custom_stmt.order_by(CustomFood.id.desc()).limit(10)
-    ).all()
 
     stmt = select(FoodItem)
     if kw:
@@ -104,9 +130,25 @@ def search_foods(
     if category:
         stmt = stmt.where(FoodItem.category == category)
 
+    stmt = stmt.order_by(FoodItem.sort_weight.desc(), FoodItem.id)
+    if grouped:
+        # “日常”只展示系统食物。常吃、自定义以及旧版客户端仍按原始食物 ID 查询。
+        return _grouped_page(db, stmt, kw, category, page, size)
+
+    custom_stmt = select(CustomFood).where(CustomFood.user_id == user.id)
+    custom_kw = keyword.strip()
+    if custom_kw:
+        custom_stmt = custom_stmt.where(
+            or_(
+                CustomFood.name.contains(custom_kw),
+                CustomFood.pinyin.contains(custom_kw.lower()),
+                CustomFood.initial.contains(custom_kw.lower()),
+            )
+        )
+    customs = db.scalars(custom_stmt.order_by(CustomFood.id.desc()).limit(10)).all()
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     items = db.scalars(
-        stmt.order_by(FoodItem.sort_weight.desc(), FoodItem.id)
+        stmt
         .offset((page - 1) * size)
         .limit(size)
     ).all()
