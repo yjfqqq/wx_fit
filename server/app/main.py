@@ -3,6 +3,7 @@
 import logging
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -11,11 +12,23 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
+from starlette.types import Scope
 
 from app.api.v1.router import api_router
 from app.core.config import settings, validate_production_settings
 
 logger = logging.getLogger("uvicorn.error")
+
+
+class FoodImageFiles(StaticFiles):
+    """食物缩略图按版本目录发布，更新已有图片时使用新地址。"""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 206, 304):
+            response.headers["Cache-Control"] = "public, max-age=604800"
+        return response
 
 
 def _ensure_avatar_columns(engine) -> None:
@@ -185,6 +198,13 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(api_router)
+
+    # 只提供随版本发布的食物缩略图，独立于用户上传目录。
+    app.mount(
+        f"{api_router.prefix}/food-images",
+        FoodImageFiles(directory=Path(__file__).resolve().parent / "static" / "food-images"),
+        name="food-images",
+    )
 
     # 用户上传文件静态访问（头像等），目录不存在时自动创建
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
